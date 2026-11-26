@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202611261639";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202611261654";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -510,7 +510,38 @@ function tick(){
     el.textContent= !S.auth? "Curefoods" : isPoc()? ROLE_LABEL[role()]+" · "+(S.me||S.auth.name) : (S.brand? S.brand+" · " : "")+(S.me||S.auth.name); el.classList.remove("live");
   }
 }function greeting(){ const hr=new Date().getHours(); return hr<12? "Good morning" : hr<17? "Good afternoon" : "Good evening"; }
-function homeTipSeen(){ try{ return !!localStorage.getItem("kv-hometip"); }catch(e){ return true; } }
+/* ---------- install the app (GitHub-hosted page) / move over from Google's page ---------- */
+const HOSTED_URL="https://anandsingh44444.github.io/Ops360-app/";
+let installPrompt=null;   // Android Chrome hands us this when the app can be installed with one tap
+addEventListener("beforeinstallprompt", e=>{ e.preventDefault(); installPrompt=e; refreshInstall(); });
+addEventListener("appinstalled", ()=>{ installPrompt=null; toast("Ops360 is on your home screen"); refreshInstall(); });
+const onGooglePage=()=> !!(window.google && google.script && google.script.run);
+const isInstalled=()=> (window.matchMedia && matchMedia("(display-mode: standalone)").matches) || navigator.standalone===true;
+const isIOS=()=> /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform==="MacIntel" && navigator.maxTouchPoints>1);
+const inAppBrowser=()=> /FBAN|FBAV|Instagram|WhatsApp|Line\/|; wv\)/i.test(navigator.userAgent);
+function installSnoozed(){ try{ return +localStorage.getItem("kv-install-snooze") > Date.now(); }catch(e){ return false; } }
+let installRedraw=null, iosSteps=false;
+function refreshInstall(){ if(installRedraw && (page==="home" || !S.auth) && !S.visit) keepScroll(installRedraw); }
+// The card shown on the sign-in screen and on Home. Returns null when there is nothing to offer.
+function installCard(redraw){
+  installRedraw=redraw;
+  if(isInstalled() || installSnoozed()) return null;
+  const later=h("button",{class:"btn small ghost", onclick:()=>{ try{ localStorage.setItem("kv-install-snooze", String(Date.now()+7*86400000)); }catch(e){} redraw(); }},"Not now");
+  const card=(title, text, ...btns)=>h("section",{class:"card", style:"display:flex; gap:12px; align-items:flex-start"},
+    h("span",{class:"logo", style:"width:42px; height:42px; border-radius:12px"}, icon("logo")),
+    h("div",{style:"flex:1; min-width:0"}, h("b",{text:title}), h("p",{class:"small muted", style:"margin:3px 0 10px", text:text}),
+      h("div",{class:"row", style:"gap:8px; flex-wrap:wrap"}, ...btns, later)));
+  // Not while an audit is open: its answers are saved in this page's storage and would not move to the new app.
+  if(onGooglePage() && (S.visit || S.parked)) return null;
+  if(onGooglePage()) return card("Get the faster Ops360 app", "Opens quicker, full screen, from your home screen. Sign in once with your usual PIN; all your data stays the same.",
+    h("a",{class:"btn small go", href:HOSTED_URL, target:"_blank", rel:"noopener"}, "Open the new app"));
+  if(installPrompt) return card("Install Ops360", "Add it to your home screen: opens full screen, even without signal.",
+    h("button",{class:"btn small go", onclick:async()=>{ const p=installPrompt; installPrompt=null; try{ await p.prompt(); await p.userChoice; }catch(e){} redraw(); }}, "Install"));
+  if(isIOS()) return card("Install Ops360", iosSteps? "In Safari: 1. Tap the Share button (square with an arrow, bottom of the screen).  2. Scroll down and tap “Add to Home Screen”.  3. Tap Add." : "Add it to your home screen: opens full screen, even without signal.",
+    iosSteps? null : h("button",{class:"btn small go", onclick:()=>{ iosSteps=true; redraw(); }}, "Show me how"));
+  if(inAppBrowser()) return card("Install Ops360", "Open this page in Chrome first: tap ⋮ (top right) then “Open in Chrome”. Then tap ⋮ again and “Install app”.");
+  return null;   // desktop browsers and phones that can't install: nothing to show
+}
 // Brand names match ignoring capitals and spacing (the sheet has some non-breaking spaces).
 function brandKey(x){ return String(x||"").replace(/\s+/g," ").trim().toLowerCase(); }
 function sameBrand(a,b){ return brandKey(a)===brandKey(b); }
@@ -558,6 +589,7 @@ function renderLogin(){
     lg.msg? h("p",{class:"err", style:"margin:14px 0 0", text:lg.msg}) : null,
     h("button",{class:"btn go block", style:"margin-top:18px", disabled:lg.working||null, onclick:doLogin}, lg.working? "Signing in…" : "Sign in")].filter(Boolean));
   w.append(card, h("p",{class:"small muted", style:"text-align:center", text:"You stay signed in on this phone until you sign out."}));
+  const ic=installCard(renderLogin); if(ic) w.append(ic);
   $("app").replaceChildren(w);
 }
 async function doLogin(){
@@ -620,7 +652,7 @@ function renderPocHome(){
     hero.append(h("div",{class:"wk-stats", style:"grid-template-columns:repeat(2,1fr)"},
       statBox(n(vl,wkv),"audits this week"), statBox(vl? avg : "…","average score","teal"),
       statBox(n(vl,live),"on site now"), statBox(n(iss.list,open),"open tickets"+(late.length? " · "+late.length+" overdue":""), late.length?"late-txt":"")));
-    w.append(hero);
+    w.append(hero); { const ic=installCard(renderHome); if(ic) w.append(ic); }
     if(live.length) w.append(h("section",{class:"card"}, h("div",{class:"card-h"}, h("span",{class:"dot-live"}), h("h2",{text:"On site now"})),
       ...live.slice(0,5).map(v=>h("button",{class:"mini", onclick:()=>openAudit(v)}, h("b",{text:v.am}), h("span",{text:v.kitchen+" · since "+fmtT(v.checkInAt)})))));
     const low=(vl||[]).filter(v=>v.status==="submitted"&&v.checkInAt>=since&&((v.score!==""&&+v.score<80)||v.flags)).slice(0,4);
@@ -635,7 +667,7 @@ function renderPocHome(){
   } else {
     hero.append(h("div",{class:"wk-stats", style:"grid-template-columns:repeat(3,1fr)"},
       statBox(n(iss.list,open),"open"), statBox(n(iss.list,late),"overdue", late.length?"late-txt":""), statBox(n(iss.list,high),"high priority")));
-    w.append(hero);
+    w.append(hero); { const ic=installCard(renderHome); if(ic) w.append(ic); }
     w.append(h("div",{class:"tiles"},
       tile("ticket","Open tickets", iss.list? plural(open.length,"ticket")+" to work on" : "Loading…", ()=>{ iss.filter="open"; iss.type=""; iss.late=false; go("issues"); }, true),
       late.length? tile("alert","Overdue", plural(late.length,"ticket")+" past the due date", ()=>{ iss.filter="open"; iss.type=""; iss.late=true; go("issues"); }, false, "amber") : null));
@@ -660,10 +692,7 @@ function renderPocHome(){
     h("div",{class:"wk-stats"},
       h("div",null, vEl, h("span",{text:"visits this week"})),
       h("div",null, sEl, h("span",{text:"average score"})))));
-  if(!homeTipSeen()) w.append(h("div",{class:"info", style:"margin-top:12px"},
-    h("b",{text:"Add this app to your home screen"}),
-    h("p",{class:"small", style:"margin:4px 0 10px", text:"Android (Chrome): tap ⋮ then “Add to Home screen”. iPhone (Safari): tap Share then “Add to Home Screen”."}),
-    h("button",{class:"btn small ghost", onclick:()=>{ try{ localStorage.setItem("kv-hometip","1"); }catch(e){} renderHome(); }},"Got it")));
+  const ic=installCard(renderHome); if(ic) w.append(ic);
   w.append(h("div",{class:"tiles"},
     S.visit? tile("visit","Continue Reporting and Audit", S.visit.kitchen.c+" · in progress", ()=>go("visit"), true)
            : tile("visit","Reporting and Audit","Check in at a kitchen and run the audit", ()=>go("visit")),
