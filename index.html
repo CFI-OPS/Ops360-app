@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202611261654";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202611261712";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -511,7 +511,7 @@ function tick(){
   }
 }function greeting(){ const hr=new Date().getHours(); return hr<12? "Good morning" : hr<17? "Good afternoon" : "Good evening"; }
 /* ---------- install the app (GitHub-hosted page) / move over from Google's page ---------- */
-const HOSTED_URL="https://anandsingh44444.github.io/Ops360-app/";
+const HOSTED_URL="https://cfi-ops.github.io/Ops360-app/";
 let installPrompt=null;   // Android Chrome hands us this when the app can be installed with one tap
 addEventListener("beforeinstallprompt", e=>{ e.preventDefault(); installPrompt=e; refreshInstall(); });
 addEventListener("appinstalled", ()=>{ installPrompt=null; toast("Ops360 is on your home screen"); refreshInstall(); });
