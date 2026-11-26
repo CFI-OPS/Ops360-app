@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202611261712";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202611261740";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -438,22 +438,30 @@ setTimeout(async function(){
   }
   $("logo").append(icon("logo"));
   setInterval(tick,1000); setInterval(pump,20000); netUI();
-  if(S.auth){
-    try{
-      const r=await call("login", S.auth);
-      S.me=r.name;
-      // The visit on this phone is no longer open on the server: it was submitted (maybe without its answers
-      // reaching the sheet) or cancelled. Send the answers once more; the server only fills in what's missing.
-      if(S.visit && !(r.active && S.visit.id===r.active.visitId)) await resendIfNeeded(S.visit);
-      if(r.active && (!S.visit || S.visit.id!==r.active.visitId)){
-        S.visit={id:r.active.visitId, kitchen:{c:r.active.kitchen, city:r.active.city}, checkInAt:r.active.checkInAt, answers:{}, issues:[], notes:"", recovered:true, step:0};
-      }
-      if(!r.active && S.visit) S.visit=null;
-      page= S.visit? "visit" : "home";
-      save();
-    }catch(e){ if(/PIN/.test(e.message)){ S.auth=null; save(); } }   // offline: keep going with what's on the phone
+  // Re-checks the sign-in with the server and picks up an audit that is open on the server.
+  async function checkSignIn(){
+    const r=await call("login", S.auth);
+    S.me=r.name;
+    // The visit on this phone is no longer open on the server: it was submitted (maybe without its answers
+    // reaching the sheet) or cancelled. Send the answers once more; the server only fills in what's missing.
+    if(S.visit && !(r.active && S.visit.id===r.active.visitId)) await resendIfNeeded(S.visit);
+    if(r.active && (!S.visit || S.visit.id!==r.active.visitId)){
+      S.visit={id:r.active.visitId, kitchen:{c:r.active.kitchen, city:r.active.city}, checkInAt:r.active.checkInAt, answers:{}, issues:[], notes:"", recovered:true, step:0};
+    }
+    if(!r.active && S.visit) S.visit=null;
+    save();
   }
-  render(); pump();
+  if(S.auth && S.visit){
+    // An audit is open on this phone: settle it with the server first (as before), so its answers are always safe.
+    try{ await checkSignIn(); page= S.visit? "visit" : "home"; }
+    catch(e){ if(/PIN/.test(e.message)){ S.auth=null; save(); } }   // offline: keep going with what's on the phone
+    render(); pump();
+  } else if(S.auth){
+    // Nothing open: show Home straight away and re-check the sign-in quietly (saves a ~2 s wait on every open).
+    render(); pump();
+    checkSignIn().then(()=>{ if(S.visit){ page="visit"; render(); } else tick(); })
+      .catch(e=>{ if(/PIN/.test(e.message)){ S.auth=null; save(); cacheClear(); render(); } });
+  } else { render(); pump(); }
 }, 0);
 
 /* ---------- app frame: app bar, bottom tabs ---------- */
@@ -500,7 +508,13 @@ function render(){
   if(page==="visit") return S.visit? renderAudit() : renderStart();
   return renderHome();
 }
-function logout(){ if(S.visit && !confirm("You have a visit open. Sign out anyway? You can sign back in and continue.")) return; const keep=S.remember, open=S.visit, parked=S.parked; S={remember:keep, visit:open, parked:parked}; /* the open visit stays on the phone until the same AM signs back in */ st=null; lg=null; save(); page="home"; render(); }
+// The last lists each person saw (tickets, audits, weekly numbers, dashboards) are kept on the phone, shown at once
+// on the next open and then refreshed from the server. Keyed by designation + name; cleared on sign-out.
+const cacheKey=k=> "kv-c:"+(S.auth? role()+":"+(S.auth.name||"") : "-")+":"+k;
+function cacheGet(k){ try{ const x=JSON.parse(localStorage.getItem(cacheKey(k))||"null"); return x? x.v : null; }catch(e){ return null; } }
+function cacheSet(k,v){ try{ localStorage.setItem(cacheKey(k), JSON.stringify({v:v, at:Date.now()})); }catch(e){} }
+function cacheClear(){ try{ Object.keys(localStorage).filter(k=>k.indexOf("kv-c:")===0).forEach(k=>localStorage.removeItem(k)); }catch(e){} }
+function logout(){ if(S.visit && !confirm("You have a visit open. Sign out anyway? You can sign back in and continue.")) return; cacheClear(); const keep=S.remember, open=S.visit, parked=S.parked; S={remember:keep, visit:open, parked:parked}; /* the open visit stays on the phone until the same AM signs back in */ st=null; lg=null; save(); page="home"; render(); }
 function tick(){
   const v=S.visit, el=$("abSub"); if(!el) return;
   if(v&&S.auth){
@@ -601,7 +615,7 @@ async function doLogin(){
   try{
     const r=await call("login", auth);
     const city=(S.remember&&S.remember.city)||"";
-    iss={list:null, filter:"open", loading:false, err:null, type:"", late:false}; wk=null; aud={list:null, loading:false, err:null, filter:"all", q:""};
+    cacheClear(); iss={list:null, filter:"open", loading:false, err:null, type:"", late:false}; wk=null; aud={list:null, loading:false, err:null, filter:"all", q:""};
     if(poc){
       // An AM's open visit on this phone is parked, not lost, while a POC uses it.
       if(S.visit){ S.parked=S.visit; S.visit=null; }
@@ -624,13 +638,16 @@ function tile(ic, title, sub, onclick, accent, tint){
 }
 // "This week" numbers for the landing page: submitted visits in the last 7 days and their average score.
 let wk=null;   // {at, visits, avg} kept for 5 minutes
+let wkP=null;   // the request in flight, shared so a redraw doesn't ask the server again
 function loadWeek(){
   if(wk && Date.now()-wk.at<300000) return Promise.resolve(wk);
-  return call("myVisits", S.auth).then(rows=>{
+  if(wkP) return wkP;
+  return wkP=call("myVisits", S.auth).finally(()=>{ wkP=null; }).then(rows=>{
     const since=Date.now()-7*86400000;
     const done=rows.filter(r=>r.status==="submitted" && r.checkInAt>=since);
     const scored=done.filter(r=>r.score!=="" && r.score!=null);
     wk={at:Date.now(), visits:done.length, avg: scored.length? Math.round(scored.reduce((s,r)=>s+(+r.score),0)/scored.length) : null};
+    cacheSet("wk", wk);
     return wk;
   });
 }
@@ -682,9 +699,10 @@ function renderPocHome(){
   if(fe && navigator.onLine && !aud.list) loadAudits(false);
 }function renderHome(){
   if(isPoc()) return renderPocHome();
+  if(!wk){ const c=cacheGet("wk"); if(c) wk=Object.assign({}, c, {at:0}); }   // last numbers at once; at:0 = refresh now
   const first=(S.me||"").split(" ")[0];
   const w=h("div",{class:"wrap slide"});
-  const vEl=h("b",{text: wk? String(wk.visits) : "…"}), sEl=h("b",{class:"teal", text: wk? (wk.avg==null?"—":wk.avg+"%") : "…"});
+  const vEl=h("b",{id:"wkV", text: wk? String(wk.visits) : "…"}), sEl=h("b",{id:"wkS", class:"teal", text: wk? (wk.avg==null?"—":wk.avg+"%") : "…"});
   w.append(h("section",{class:"wk"},
     h("div",{class:"tiny", text:new Date().toLocaleDateString("en-IN",{weekday:"long", day:"numeric", month:"long"})}),
     h("h1",{text:greeting()+(first?", "+first:"")}),
@@ -700,7 +718,9 @@ function renderPocHome(){
     tile("scorecard","Live Scorecard","Your scores, updated live", ()=>go("scorecard"), false, "mint")));
   $("app").replaceChildren(w);
   if(navigator.onLine && !iss.list) loadIssues(false);
-  if(navigator.onLine) loadWeek().then(x=>{ vEl.textContent=String(x.visits); sEl.textContent= x.avg==null? "—" : x.avg+"%"; }).catch(()=>{ vEl.textContent="—"; sEl.textContent="—"; });
+  // Fill in whichever Home is on screen when the numbers arrive (it may have been redrawn meanwhile).
+  const setWk=(v,s)=>{ const a=$("wkV"), b=$("wkS"); if(a) a.textContent=v; if(b) b.textContent=s; };
+  if(navigator.onLine) loadWeek().then(x=>setWk(String(x.visits), x.avg==null? "—" : x.avg+"%")).catch(()=>{ if(!wk) setWk("—","—"); });
   else { vEl.textContent="—"; sEl.textContent="—"; }
 }
 /* ---------- Dashboard (Frontend POCs): problems first, then numbers ---------- */
@@ -710,9 +730,11 @@ const bandPill=s=> s==null? "" : s>=85? "green" : s>=70? "amber" : "red";
 function loadDash(force){
   if(dash.loading) return;
   if(dash.data && !force && Date.now()-dash.at<120000) return;
+  const ck="dash:"+dash.period+":"+dash.stack;
+  if(!dash.data){ const c=cacheGet(ck); if(c){ dash.data=c; dash.at=0; } }
   dash.loading=true; dash.err=null;
   const want={stack:dash.stack, period:dash.period};
-  call("dashboardData", S.auth, want).then(d=>{ if(want.stack===dash.stack && want.period===dash.period){ dash.data=d; dash.at=Date.now(); } })
+  call("dashboardData", S.auth, want).then(d=>{ if(want.stack===dash.stack && want.period===dash.period){ dash.data=d; dash.at=Date.now(); cacheSet(ck, d); } })
     .catch(e=>{ dash.err= navigator.onLine? e.message : "You're offline. The dashboard shows when you have signal."; })
     .finally(()=>{ dash.loading=false; if(page==="dashboard") keepScroll(renderDashboard); });
 }
@@ -791,9 +813,11 @@ const dShort=ms=> new Date(ms).toLocaleDateString("en-IN",{day:"numeric", month:
 function loadPay(force){
   if(ps.loading) return;
   if(ps.data && !force && Date.now()-ps.at<180000) return;
+  const ck="score:"+(ps.month||"now");
+  if(!ps.data){ const c=cacheGet(ck); if(c){ ps.data=c; ps.at=0; } }
   ps.loading=true; ps.err=null;
   const want=ps.month;
-  call("scorecardData", S.auth, {payMonth:want}).then(d=>{ if(want===ps.month){ ps.data=d; ps.at=Date.now(); if(!ps.month) ps.month=d.payMonth; } })
+  call("scorecardData", S.auth, {payMonth:want}).then(d=>{ if(want===ps.month){ ps.data=d; ps.at=Date.now(); cacheSet(ck, d); if(!ps.month) ps.month=d.payMonth; } })
     .catch(e=>{ ps.err= navigator.onLine? e.message : "You're offline. The scorecard shows when you have signal."; })
     .finally(()=>{ ps.loading=false; if(page==="payscore") keepScroll(renderPayScore); else if(page==="payam") keepScroll(renderPayAm); });
 }
@@ -908,8 +932,9 @@ function photoChips(urls){ return h("div",{class:"row", style:"gap:6px; margin-t
 
 function loadIssues(force){
   if(iss.loading || (iss.list && !force)) return;
+  if(!iss.list) iss.list=cacheGet("iss");   // last list from this phone, shown while the fresh one loads
   iss.loading=true; iss.err=null;
-  call("myIssues", S.auth).then(l=>{ iss.list=l; }).catch(e=>{ iss.err= navigator.onLine? e.message : "You're offline. Your tickets show when you have signal."; })
+  call("myIssues", S.auth).then(l=>{ iss.list=l; cacheSet("iss", l); }).catch(e=>{ iss.err= navigator.onLine? e.message : "You're offline. Your tickets show when you have signal."; })
     .finally(()=>{ iss.loading=false; if(page==="issues") renderIssues(); else if(page==="home" && S.auth && !S.visit) keepScroll(renderHome); });
 }
 function renderIssues(){
@@ -1477,8 +1502,9 @@ let aud = {list:null, loading:false, err:null, filter:"all", q:""};
 let curAud = null, audBack = "audits";   // audit being viewed, and where Back goes
 function loadAudits(force){
   if(aud.loading || (aud.list && !force)) return;
+  if(!aud.list) aud.list=cacheGet("aud");
   aud.loading=true; aud.err=null;
-  call("allVisits", S.auth).then(l=>{ aud.list=l; }).catch(e=>{ aud.err= navigator.onLine? e.message : "You're offline. Audits show when you have signal."; })
+  call("allVisits", S.auth).then(l=>{ aud.list=l; cacheSet("aud", l); }).catch(e=>{ aud.err= navigator.onLine? e.message : "You're offline. Audits show when you have signal."; })
     .finally(()=>{ aud.loading=false; if(page==="audits") renderAudits(); else if(page==="home" && isFrontend()) keepScroll(renderHome); });
 }
 const scoreClass=s=> s===""||s==null? "" : +s<70? "red" : +s>=90? "green" : "blue";
