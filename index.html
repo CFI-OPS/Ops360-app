@@ -1,0 +1,1536 @@
+<!doctype html>
+<html lang="en">
+<head>
+
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ops360 &middot; Curefoods</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Ops360">
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202611261639";
+if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
+<meta name="theme-color" content="#E2F4F1">
+<style>
+:root{
+  color-scheme: light;
+  /* Light theme: white, near-black and a subtle blue */
+  /* Fresh mint and blue: a whisper of mint behind everything, blue for actions, teal for "done" */
+  --mint:#E2F4F1; --teal:#0F8A6C; --teal-deep:#0F766E; --teal-line:#BFE6DD;
+  --bg:#F2F8F7; --panel:#FFFFFF; --soft:#F6F9F9; --line:#E1E9E8; --ink:#111418; --ink-2:#5B6573; --ink-3:#8A94A3;
+  --pass:#1F9D55; --pass-bg:#E5F5EC; --fail:#D93B30; --fail-bg:#FDECEA; --na:#6B7686; --na-bg:#EEF1F5;
+  --blue:#2F6FDE; --blue-soft:#EAF1FD; --blue-deep:#1B4FA8;
+  --r:16px; --shadow:0 1px 2px rgba(16,24,40,.05), 0 4px 14px rgba(16,24,40,.06);
+  /* The phone's own font: nothing extra to download */
+  --body:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  --tabH:64px;
+}
+*,*::before,*::after{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html{scroll-padding-top:150px}
+body{margin:0; background:var(--bg); color:var(--ink); font-family:var(--body); font-size:16px; line-height:1.45; -webkit-font-smoothing:antialiased}
+button,input,select,textarea{font:inherit; color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--blue); outline-offset:2px}
+.ico{display:inline-flex; width:1.25em; height:1.25em; flex:none}
+.ico svg{width:100%; height:100%}
+p{margin:0 0 10px}
+h1{font-size:26px; line-height:1.15; margin:0 0 4px; font-weight:750; letter-spacing:-.01em}
+h2{font-size:19px; line-height:1.2; margin:0; font-weight:700}
+h3{font-size:16px; margin:0; font-weight:700}
+.muted{color:var(--ink-2)} .small{font-size:14px} .tiny{font-size:12px}
+.wrap{max-width:640px; margin:0 auto; padding:14px 14px calc(var(--tabH) + 40px)}
+.slide{animation:slideIn .28s ease both}
+@keyframes slideIn{from{opacity:0; transform:translateX(14px)} to{opacity:1; transform:none}}
+
+/* App bar */
+.appbar{position:sticky; top:0; z-index:10; background:var(--panel); box-shadow:0 1px 0 var(--line); padding-top:env(safe-area-inset-top,0px)}
+.appbar-in{max-width:640px; margin:0 auto; display:flex; align-items:center; gap:10px; padding:10px 14px}
+.logo{width:38px; height:38px; border-radius:11px; background:linear-gradient(135deg,#2F6FDE,#1BA59A); color:#fff; display:grid; place-items:center; flex:none}
+.logo .ico{width:22px; height:22px}
+.ab-text{min-width:0; flex:1}
+.ab-title{font-weight:750; font-size:17px; line-height:1.1}
+.ab-sub{font-size:13px; color:var(--ink-2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-variant-numeric:tabular-nums}
+.ab-sub.live{color:var(--blue-deep); font-weight:600}
+.avatar{width:38px; height:38px; border-radius:50%; background:var(--mint); color:var(--teal-deep); display:grid; place-items:center; font-weight:700; font-size:15px; border:0; flex:none}
+
+/* Bottom tab bar */
+.tabbar{position:fixed; left:0; right:0; bottom:0; z-index:10; background:var(--panel); box-shadow:0 -1px 0 var(--line); padding-bottom:env(safe-area-inset-bottom,0px)}
+.tabbar-in{max-width:640px; margin:0 auto; display:grid; grid-template-columns:repeat(3,1fr); height:var(--tabH)}
+.tab{border:0; background:none; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; font-size:12px; font-weight:600; color:var(--ink-3)}
+.tab .ico{width:24px; height:24px}
+.tab[aria-current="page"]{color:var(--teal)}
+.tab[aria-current="page"] .ico{transform:translateY(-1px)}
+
+/* Cards, fields, buttons */
+.card{background:var(--panel); border-radius:var(--r); box-shadow:var(--shadow); padding:16px; margin:12px 0}
+.card-h{display:flex; align-items:center; gap:10px; margin-bottom:12px}
+.card-h .num{width:26px; height:26px; line-height:1; border-radius:50%; background:var(--blue-soft); color:var(--blue-deep); display:grid; place-items:center; font-size:13px; font-weight:700; flex:none}
+.card-h .num.ok{background:var(--teal); color:#fff}
+.field{display:block; width:100%; min-height:52px; padding:12px 14px; border-radius:12px; border:1.5px solid var(--line); background:var(--soft); font-size:16px; appearance:none; -webkit-appearance:none}
+.field:focus{border-color:var(--blue); background:#fff; outline:none}
+select.field{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='%235B6573' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); background-repeat:no-repeat; background-position:right 12px center; padding-right:40px}
+textarea.field{min-height:84px; resize:vertical}
+.lab{display:block; font-size:13px; font-weight:650; color:var(--ink-2); margin:12px 0 6px}
+.lab:first-child{margin-top:0}
+.btn{display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:52px; padding:12px 20px; border-radius:14px; border:0; background:var(--ink); color:#fff; font-weight:700; font-size:16px; text-decoration:none}
+.btn.go{background:var(--blue); box-shadow:0 6px 16px rgba(47,111,222,.28)}
+.btn.ghost{background:var(--panel); color:var(--ink); box-shadow:inset 0 0 0 1.5px var(--line)}
+.btn.small{min-height:40px; padding:8px 14px; font-size:14px; border-radius:12px}
+.btn.danger{background:var(--panel); color:var(--fail); box-shadow:inset 0 0 0 1.5px #F4C7C3}
+.btn[disabled]{opacity:.45; box-shadow:none; cursor:not-allowed}
+.btn.block{width:100%}
+.btn:active:not([disabled]){transform:scale(.98)}
+.row{display:flex; gap:10px; align-items:center; flex-wrap:wrap}
+.err{background:var(--fail-bg); color:#9F2A22; border-radius:12px; padding:10px 12px; font-size:14px; font-weight:550}
+.ok{background:var(--mint); color:var(--teal-deep); border-radius:12px; padding:10px 12px; font-size:14px; font-weight:550}
+.info{background:var(--blue-soft); color:var(--blue-deep); border-radius:var(--r); padding:14px 16px; font-size:14px}
+.info ul{margin:6px 0 0; padding-left:18px}
+.info li{margin:2px 0}
+.empty{padding:28px 14px; text-align:center; color:var(--ink-2)}
+.pill{display:inline-flex; align-items:center; gap:4px; font-size:12px; font-weight:650; padding:3px 9px; border-radius:999px; background:var(--na-bg); color:var(--ink-2); white-space:nowrap}
+.pill.blue{background:var(--blue-soft); color:var(--blue-deep)}
+.pill.red{background:var(--fail-bg); color:#9F2A22}
+.pill.green{background:var(--pass-bg); color:#16723E}
+.pill .ico{width:14px; height:14px}
+
+/* Start page */
+.hello{margin:6px 2px 4px}
+.hello .tiny{text-transform:uppercase; letter-spacing:.06em; color:var(--ink-3); font-weight:700}
+.klist{display:flex; flex-direction:column; gap:8px; margin-top:10px; max-height:360px; overflow:auto; padding:2px}
+.kcard{display:grid; grid-template-columns:1fr auto; gap:2px 10px; align-items:center; text-align:left; width:100%; padding:12px 14px; border-radius:14px; border:1.5px solid var(--line); background:var(--panel)}
+.kcard b{font-size:15px}
+.kcard .sub{grid-column:1/-1; font-size:13px; color:var(--ink-2)}
+.kcard[aria-pressed="true"]{border-color:var(--blue); background:var(--blue-soft)}
+.kcard[aria-pressed="true"] b{color:var(--blue-deep)}
+.shot{position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; min-height:140px; border-radius:var(--r); border:2px dashed #C9D6EA; background:var(--soft); color:var(--blue-deep); font-weight:700; text-align:center; padding:16px}
+.shot .ico{width:40px; height:40px}
+.shot input{position:absolute; inset:0; opacity:0; width:100%; cursor:pointer}
+.shot.busy{opacity:.6; pointer-events:none}
+.preview{position:relative; border-radius:var(--r); overflow:hidden; background:#000}
+.preview img{display:block; width:100%; max-height:300px; object-fit:cover}
+.preview .x{position:absolute; top:10px; right:10px}
+
+/* Audit */
+.vhead{display:flex; align-items:center; gap:14px}
+.ring{--p:0; width:58px; height:58px; border-radius:50%; flex:none; display:grid; place-items:center; background:conic-gradient(var(--blue) calc(var(--p)*1%), var(--na-bg) 0)}
+.ring span{width:46px; height:46px; border-radius:50%; background:var(--panel); display:grid; place-items:center; font-size:13px; font-weight:750}
+.ring.big{width:132px; height:132px}
+.ring.big span{width:110px; height:110px; font-size:30px}
+.steps{position:sticky; top:var(--barH,60px); z-index:5; background:var(--bg); padding:10px 0 8px; margin:0 -14px; padding-left:14px; padding-right:14px}
+.steps-in{display:flex; gap:6px; overflow-x:auto; scrollbar-width:none}
+.steps-in::-webkit-scrollbar{display:none}
+.step{flex:none; min-width:92px; display:flex; flex-direction:column; gap:5px; padding:8px 12px; border-radius:12px; border:0; background:var(--panel); box-shadow:var(--shadow); text-align:left; font-weight:650; font-size:14px}
+.step i{display:block; height:4px; border-radius:2px; background:var(--na-bg); overflow:hidden}
+.step i b{display:block; height:100%; background:var(--blue); border-radius:2px}
+.step.ok i b{background:var(--teal)}
+.step[aria-current="step"]{background:var(--blue); color:#fff}
+.step[aria-current="step"] i{background:rgba(255,255,255,.35)}
+.step[aria-current="step"] i b{background:#fff}
+.status{display:flex; align-items:center; gap:6px; font-size:12px; color:var(--ink-2); margin-top:8px; font-weight:600}
+.status .dot{width:8px; height:8px; border-radius:50%; background:var(--pass)}
+.status.busy .dot{background:var(--blue); animation:pulse 1s infinite}
+.status.warn{color:#8A5A00} .status.warn .dot{background:#E0A100}
+.sec-title{display:flex; align-items:baseline; justify-content:space-between; margin:8px 2px 0}
+.qcard{background:var(--panel); border-radius:var(--r); box-shadow:var(--shadow); padding:16px; margin:12px 0; border:2px solid transparent; transition:border-color .2s}
+.qcard.done{border-color:var(--teal-line)}
+.qtop{display:flex; align-items:center; gap:8px; margin-bottom:8px; flex-wrap:wrap}
+.qnum{font-size:12px; font-weight:700; color:var(--ink-3)}
+.qcard.done .qnum{color:var(--teal)}
+.qtext{font-size:17px; font-weight:650; line-height:1.35; margin:0 0 12px}
+.verdict{display:grid; grid-template-columns:repeat(3,1fr); gap:8px}
+.verdict.yn{grid-template-columns:repeat(2,1fr)}
+.vbtn{display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; min-height:62px; border-radius:14px; border:1.5px solid var(--line); background:var(--soft); font-weight:700; font-size:14px; color:var(--ink-2)}
+.vbtn .ico{width:22px; height:22px}
+.vbtn:active{transform:scale(.97)}
+.vbtn[aria-pressed="true"]{color:#fff; border-color:transparent}
+.vbtn[aria-pressed="true"][data-v="pass"]{background:var(--pass)}
+.vbtn[aria-pressed="true"][data-v="fail"],.vbtn[aria-pressed="true"][data-v="yes"]{background:var(--fail)}
+.vbtn[aria-pressed="true"][data-v="na"],.vbtn[aria-pressed="true"][data-v="no"]{background:var(--na)}
+.media-row{display:flex; gap:8px; flex-wrap:wrap; margin-top:12px; align-items:center}
+.mbtn{position:relative; display:inline-flex; align-items:center; gap:7px; min-height:46px; padding:8px 16px; border-radius:999px; background:var(--blue-soft); color:var(--blue-deep); font-weight:700; font-size:15px}
+.mbtn input{position:absolute; inset:0; opacity:0; width:100%; cursor:pointer}
+.mbtn.busy{opacity:.55; pointer-events:none}
+.thumb{position:relative; width:76px; height:76px; border-radius:12px; overflow:hidden; background:var(--na-bg); flex:none; display:grid; place-items:center; color:var(--ink-2)}
+.thumb img{width:100%; height:100%; object-fit:cover; display:block}
+.thumb .tag{position:absolute; left:0; right:0; bottom:0; font-size:10px; padding:2px 5px; background:rgba(0,0,0,.55); color:#fff; font-variant-numeric:tabular-nums}
+.x{width:32px; height:32px; border-radius:50%; border:0; background:rgba(17,20,24,.7); color:#fff; display:grid; place-items:center; padding:0}
+.x .ico{width:16px; height:16px}
+.thumb .x{position:absolute; top:3px; right:3px; width:28px; height:28px}
+.thumb.pending::after{content:""; position:absolute; inset:0; background:rgba(255,255,255,.5) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='26' viewBox='0 0 24 24' fill='none' stroke='%231B4FA8' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 19V5M5 12l7-7 7 7'/%3E%3C/svg%3E") center no-repeat; pointer-events:none; animation:pulse 1.2s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.35}}
+.note{margin-top:12px}
+.nextbar{display:flex; gap:10px; margin-top:18px}
+.misslist{list-style:none; margin:8px 0 0; padding:0}
+.misslist li{border-top:1px solid var(--line)}
+.misslist a{display:flex; justify-content:space-between; gap:10px; padding:10px 2px; color:var(--ink); text-decoration:none; font-size:14px}
+.misslist a span{color:var(--fail); font-weight:600; white-space:nowrap; font-size:13px}
+.action{background:var(--soft); border-radius:12px; padding:12px; margin-top:10px}
+
+/* Home: mint "this week" card */
+.wk{background:var(--mint); border-radius:var(--r); padding:16px; margin-top:4px}
+.wk .tiny{text-transform:uppercase; letter-spacing:.06em; color:#4B8F87; font-weight:700}
+.wk h1{margin:4px 0 6px}
+.wk a{color:var(--teal-deep); font-weight:600}
+.wk-stats{display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:12px}
+.wk-stats div{background:#fff; border-radius:12px; padding:10px 12px}
+.wk-stats b{display:block; font-size:22px; font-weight:750; font-variant-numeric:tabular-nums}
+.wk-stats b.teal{color:var(--teal)}
+.wk-stats span{font-size:12px; color:var(--ink-2)}
+.pill.mint{background:#fff; color:var(--teal-deep)}
+.tile-ic.mint{background:var(--mint); color:var(--teal)}
+/* Login: designation cards */
+.roles{display:grid; grid-template-columns:repeat(3,1fr); gap:8px}
+.role-card{display:flex; flex-direction:column; align-items:center; gap:8px; padding:12px 6px; border-radius:14px; border:1.5px solid var(--line); background:var(--soft); color:var(--ink); font-size:13px; text-align:center; line-height:1.2}
+.role-card .tile-ic{width:40px; height:40px; border-radius:12px}
+.role-card .tile-ic .ico{width:22px; height:22px}
+.role-card[aria-checked="true"]{border-color:var(--blue); background:var(--blue-soft); box-shadow:0 0 0 3px rgba(47,111,222,.12)}
+.role-card[aria-checked="true"] b{color:var(--blue-deep)}
+/* POC home and audits */
+.mini{display:flex; flex-direction:column; gap:1px; width:100%; text-align:left; border:0; border-top:1px solid var(--line); background:none; padding:10px 2px; color:var(--ink)}
+.mini span{font-size:13px; color:var(--ink-2)}
+.dot-live{width:10px; height:10px; border-radius:50%; background:var(--teal); box-shadow:0 0 0 4px var(--mint); animation:pulse 1.4s infinite}
+.hcard{border:0; width:100%; text-align:left; color:var(--ink)}
+.ans{border-top:1px solid var(--line); padding:11px 0}
+.ans:first-of-type{border-top:0}
+.ans-top{display:flex; justify-content:space-between; align-items:flex-start; gap:10px; font-size:14px}
+.chips.scroll{flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; padding-bottom:2px}
+.chips.scroll::-webkit-scrollbar{display:none}
+.chips.scroll .chip{flex:none}
+.chip.late[aria-checked="true"]{background:var(--fail-bg); border-color:var(--fail); color:#9F2A22}
+/* Issues */
+.tile-ic.amber{background:#FFF4DE; color:#B7791F}
+.pill.amber{background:#FFF4DE; color:#8A5A00}
+.seg{display:grid; grid-template-columns:repeat(3,1fr); gap:4px; background:#fff; border-radius:12px; padding:4px; margin-top:12px; box-shadow:var(--shadow)}
+.seg button{border:0; background:none; border-radius:9px; padding:9px 4px; font-weight:650; font-size:14px; color:var(--ink-2)}
+.seg button[aria-selected="true"]{background:var(--mint); color:var(--teal-deep)}
+.icard{display:block; width:100%; text-align:left; border:0; background:var(--panel); border-radius:14px; box-shadow:var(--shadow); padding:14px; color:var(--ink); border-left:4px solid transparent}
+.icard.late{border-left-color:var(--fail)}
+.icard-top{display:flex; align-items:center; justify-content:space-between; gap:8px}
+.icard-desc{margin:6px 0 8px; font-size:14px; color:var(--ink); display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden}
+.icard-meta{display:flex; flex-wrap:wrap; align-items:center; gap:6px; font-size:12px; color:var(--ink-2)}
+.late-txt{color:var(--fail); font-weight:650}
+.chips{display:flex; flex-wrap:wrap; gap:8px}
+.chip{border:1.5px solid var(--line); background:var(--soft); border-radius:999px; padding:8px 14px; font-size:14px; font-weight:600; color:var(--ink-2); min-height:40px}
+.chip[aria-checked="true"]{background:var(--blue-soft); border-color:var(--blue); color:var(--blue-deep)}
+.kv{display:grid; grid-template-columns:auto 1fr; gap:8px 16px; margin-top:14px; padding-top:12px; border-top:1px solid var(--line); font-size:14px}
+.kv span{color:var(--ink-2)}
+.kv .due-in{min-height:40px; padding:6px 10px; font-size:14px; max-width:190px}
+.empty .btn{margin-top:6px}
+/* Home tiles */
+.tiles{display:flex; flex-direction:column; gap:12px; margin-top:16px}
+.tile{display:flex; align-items:center; gap:14px; width:100%; text-align:left; background:var(--panel); border:0; border-radius:var(--r); box-shadow:var(--shadow); padding:18px 16px; color:var(--ink)}
+.tile:active{transform:scale(.99)}
+.tile-ic{width:52px; height:52px; border-radius:14px; background:var(--blue-soft); color:var(--blue); display:grid; place-items:center; flex:none}
+.tile-ic .ico{width:28px; height:28px}
+.tile-txt{flex:1; min-width:0; display:flex; flex-direction:column; gap:2px}
+.tile-txt b{font-size:17px}
+.tile-txt span{font-size:13px; color:var(--ink-2)}
+.tile > .ico{color:var(--ink-3)}
+.tile.accent{background:var(--blue); color:#fff}
+.tile.accent .tile-ic{background:rgba(255,255,255,.18); color:#fff}
+.tile.accent .tile-txt span,.tile.accent > .ico{color:rgba(255,255,255,.85)}
+select.field[disabled]{opacity:.75}
+/* Done, history, profile */
+.done-hero{text-align:center; padding:18px 0 6px}
+.done-check{width:76px; height:76px; border-radius:50%; background:linear-gradient(135deg,#1BA59A,#0F8A6C); color:#fff; display:grid; place-items:center; margin:0 auto 12px; animation:pop .4s ease both}
+.done-check .ico{width:40px; height:40px}
+@keyframes pop{from{transform:scale(.5); opacity:0} to{transform:none; opacity:1}}
+.stats{display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-top:12px}
+.stat{background:var(--soft); border-radius:12px; padding:10px; text-align:center}
+.stat b{display:block; font-size:22px; font-weight:750}
+.stat span{font-size:12px; color:var(--ink-2)}
+.hlist{display:flex; flex-direction:column; gap:10px; margin-top:12px}
+.hcard{display:grid; grid-template-columns:1fr auto; gap:2px 10px; align-items:center; background:var(--panel); border-radius:14px; box-shadow:var(--shadow); padding:14px}
+.hcard .sub{grid-column:1/-1; font-size:13px; color:var(--ink-2)}
+.profile{text-align:center; padding:10px 0}
+.profile .avatar{width:72px; height:72px; font-size:26px; margin:0 auto 10px}
+
+/* Messages and banners */
+.toasts{position:fixed; left:12px; right:12px; bottom:calc(var(--tabH) + 16px + env(safe-area-inset-bottom,0px)); z-index:20; display:flex; flex-direction:column; gap:8px; align-items:center; pointer-events:none}
+.toast{max-width:520px; width:100%; background:var(--ink); color:#fff; border-radius:14px; padding:12px 16px; font-size:15px; font-weight:550; box-shadow:0 10px 30px rgba(0,0,0,.2); transition:opacity .3s, transform .3s; animation:up .25s ease both}
+.toast.bad{background:var(--fail)}
+.toast.out{opacity:0; transform:translateY(8px)}
+@keyframes up{from{opacity:0; transform:translateY(10px)} to{opacity:1; transform:none}}
+.net{display:none; background:#FFF4D6; color:#6B4E00; font-size:13px; font-weight:600; text-align:center; padding:6px 12px}
+.net.on{display:block}
+@media (prefers-reduced-motion: reduce){*{transition:none!important; animation:none!important}}
+/* Dashboard (Frontend POCs) */
+.att{display:flex; align-items:center; gap:10px; width:100%; text-align:left; border:0; background:var(--soft); border-radius:12px; padding:10px 12px; margin-top:8px; color:var(--ink); border-left:4px solid #E0A100}
+.att.red{border-left-color:var(--fail); background:var(--fail-bg)}
+.att div{flex:1; min-width:0} .att b{display:block; font-size:14px} .att span{display:block; font-size:12px; color:var(--ink-2); overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.att .ico{width:18px; height:18px; color:var(--ink-3); flex:none}
+.kpis{display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-top:12px}
+.kpis>*{background:var(--panel); border-radius:12px; box-shadow:var(--shadow); padding:10px; border:0; text-align:left; color:inherit; font:inherit}
+.kpis b{display:block; font-size:20px; font-weight:750; font-variant-numeric:tabular-nums} .kpis b small{font-size:12px; color:var(--ink-2); font-weight:600}
+.kpis span{display:block; font-size:11px; color:var(--ink-2)} .kpis em{display:block; font-style:normal; font-size:11px; margin-top:2px}
+.amrow{display:grid; grid-template-columns:minmax(0,1fr) 84px 48px; align-items:center; gap:10px; width:100%; text-align:left; border:0; border-top:1px solid var(--line); background:none; padding:10px 2px; color:var(--ink)}
+.amrow b{font-size:14px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap} .amrow small{display:block; font-size:11px; color:var(--ink-2)}
+.meter{height:7px; border-radius:4px; background:var(--na-bg); overflow:hidden} .meter i{display:block; height:100%; border-radius:4px}
+.trend{display:flex; align-items:flex-end; gap:12px; height:90px; margin-top:8px}
+.trend div{flex:1; display:flex; flex-direction:column; justify-content:flex-end; align-items:center; height:100%; gap:4px; font-size:11px; color:var(--ink-2)}
+.trend i{display:block; width:100%; border-radius:6px 6px 0 0; min-height:2px}
+.sc-g{color:#16723E} .sc-a{color:#8A5A00} .sc-r{color:#9F2A22}
+/* Scorecard (Frontend POCs) */
+.cycles{display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-top:10px}
+.cyc{border:0; border-radius:12px; padding:8px 6px; text-align:center; font-size:11px; line-height:1.35; background:var(--na-bg); color:var(--ink-2)}
+.cyc b{display:block; font-size:13px} .cyc.final{background:var(--pass-bg); color:#16723E} .cyc.live{background:var(--blue-soft); color:var(--blue-deep)}
+.cyc.waiting{background:#FFF4DE; color:#8A5A00} .cyc[aria-pressed="true"]{outline:2px solid var(--teal); outline-offset:1px}
+.sample{background:#FFF4DE; color:#6B4E00; border-radius:12px; padding:10px 12px; font-size:13px; margin-top:10px}
+.payrow{display:grid; grid-template-columns:minmax(0,1fr) auto; gap:10px; width:100%; text-align:left; border:0; border-top:1px solid var(--line); background:none; padding:11px 2px; color:var(--ink)}
+.payrow b{font-size:14px} .payrow small{display:block; font-size:12px; color:var(--ink-2); margin-top:2px} .payrow .amt{text-align:right; font-variant-numeric:tabular-nums}
+.ktab{width:100%; border-collapse:collapse; font-size:13px; margin-top:6px} .ktab th{font-size:11px; color:var(--ink-2); font-weight:600; text-align:left; padding:6px 4px} .ktab td{padding:7px 4px; border-top:1px solid var(--line); font-variant-numeric:tabular-nums}
+</style>
+</head>
+<body>
+<header class="appbar"><div class="appbar-in">
+  <div class="logo" aria-hidden="true" id="logo"></div>
+  <div class="ab-text"><div class="ab-title">Ops360</div><div class="ab-sub" id="abSub"></div></div>
+  <button class="avatar" id="avatar" aria-label="Profile" hidden></button>
+</div><div class="net" id="net" role="status">You're offline. Answers are saved on this phone.</div></header>
+<main id="app"><div class="wrap"><p class="empty">Loading…</p></div></main>
+<nav class="tabbar" id="tabbar" aria-label="Main" hidden><div class="tabbar-in" id="tabbarIn"></div></nav>
+<div class="toasts" id="toasts" aria-live="polite"></div>
+
+<script>
+"use strict";
+// On Google's page these are filled in by the server. On the GitHub-hosted page they start empty and are loaded
+// from the server (or this phone's saved copy) before anything is shown: see bootHosted().
+let KITCHENS = null;
+let AMS = null;
+let SECTIONS = null;
+let BRANDS = null;
+let ITEMS = (SECTIONS||[]).flatMap(s => s.items.map(i => Object.assign({sec:s.id}, i)));
+let STEPS = (SECTIONS||[]).map(s => s.id).concat(["finish"]);
+const API_URL = window.OPS_API || "";   // set only on the GitHub-hosted page
+function setBoot(b){ KITCHENS=b.kitchens; AMS=b.ams; SECTIONS=b.sections; BRANDS=b.brands;
+  ITEMS=SECTIONS.flatMap(s => s.items.map(i => Object.assign({sec:s.id}, i))); STEPS=SECTIONS.map(s => s.id).concat(["finish"]); }
+// Hosted page: use this phone's saved copy at once (so it opens offline and fast) and refresh it in the background
+// for the next open. The copy is never swapped mid-session, so an open audit's questions never change under it.
+async function bootHosted(){
+  let saved=null; try{ saved=JSON.parse(localStorage.getItem("kv-boot")||"null"); }catch(e){}
+  const fresh=call("bootstrap").then(b=>{ try{ localStorage.setItem("kv-boot", JSON.stringify(b)); }catch(e){} return b; });
+  if(saved && saved.kitchens){ setBoot(saved); fresh.catch(()=>{}); return; }
+  setBoot(await fresh);
+}
+const FAR_M = 300, LIVE_MIN = 15, MAX_VIDEO = 15 * 1024 * 1024, MAX_VIDEO_SEC = 15, KEY = "kv-state-v1";
+const PHOTO_PX = 1280, PHOTO_Q = .75;   // stamped photo size and JPEG quality
+
+/* ---------- icons (inline, nothing to download) ---------- */
+const ICONS = {
+  logo:'<path d="M3 12h4l2.5-6 4 12 2.5-6H21"/>',   /* app logo: a pulse line */
+  camera:'<path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/>',
+  video:'<rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3"/>',
+  check:'<path d="m5 12.5 4.5 4.5L19 7.5"/>',
+  x:'<path d="M6 6l12 12M18 6 6 18"/>',
+  minus:'<path d="M6 12h12"/>',
+  visit:'<path d="M9 4h6a1 1 0 0 1 1 1v1H8V5a1 1 0 0 1 1-1z"/><path d="M8 6H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-2"/><path d="m9 14 2 2 4-4"/>',
+  history:'<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+  user:'<circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20c1.2-3.6 4.1-5.3 7.5-5.3s6.3 1.7 7.5 5.3"/>',
+  pin:'<path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/>',
+  chev:'<path d="m9 6 6 6-6 6"/>',
+  back:'<path d="m15 6-6 6 6 6"/>',
+  alert:'<path d="M12 4 2.8 19.5h18.4z"/><path d="M12 10v4M12 17h.01"/>',
+  out:'<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l-4-4 4-4M6 12h10"/>',
+  home:'<path d="M4 11 12 4l8 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5h4v5"/>',
+  scorecard:'<path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/>',
+  ticket:'<path d="M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-2a2 2 0 0 0 0-4z"/><path d="M12 9v3M12 15h.01"/>',
+  plus:'<path d="M12 5v14M5 12h14"/>',
+  star:'<path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/>',
+  refresh:'<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>'
+};
+function icon(name){ const s=document.createElement("span"); s.className="ico"; s.setAttribute("aria-hidden","true"); s.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+ICONS[name]+'</svg>'; return s; }
+
+/* ---------- helpers ---------- */
+function h(tag, attrs, ...kids){
+  const el=document.createElement(tag);
+  if(attrs) for(const k in attrs){ const v=attrs[k];
+    if(v===null||v===undefined||v===false) continue;
+    if(k==="class") el.className=v; else if(k==="text") el.textContent=v;
+    else if(k.startsWith("on")) el.addEventListener(k.slice(2), v);
+    else el.setAttribute(k, v===true?"":v); }
+  for(const c of kids.flat()){ if(c===null||c===undefined||c===false) continue; el.append(c instanceof Node? c : document.createTextNode(String(c))); }
+  return el;
+}
+const $=id=>document.getElementById(id);
+const pad=n=>String(n).padStart(2,"0");
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const fmtT=ms=>ms? new Date(ms).toLocaleTimeString("en-IN",{hour:"numeric",minute:"2-digit"}):"—";
+const fmtDT=ms=>ms? new Date(ms).toLocaleDateString("en-IN",{day:"numeric",month:"short"})+", "+fmtT(ms):"—";
+const fmtDist=m=>m==null?"?": m<1000? m+" m" : (m/1000).toFixed(m<10000?1:0)+" km";
+const plural=(n,w)=>n+" "+w+(n===1?"":"s");
+const initials=n=>String(n||"?").split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0].toUpperCase()).join("")||"?";
+function distM(a,b){ if(!a||!b||a.lat==null||b.lat==null) return null; const R=6371000,r=x=>x*Math.PI/180; const s=Math.sin(r(b.lat-a.lat)/2)**2+Math.cos(r(a.lat))*Math.cos(r(b.lat))*Math.sin(r(b.lng-a.lng)/2)**2; return Math.round(2*R*Math.asin(Math.sqrt(s))); }
+function call(fn, ...args){
+  if(window.google && google.script && google.script.run)   // Google's own page
+    return new Promise((res,rej)=>google.script.run.withSuccessHandler(res).withFailureHandler(e=>rej(new Error((e&&e.message||String(e)).replace(/^Exception: /,""))))[fn](...args));
+  return callApi(fn, args);                                    // GitHub-hosted page
+}
+async function callApi(fn, args){
+  let r;
+  // A plain-text body keeps this a "simple" request, which browsers allow from another website without extra checks.
+  try{ r=await fetch(API_URL, {method:"POST", body:JSON.stringify({fn, args}), redirect:"follow"}); }
+  catch(e){ throw new Error(navigator.onLine? "Couldn't reach Ops360's server. Try again." : "You're offline."); }
+  if(!r.ok) throw new Error("Ops360's server had a problem ("+r.status+"). Try again.");
+  let x; try{ x=await r.json(); }catch(e){ throw new Error("Ops360's server sent an unexpected reply. Try again."); }
+  if(x.err) throw new Error(x.err);
+  return x.ok;
+}
+function getPos(timeout){
+  return new Promise(res=>{
+    if(!navigator.geolocation) return res({err:"This phone can't share location."});
+    navigator.geolocation.getCurrentPosition(
+      p=>res({lat:+p.coords.latitude.toFixed(6), lng:+p.coords.longitude.toFixed(6), acc:Math.round(p.coords.accuracy), at:Date.now()}),
+      e=>res({err: e.code===1? "Location is blocked. In your browser settings, allow location for this page, then try again." : "Couldn't get your location. Move near a window and try again."}),
+      {enableHighAccuracy:true, timeout:timeout||12000, maximumAge:30000});
+  });
+}
+let lastPos=null;
+async function quickPos(){ if(lastPos && Date.now()-lastPos.at<120000) return lastPos; const p=await getPos(6000); if(!p.err) lastPos=p; return p.err? null : p; }
+function scoreOf(ans){ const o={}; let P=0,F=0; for(const s of SECTIONS){ let p=0,f=0; for(const i of s.items){ const r=ans[i.id]&&ans[i.id].r; if(r==="pass")p++; else if(r==="fail")f++; } o[s.id]=(p+f)?Math.round(100*p/(p+f)):null; P+=p; F+=f; } o.all=(P+F)?Math.round(100*P/(P+F)):null; return o; }
+function buzz(){ try{ if(navigator.vibrate) navigator.vibrate(12); }catch(e){} }
+// Short in-page message instead of a browser pop-up.
+function toast(text, bad){
+  const box=$("toasts"); if(!box) return;
+  const t=h("div",{class:"toast"+(bad?" bad":""), role:bad?"alert":"status", text});
+  box.append(t); setTimeout(()=>{ t.classList.add("out"); setTimeout(()=>t.remove(),300); }, bad?6000:2500);
+}
+const qText=id=>(ITEMS.find(i=>i.id===id)||{q:id}).q;
+function ring(pct, big){ const r=h("div",{class:"ring"+(big?" big":""), style:"--p:"+(pct||0)}, h("span",{text:pct==null?"—":pct+"%"})); return r; }
+
+/* ---------- state (kept on the phone until check-out) ---------- */
+let S = load();
+function load(){ try{ return JSON.parse(localStorage.getItem(KEY))||{}; }catch(e){ return {}; } }
+function save(){ try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){ toast("Phone storage is full. Check out soon.", true); } updateStatus(); }
+let page = S.visit? "visit" : "home";
+let st = null;   // start-page form state
+
+/* ---------- keep the screen on during an audit; offline banner ---------- */
+let wl=null;
+async function keepAwake(on){
+  try{
+    if(on && !wl && navigator.wakeLock && document.visibilityState==="visible"){ wl=await navigator.wakeLock.request("screen"); wl.addEventListener("release",()=>{ wl=null; }); }
+    else if(!on && wl){ const x=wl; wl=null; await x.release(); }
+  }catch(e){}
+}
+document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible"){ keepAwake(!!(S.visit&&S.auth)); pump(); } });
+function netUI(){ const n=$("net"); if(n) n.classList.toggle("on", !navigator.onLine); updateStatus(); }
+addEventListener("online",()=>{ netUI(); toast("Back online"); pump(); });
+addEventListener("offline", netUI);
+
+// Recovery: re-send a submitted visit's answers if they never reached the sheet (server checks; never submits an open visit).
+async function resendIfNeeded(v){
+  if(!v || v.recovered || !v.answers || !Object.keys(v.answers).length) return;
+  const answers={}; for(const id in v.answers){ const a=v.answers[id]; answers[id]={r:a.r, note:a.note||"", media:(a.media||[]).filter(m=>m.fileId).map(m=>({fileId:m.fileId, kind:m.kind}))}; }
+  try{
+    const r=await call("submitVisit", S.auth, {visitId:v.id, answers, issues:v.issues||[], notes:v.notes||"", lat:null, lng:null, acc:null, clockGap:!!v.clockGap, recoverOnly:true});
+    if(r && r.recovered) toast("Your answers for the audit at "+v.kitchen.c+" have now been saved.");
+  }catch(e){}
+}
+/* ---------- boot (after the whole script has loaded) ---------- */
+setTimeout(async function(){
+  if(!KITCHENS){   // GitHub-hosted page: load kitchens, AMs, brands and questions first
+    try{ await bootHosted(); }
+    catch(e){ $("app").replaceChildren(h("div",{class:"wrap", style:"padding-top:40px; text-align:center"},
+      h("p",{class:"err", text:"Couldn't start Ops360. "+e.message}), h("button",{class:"btn go", onclick:()=>location.reload()},"Try again"))); return; }
+  }
+  $("logo").append(icon("logo"));
+  setInterval(tick,1000); setInterval(pump,20000); netUI();
+  if(S.auth){
+    try{
+      const r=await call("login", S.auth);
+      S.me=r.name;
+      // The visit on this phone is no longer open on the server: it was submitted (maybe without its answers
+      // reaching the sheet) or cancelled. Send the answers once more; the server only fills in what's missing.
+      if(S.visit && !(r.active && S.visit.id===r.active.visitId)) await resendIfNeeded(S.visit);
+      if(r.active && (!S.visit || S.visit.id!==r.active.visitId)){
+        S.visit={id:r.active.visitId, kitchen:{c:r.active.kitchen, city:r.active.city}, checkInAt:r.active.checkInAt, answers:{}, issues:[], notes:"", recovered:true, step:0};
+      }
+      if(!r.active && S.visit) S.visit=null;
+      page= S.visit? "visit" : "home";
+      save();
+    }catch(e){ if(/PIN/.test(e.message)){ S.auth=null; save(); } }   // offline: keep going with what's on the phone
+  }
+  render(); pump();
+}, 0);
+
+/* ---------- app frame: app bar, bottom tabs ---------- */
+// Designations: "am" (Area Manager), "frontend" (Frontend POC: ops heads, see everything), "backend" (Backend POC: tickets only).
+const ROLE_LABEL = {am:"Area Manager", frontend:"Frontend POC", backend:"Backend POC"};
+function role(){ const r=S.auth&&S.auth.role; return r==="central"? "backend" : (r||"am"); }
+function isPoc(){ return !!S.auth && role()!=="am"; }
+function isFrontend(){ return !!S.auth && role()==="frontend"; }
+function isBackend(){ return !!S.auth && role()==="backend"; }
+function go(p){ page=p; render(); window.scrollTo(0,0); }
+function nav(){
+  const tb=$("tabbar"), av=$("avatar");
+  if(!S.auth){ tb.hidden=true; av.hidden=true; return; }
+  tb.hidden=false; av.hidden=false; av.textContent=initials(S.me||S.auth.name); av.onclick=()=>go("profile");
+  const section={history:"history", profile:"profile", issues:"issues", issue:"issues", raise:"issues", audits:"audits", auditv:"audits", dashboard:"dashboard"}[page]||"home";
+  const cur= (role()==="am" && section==="issues")? "home" : (page==="auditv" && role()==="am")? "history" : section;
+  const t=(id,label,ic)=>h("button",{class:"tab", "aria-current":cur===id?"page":null, onclick:()=>go(id)}, icon(ic), label);
+  const tabs= isFrontend()? [t("home","Home","home"), t("dashboard","Dashboard","scorecard"), t("audits","Audits","visit"), t("issues","Tickets","ticket"), t("profile","Profile","user")]
+    : isBackend()? [t("home","Home","home"), t("issues","Tickets","ticket"), t("profile","Profile","user")]
+    : [t("home","Home","home"), t("history","History","history"), t("profile","Profile","user")];
+  $("tabbarIn").style.gridTemplateColumns="repeat("+tabs.length+",1fr)";
+  $("tabbarIn").replaceChildren(...tabs);
+}
+function render(){
+  nav(); tick();
+  const bar=document.querySelector(".appbar"); if(bar) document.documentElement.style.setProperty("--barH", bar.offsetHeight+"px");
+  keepAwake(!!(S.visit&&S.auth));
+  if(!S.auth) return renderLogin();
+  if(isPoc() && ["visit","history","done"].includes(page)) page="home";        // Reporting and Audit is done by AMs only
+  if(isBackend() && ["audits","auditv","scorecard","dashboard"].includes(page)) page="home"; // Backend POCs work on tickets only
+  if(role()==="am" && page==="audits") page="history";
+  if(page==="dashboard") return isFrontend()? renderDashboard() : renderHome();
+  if(page==="payscore") return isFrontend()? renderPayScore() : renderHome();   // Scorecard: Frontend POCs only
+  if(page==="payam") return isFrontend()? renderPayAm() : renderHome();
+  if(page==="history") return renderHistory();
+  if(page==="profile") return renderProfile();
+  if(page==="done") return renderDone();
+  if(page==="scorecard") return renderScorecard();
+  if(page==="issues") return renderIssues();
+  if(page==="issue") return renderIssue();
+  if(page==="raise") return renderRaise();
+  if(page==="audits") return renderAudits();
+  if(page==="auditv") return renderAuditView();
+  if(page==="visit") return S.visit? renderAudit() : renderStart();
+  return renderHome();
+}
+function logout(){ if(S.visit && !confirm("You have a visit open. Sign out anyway? You can sign back in and continue.")) return; const keep=S.remember, open=S.visit, parked=S.parked; S={remember:keep, visit:open, parked:parked}; /* the open visit stays on the phone until the same AM signs back in */ st=null; lg=null; save(); page="home"; render(); }
+function tick(){
+  const v=S.visit, el=$("abSub"); if(!el) return;
+  if(v&&S.auth){
+    const s=Math.max(0,Math.floor((Date.now()-v.checkInAt)/1000));
+    el.textContent=v.kitchen.c+" · "+Math.floor(s/3600)+":"+pad(Math.floor(s/60)%60)+":"+pad(s%60); el.classList.add("live");
+  } else {
+    el.textContent= !S.auth? "Curefoods" : isPoc()? ROLE_LABEL[role()]+" · "+(S.me||S.auth.name) : (S.brand? S.brand+" · " : "")+(S.me||S.auth.name); el.classList.remove("live");
+  }
+}function greeting(){ const hr=new Date().getHours(); return hr<12? "Good morning" : hr<17? "Good afternoon" : "Good evening"; }
+function homeTipSeen(){ try{ return !!localStorage.getItem("kv-hometip"); }catch(e){ return true; } }
+// Brand names match ignoring capitals and spacing (the sheet has some non-breaking spaces).
+function brandKey(x){ return String(x||"").replace(/\s+/g," ").trim().toLowerCase(); }
+function sameBrand(a,b){ return brandKey(a)===brandKey(b); }
+// BRANDS is a list of stacks: {name:"Olio++", brands:["Olio","Crusto's",…]}
+function stackOf(name){ return BRANDS.find(s=>sameBrand(s.name,name))||null; }
+function inStack(kitchen, name){ const s=stackOf(name); return !!s && kitchen.b.some(b=>s.brands.some(x=>sameBrand(x,b))); }
+function amsOf(stack){ return AMS.map(a=>typeof a==="string"? {name:a} : a).filter(a=>sameBrand(a.stack||"Olio++",stack)).map(a=>a.name); }   // no stack = Olio++
+function brandSelect(id, value, onchange){
+  return h("select",{class:"field", id, onchange},
+    h("option",{value:""},"Choose brand"), ...BRANDS.map(s=>h("option",{value:s.name, selected:sameBrand(s.name,value)||null},s.name)));
+}
+
+/* ---------- login: Area Manager (brand, name, PIN) or a POC (name, shared PIN) ---------- */
+const ROLE_HINT = {
+  am: "Run Reporting and Audit at your kitchens and raise tickets.",
+  frontend: "Ops heads: see every area manager's audits, scores and tickets.",
+  backend: "Maintenance, pest control and vendors: see and resolve every ticket."
+};
+let lg=null;   // login form state
+function renderLogin(){
+  const r=S.remember||{};
+  const lastRole= r.role==="central"? "backend" : (r.role||"am");
+  if(!lg) lg={role:lastRole, brand:stackOf(r.brand)? r.brand : (BRANDS[0]? BRANDS[0].name : ""), name:r.name||"", cname:r.cname||"", pin:"", working:false, msg:null};   // Olio++ is first, so new AMs start there
+  const w=h("div",{class:"wrap slide"});
+  w.append(h("div",{class:"done-hero", style:"padding-top:22px"}, h("div",{class:"logo", style:"width:64px; height:64px; border-radius:18px; margin:0 auto 12px"}, icon("logo")),
+    h("h1",{text:"Welcome"}), h("p",{class:"muted", text:"Sign in to Curefoods Ops360."})));
+  // Designation as three tappable cards.
+  const roles=h("div",{class:"roles", role:"radiogroup", "aria-label":"Designation"}, ...[["am","Area Manager","visit"],["frontend","Frontend POC","scorecard"],["backend","Backend POC","ticket"]].map(([k,l,ic])=>
+    h("button",{class:"role-card", role:"radio", "aria-checked":String(lg.role===k), onclick:()=>{ if(lg.role!==k){ lg.role=k; lg.msg=null; lg.pin=""; renderLogin(); } }}, h("span",{class:"tile-ic"+(k==="frontend"?" mint":k==="backend"?" amber":"")}, icon(ic)), h("b",{text:l}))));
+  const pin=h("input",{class:"field", id:"lgPin", type:"password", inputmode:"numeric", autocomplete:"current-password", placeholder:"••••", value:lg.pin, oninput:e=>{ lg.pin=e.target.value; }, onkeydown:e=>{ if(e.key==="Enter") doLogin(); }});
+  const card=h("section",{class:"card"}, h("p",{class:"lab"},"Designation"), roles, h("p",{class:"small muted", style:"margin:10px 2px 0", text:ROLE_HINT[lg.role]}));
+  if(lg.role==="am"){
+    // Names are filtered to the AMs of the chosen stack (AMs tab "Stack" column; blank = Olio++).
+    const brand=brandSelect("lgBrand", lg.brand, e=>{ lg.brand=e.target.value; if(!amsOf(lg.brand).includes(lg.name)) lg.name=""; renderLogin(); });
+    const names=amsOf(lg.brand);
+    card.append(h("label",{class:"lab", for:"lgBrand"},"Brand"), brand, h("label",{class:"lab", for:"lgName"},"Name"),
+      h("select",{class:"field", id:"lgName", disabled:!lg.brand||null, onchange:e=>{ lg.name=e.target.value; }},
+        h("option",{value:""}, !lg.brand? "Choose your brand first" : names.length? "Choose your name" : "No area managers for "+lg.brand+" yet"),
+        ...names.map(n=>h("option",{value:n, selected:n===lg.name||null},n))));
+  } else {
+    card.append(h("label",{class:"lab", for:"lgCName"},"Name"),
+      h("input",{class:"field", id:"lgCName", value:lg.cname, autocomplete:"name", placeholder:"Your full name", oninput:e=>{ lg.cname=e.target.value; }}));
+  }
+  card.append(...[h("label",{class:"lab", for:"lgPin"},"PIN"), pin,
+    lg.msg? h("p",{class:"err", style:"margin:14px 0 0", text:lg.msg}) : null,
+    h("button",{class:"btn go block", style:"margin-top:18px", disabled:lg.working||null, onclick:doLogin}, lg.working? "Signing in…" : "Sign in")].filter(Boolean));
+  w.append(card, h("p",{class:"small muted", style:"text-align:center", text:"You stay signed in on this phone until you sign out."}));
+  $("app").replaceChildren(w);
+}
+async function doLogin(){
+  const poc=lg.role!=="am";
+  if(poc? (!lg.cname.trim()||!lg.pin.trim()) : (!lg.brand||!lg.name||!lg.pin.trim())){
+    lg.msg= poc? "Enter your name and the PIN." : "Choose your brand and name, and enter your PIN."; return renderLogin(); }
+  lg.working=true; lg.msg=null; renderLogin();
+  const auth= poc? {role:lg.role, name:lg.cname.trim().replace(/\s+/g," "), pin:lg.pin.trim()} : {name:lg.name, pin:lg.pin.trim()};
+  try{
+    const r=await call("login", auth);
+    const city=(S.remember&&S.remember.city)||"";
+    iss={list:null, filter:"open", loading:false, err:null, type:"", late:false}; wk=null; aud={list:null, loading:false, err:null, filter:"all", q:""};
+    if(poc){
+      // An AM's open visit on this phone is parked, not lost, while a POC uses it.
+      if(S.visit){ S.parked=S.visit; S.visit=null; }
+      S.auth=auth; S.me=r.name; S.brand=""; S.remember=Object.assign({}, S.remember, {role:auth.role, cname:auth.name});
+    } else {
+      S.auth=auth; S.me=r.name; S.brand=lg.brand; S.remember=Object.assign({}, S.remember, {name:auth.name, emp:auth.pin, brand:lg.brand, city, role:"am"});
+      if(!S.visit && S.parked && r.active && S.parked.id===r.active.visitId) S.visit=S.parked;
+      delete S.parked;
+      if(S.visit && !(r.active && S.visit.id===r.active.visitId)) await resendIfNeeded(S.visit);   // save answers that may have missed the sheet
+      // Signing back in to an open visit keeps the answers already saved on this phone.
+      if(r.active && !(S.visit && S.visit.id===r.active.visitId)){ S.visit={id:r.active.visitId, kitchen:{c:r.active.kitchen, city:r.active.city}, checkInAt:r.active.checkInAt, answers:{}, issues:[], notes:"", recovered:true, step:0}; }
+      if(!r.active) S.visit=null;
+    }
+    lg=null; st=null; save(); buzz(); page= S.visit? "visit" : "home"; render(); window.scrollTo(0,0);
+  }catch(e){ lg.working=false; lg.msg= navigator.onLine? e.message : "You're offline. Sign in when you have signal."; renderLogin(); }
+}
+/* ---------- home: what do you want to do? ---------- */
+function tile(ic, title, sub, onclick, accent, tint){
+  return h("button",{class:"tile"+(accent?" accent":""), onclick}, h("span",{class:"tile-ic"+(tint?" "+tint:"")}, icon(ic)), h("span",{class:"tile-txt"}, h("b",{text:title}), h("span",{text:sub})), icon("chev"));
+}
+// "This week" numbers for the landing page: submitted visits in the last 7 days and their average score.
+let wk=null;   // {at, visits, avg} kept for 5 minutes
+function loadWeek(){
+  if(wk && Date.now()-wk.at<300000) return Promise.resolve(wk);
+  return call("myVisits", S.auth).then(rows=>{
+    const since=Date.now()-7*86400000;
+    const done=rows.filter(r=>r.status==="submitted" && r.checkInAt>=since);
+    const scored=done.filter(r=>r.score!=="" && r.score!=null);
+    wk={at:Date.now(), visits:done.length, avg: scored.length? Math.round(scored.reduce((s,r)=>s+(+r.score),0)/scored.length) : null};
+    return wk;
+  });
+}
+// POC home. Frontend POCs: every AM's audits and tickets at a glance. Backend POCs: the ticket queue.
+function statBox(value, label, cls){ return h("div",null, h("b",{class:cls||"", text:value}), h("span",{text:label})); }
+function renderPocHome(){
+  const first=(S.me||"").split(" ")[0], fe=isFrontend();
+  const w=h("div",{class:"wrap slide"});
+  const tl=iss.list||[], open=tl.filter(t=>t.status!=="resolved"), late=open.filter(overdue), high=open.filter(t=>t.priority==="High");
+  const n=(list,x)=> list? String(x.length) : "…";
+  const hero=h("section",{class:"wk"},
+    h("div",{class:"tiny", text:new Date().toLocaleDateString("en-IN",{weekday:"long", day:"numeric", month:"long"})}),
+    h("h1",{text:greeting()+(first?", "+first:"")}),
+    h("p",{class:"small muted", style:"margin:0"}, h("span",{class:"pill mint", text:ROLE_LABEL[role()]}), fe? " Everything across your area managers" : " Every ticket raised by area managers"));
+  if(fe){
+    const vl=aud.list, since=Date.now()-7*86400000, wkv=(vl||[]).filter(v=>v.status==="submitted"&&v.checkInAt>=since);
+    const sc=wkv.filter(v=>v.score!==""&&v.score!=null), avg=sc.length? Math.round(sc.reduce((s,v)=>s+(+v.score),0)/sc.length)+"%" : "—";
+    const live=(vl||[]).filter(v=>v.status==="in_progress");
+    hero.append(h("div",{class:"wk-stats", style:"grid-template-columns:repeat(2,1fr)"},
+      statBox(n(vl,wkv),"audits this week"), statBox(vl? avg : "…","average score","teal"),
+      statBox(n(vl,live),"on site now"), statBox(n(iss.list,open),"open tickets"+(late.length? " · "+late.length+" overdue":""), late.length?"late-txt":"")));
+    w.append(hero);
+    if(live.length) w.append(h("section",{class:"card"}, h("div",{class:"card-h"}, h("span",{class:"dot-live"}), h("h2",{text:"On site now"})),
+      ...live.slice(0,5).map(v=>h("button",{class:"mini", onclick:()=>openAudit(v)}, h("b",{text:v.am}), h("span",{text:v.kitchen+" · since "+fmtT(v.checkInAt)})))));
+    const low=(vl||[]).filter(v=>v.status==="submitted"&&v.checkInAt>=since&&((v.score!==""&&+v.score<80)||v.flags)).slice(0,4);
+    if(low.length) w.append(h("section",{class:"card"}, h("div",{class:"card-h"}, h("span",{class:"tile-ic amber", style:"width:34px;height:34px;border-radius:10px"}, icon("alert")), h("h2",{text:"Needs attention"})),
+      ...low.map(v=>h("button",{class:"mini", onclick:()=>openAudit(v)}, h("b",{text:v.kitchen+" · "+v.am}),
+        h("span",{class:v.score!==""&&+v.score<80?"late-txt":"", text:(v.score===""?"—":v.score+"%")+(v.flags? " · "+v.flags : "")})))));
+    w.append(h("div",{class:"tiles"},
+      tile("visit","Reporting and Audit", vl? plural(vl.length,"audit")+" from all area managers" : "All area managers' audits", ()=>go("audits"), true),
+      tile("ticket","Tickets", iss.list? plural(open.length,"open ticket")+(late.length? ", "+late.length+" overdue" : "") : "Every ticket raised", ()=>{ iss.filter="open"; iss.type=""; iss.late=false; go("issues"); }, false, "amber"),
+      tile("scorecard","Dashboard","Who needs attention, targets and trends", ()=>go("dashboard"), false, "mint"),
+      tile("star","Scorecard","Area manager pay in 10-day cycles", ()=>go("payscore"), false, "amber")));
+  } else {
+    hero.append(h("div",{class:"wk-stats", style:"grid-template-columns:repeat(3,1fr)"},
+      statBox(n(iss.list,open),"open"), statBox(n(iss.list,late),"overdue", late.length?"late-txt":""), statBox(n(iss.list,high),"high priority")));
+    w.append(hero);
+    w.append(h("div",{class:"tiles"},
+      tile("ticket","Open tickets", iss.list? plural(open.length,"ticket")+" to work on" : "Loading…", ()=>{ iss.filter="open"; iss.type=""; iss.late=false; go("issues"); }, true),
+      late.length? tile("alert","Overdue", plural(late.length,"ticket")+" past the due date", ()=>{ iss.filter="open"; iss.type=""; iss.late=true; go("issues"); }, false, "amber") : null));
+    if(iss.list){
+      const byType=ISSUE_CATS.map(cat=>[cat, open.filter(t=>t.category===cat).length]).filter(([,k])=>k);
+      if(byType.length) w.append(h("section",{class:"card"}, h("h3",{text:"Open by type"}),
+        h("div",{class:"chips", style:"margin-top:10px"}, ...byType.map(([cat,k])=>h("button",{class:"chip", onclick:()=>{ iss.filter="open"; iss.type=cat; iss.late=false; go("issues"); }}, cat+" · "+k)))));
+    }
+  }
+  $("app").replaceChildren(w);
+  if(navigator.onLine && !iss.list) loadIssues(false);
+  if(fe && navigator.onLine && !aud.list) loadAudits(false);
+}function renderHome(){
+  if(isPoc()) return renderPocHome();
+  const first=(S.me||"").split(" ")[0];
+  const w=h("div",{class:"wrap slide"});
+  const vEl=h("b",{text: wk? String(wk.visits) : "…"}), sEl=h("b",{class:"teal", text: wk? (wk.avg==null?"—":wk.avg+"%") : "…"});
+  w.append(h("section",{class:"wk"},
+    h("div",{class:"tiny", text:new Date().toLocaleDateString("en-IN",{weekday:"long", day:"numeric", month:"long"})}),
+    h("h1",{text:greeting()+(first?", "+first:"")}),
+    h("p",{class:"small muted", style:"margin:0"}, "Brand ", h("span",{class:"pill mint", text:S.brand||"—"}), " ", h("a",{href:"#", onclick:e=>{ e.preventDefault(); go("profile"); }, text:"Change"})),
+    h("div",{class:"wk-stats"},
+      h("div",null, vEl, h("span",{text:"visits this week"})),
+      h("div",null, sEl, h("span",{text:"average score"})))));
+  if(!homeTipSeen()) w.append(h("div",{class:"info", style:"margin-top:12px"},
+    h("b",{text:"Add this app to your home screen"}),
+    h("p",{class:"small", style:"margin:4px 0 10px", text:"Android (Chrome): tap ⋮ then “Add to Home screen”. iPhone (Safari): tap Share then “Add to Home Screen”."}),
+    h("button",{class:"btn small ghost", onclick:()=>{ try{ localStorage.setItem("kv-hometip","1"); }catch(e){} renderHome(); }},"Got it")));
+  w.append(h("div",{class:"tiles"},
+    S.visit? tile("visit","Continue Reporting and Audit", S.visit.kitchen.c+" · in progress", ()=>go("visit"), true)
+           : tile("visit","Reporting and Audit","Check in at a kitchen and run the audit", ()=>go("visit")),
+    tile("ticket","Tickets", iss.list? plural(iss.list.filter(t=>t.status!=="resolved").length,"open ticket") : "Raise and track problems at kitchens", ()=>go("issues"), false, "amber"),
+    tile("scorecard","Live Scorecard","Your scores, updated live", ()=>go("scorecard"), false, "mint")));
+  $("app").replaceChildren(w);
+  if(navigator.onLine && !iss.list) loadIssues(false);
+  if(navigator.onLine) loadWeek().then(x=>{ vEl.textContent=String(x.visits); sEl.textContent= x.avg==null? "—" : x.avg+"%"; }).catch(()=>{ vEl.textContent="—"; sEl.textContent="—"; });
+  else { vEl.textContent="—"; sEl.textContent="—"; }
+}
+/* ---------- Dashboard (Frontend POCs): problems first, then numbers ---------- */
+let dash={data:null, loading:false, err:null, period:"week", stack:"All stacks", at:0};
+const bandCls=s=> s==null? "" : s>=85? "sc-g" : s>=70? "sc-a" : "sc-r";
+const bandPill=s=> s==null? "" : s>=85? "green" : s>=70? "amber" : "red";
+function loadDash(force){
+  if(dash.loading) return;
+  if(dash.data && !force && Date.now()-dash.at<120000) return;
+  dash.loading=true; dash.err=null;
+  const want={stack:dash.stack, period:dash.period};
+  call("dashboardData", S.auth, want).then(d=>{ if(want.stack===dash.stack && want.period===dash.period){ dash.data=d; dash.at=Date.now(); } })
+    .catch(e=>{ dash.err= navigator.onLine? e.message : "You're offline. The dashboard shows when you have signal."; })
+    .finally(()=>{ dash.loading=false; if(page==="dashboard") keepScroll(renderDashboard); });
+}
+function setDash(k,v){ if(dash[k]===v) return; dash[k]=v; dash.data=null; loadDash(true); renderDashboard(); }
+function renderDashboard(){
+  loadDash(false);
+  const d=dash.data, w=h("div",{class:"wrap slide"});
+  w.append(h("div",{class:"sec-title", style:"margin-top:6px"}, h("h1",{text:"Dashboard"}),
+    h("button",{class:"btn small ghost", "aria-label":"Refresh", onclick:()=>{ dash.data=null; loadDash(true); renderDashboard(); }}, icon("refresh"))));
+  w.append(h("div",{class:"seg", role:"tablist"}, ...[["week","This week"],["lastweek","Last week"],["month","This month"]].map(([k,l])=>
+    h("button",{role:"tab", "aria-selected":String(dash.period===k), onclick:()=>setDash("period",k)}, l))));
+  const stacks=["All stacks"].concat(d? d.stacks : BRANDS.map(s=>s.name));
+  w.append(h("div",{class:"chips scroll", style:"margin-top:10px", role:"radiogroup", "aria-label":"Stack"}, ...stacks.map(s=>
+    h("button",{class:"chip", role:"radio", "aria-checked":String(dash.stack===s), onclick:()=>setDash("stack",s)}, s))));
+  if(dash.err){ w.append(h("p",{class:"err", style:"margin-top:12px", text:dash.err})); $("app").replaceChildren(w); return; }
+  if(!d){ w.append(h("p",{class:"empty", text:"Loading…"})); $("app").replaceChildren(w); return; }
+  const k=d.kpi;
+  // 1. Needs attention
+  const openAm=name=>{ aud.q=name; aud.filter="all"; go("audits"); };
+  const att=h("section",{class:"card"}, h("div",{class:"card-h", style:"margin-bottom:4px"}, h("span",{class:"tile-ic"+(d.attention.length?" amber":" mint"), style:"width:34px;height:34px;border-radius:10px"}, icon(d.attention.length?"alert":"check")),
+    h("h2",{text: d.attention.length? "Needs attention" : "All good"})));
+  if(!d.attention.length) att.append(h("p",{class:"small muted", style:"margin:6px 0 0", text:"No overdue tickets, low scores or missed audits."}));
+  d.attention.forEach(a=>{
+    const red= a.kind==="overdue"||a.kind==="low";
+    const tap= a.ticket? ()=>{ curIssue=a.ticket; rv=null; go("issue"); }
+      : a.am? ()=>openAm(a.am)
+      : a.late? ()=>{ iss.filter="open"; iss.type=""; iss.late=true; go("issues"); }
+      : ()=>{ const el=$("dashAms"); if(el) el.scrollIntoView({behavior:"smooth", block:"start"}); };
+    att.append(h("button",{class:"att"+(red?" red":""), onclick:tap}, h("div",null, h("b",{text:a.title}), h("span",{text:a.sub})), icon("chev")));
+  });
+  w.append(att);
+  // 2. Numbers
+  const pct= k.targetTotal? Math.round(100*k.audits/k.targetTotal) : null;
+  const box=(val,label,note,cls,onclick)=>h(onclick?"button":"div",{onclick},h("b",{class:cls||""}, ...[].concat(val)), h("span",{text:label}), note? h("em",{class:note.cls||"", text:note.t}) : null);
+  w.append(h("div",{class:"kpis"},
+    box([String(k.audits), h("small",{text:" / "+k.targetTotal})], "audits", pct!=null? {t:pct+"% of target", cls: pct>=100?"sc-g":"sc-a"} : null),
+    box(k.avg==null?"—":k.avg+"%", "avg score", null, bandCls(k.avg)),
+    box(String(k.open), "open tickets", k.high? {t:k.high+" high priority", cls:"sc-a"} : null, "", ()=>{ iss.filter="open"; iss.type=""; iss.late=false; go("issues"); }),
+    box(String(k.overdue), "overdue", null, k.overdue?"sc-r":"", k.overdue? ()=>{ iss.filter="open"; iss.type=""; iss.late=true; go("issues"); } : null),
+    box(String(k.flagged), "flagged audits", null, k.flagged?"sc-a":""),
+    box(String(k.onSite), "on site now", null, "teal")));
+  // 3. Area managers: fewest audits first
+  const am=h("section",{class:"card", id:"dashAms"}, h("div",{class:"card-h", style:"margin-bottom:4px; justify-content:space-between"}, h("h2",{text:"Area managers"}),
+    h("span",{class:"tiny muted", text:"target "+d.target+" · "+d.expected+" by now"})));
+  if(!d.ams.length) am.append(h("p",{class:"small muted", text:"No active area managers for this stack."}));
+  (dash.allAms? d.ams : d.ams.slice(0,8)).forEach(x=>{
+    const f=Math.min(1, d.target? x.audits/d.target : 0), col= x.audits>=d.expected? "var(--pass)" : x.audits>0? "#E0A100" : "var(--fail)";
+    const idle=!x.last || x.last < Date.now()-7*86400000;
+    am.append(h("button",{class:"amrow", onclick:()=>openAm(x.name)},
+      h("div",null, h("b",{text:x.name}), h("small",{class:idle?"late-txt":"", text: x.last? "last audit "+fmtDay(x.last) : "no audits yet"})),
+      h("div",null, h("div",{class:"meter"}, h("i",{style:"width:"+Math.round(f*100)+"%; background:"+col})), h("small",{style:"text-align:right; margin-top:3px", text:x.audits+" / "+d.target})),
+      h("span",{class:"pill "+bandPill(x.score), style:"justify-self:end", text:x.score==null?"—":x.score+"%"})));
+  });
+  if(d.ams.length>8) am.append(h("button",{class:"btn small ghost block", style:"margin-top:8px", onclick:()=>{ dash.allAms=!dash.allAms; keepScroll(renderDashboard); }},
+    dash.allAms? "Show fewer" : "Show all "+d.ams.length+" area managers"));
+  w.append(am);
+  // 4. Score trend (last 4 weeks) and open tickets by type
+  const tr=h("div",{class:"trend"}, ...d.trend.map(t=>h("div",null, h("b",{class:bandCls(t.avg), style:"font-size:12px", text:t.avg==null?"—":t.avg+"%"}),
+    h("i",{style:"height:"+(t.avg==null?2:Math.max(6,t.avg))+"%; background:"+(t.avg==null?"var(--line)": t.avg>=85?"var(--pass)": t.avg>=70?"#E0A100":"var(--fail)")}),
+    h("span",{text:new Date(t.from).toLocaleDateString("en-IN",{day:"numeric", month:"short"})}))));
+  w.append(h("section",{class:"card"}, h("h3",{text:"Average score · last 4 weeks"}), tr, h("p",{class:"tiny muted", style:"margin:6px 0 0", text:"Each bar is a week starting Monday. Green 85+, amber 70–84, red under 70."})));
+  if(d.types.length) w.append(h("section",{class:"card"}, h("h3",{text:"Open tickets by type"}),
+    h("div",{class:"chips", style:"margin-top:10px"}, ...d.types.map(([cat,n])=>h("button",{class:"chip", onclick:()=>{ iss.filter="open"; iss.type=cat; iss.late=false; go("issues"); }}, cat+" · "+n)))));
+  w.append(h("p",{class:"tiny muted", style:"text-align:center", text:"Updated "+fmtT(dash.at)+" · target "+d.perWeek+" audits per area manager per week"}));
+  $("app").replaceChildren(w);
+}
+
+/* ---------- Scorecard (Frontend POCs only): area manager pay in 10-day cycles ---------- */
+let ps={data:null, loading:false, err:null, month:"", at:0, am:null, cyc:null};
+const inr=n=> n==null||isNaN(n)? "—" : "₹"+Math.round(n).toLocaleString("en-IN");
+const pctS=x=> x==null||x===""||isNaN(x)? "—" : (x>0?"+":"")+(Math.round(x*1000)/10)+"%";
+const impCls=x=> x==null||x===""? "" : x>=0.3? "green" : x>=0? "" : x>-0.2? "amber" : "red";
+const totCls=x=> x==null? "" : x>0.0001? "green" : x>-0.1? "amber" : "red";
+const CYC_LABEL={final:"Final", complete:"Complete", waiting:"Waiting for data", live:"Running", next:"Not started"};
+const dShort=ms=> new Date(ms).toLocaleDateString("en-IN",{day:"numeric", month:"short"});
+function loadPay(force){
+  if(ps.loading) return;
+  if(ps.data && !force && Date.now()-ps.at<180000) return;
+  ps.loading=true; ps.err=null;
+  const want=ps.month;
+  call("scorecardData", S.auth, {payMonth:want}).then(d=>{ if(want===ps.month){ ps.data=d; ps.at=Date.now(); if(!ps.month) ps.month=d.payMonth; } })
+    .catch(e=>{ ps.err= navigator.onLine? e.message : "You're offline. The scorecard shows when you have signal."; })
+    .finally(()=>{ ps.loading=false; if(page==="payscore") keepScroll(renderPayScore); else if(page==="payam") keepScroll(renderPayAm); });
+}
+function cycleChips(d, am, onpick){
+  return h("div",{class:"cycles"}, ...d.cycles.map((c,i)=>{
+    const x=am? am.cycles[i] : null;
+    const sub= x? (x.assumed? "assumed "+pctS(x.used) : (c.status==="live"? "so far " : x.estimate? "est. " : "")+pctS(x.impact)) : (c.status==="waiting"? c.missingOutlets+" outlet"+(c.missingOutlets===1?"":"s")+" missing" : CYC_LABEL[c.status]);
+    return h(onpick?"button":"div",{class:"cyc "+(c.status==="complete"?"final":c.status), "aria-pressed":onpick? String(ps.cyc===i) : null, onclick:onpick? ()=>onpick(i) : null},
+      h("b",{text:"C"+c.n+(c.status==="final"?" · final":c.status==="live"?" · live":"")}), dShort(c.start)+"–"+dShort(c.end), h("br"), sub);
+  }));
+}
+function renderPayScore(){
+  loadPay(false);
+  const d=ps.data, w=h("div",{class:"wrap slide"});
+  w.append(h("div",{class:"sec-title", style:"margin-top:6px"}, h("h1",{text:"Scorecard"}),
+    h("button",{class:"btn small ghost", "aria-label":"Refresh", onclick:()=>{ ps.data=null; loadPay(true); renderPayScore(); }}, icon("refresh"))));
+  if(d) w.append(h("div",{class:"chips scroll", style:"margin-top:10px", role:"radiogroup", "aria-label":"Pay month"}, ...d.months.map(m=>
+    h("button",{class:"chip", role:"radio", "aria-checked":String(m.id===d.payMonth), onclick:()=>{ if(ps.month!==m.id){ ps.month=m.id; ps.data=null; loadPay(true); renderPayScore(); } }}, m.label+" pay"))));
+  if(ps.err){ w.append(h("p",{class:"err", style:"margin-top:12px", text:ps.err})); $("app").replaceChildren(w); return; }
+  if(!d){ w.append(h("p",{class:"empty", text:"Loading… (the first load can take a few seconds)"})); $("app").replaceChildren(w); return; }
+  w.append(h("p",{class:"small muted", style:"margin:8px 2px 0", text:"Pay month "+d.label+": "+dShort(d.cycles[0].start)+" – "+dShort(d.cycles[2].end)+". Each 10-day cycle is worth a third of CTC."}));
+  if(d.sample) w.append(h("div",{class:"sample"}, h("b",{text:"Sample data, not real. "}), "These numbers are made up to test the screens. Nothing locks and no payout should be read from them. Real numbers appear once the live feed fills the “Daily Data” tab."));
+  w.append(cycleChips(d));
+  const tot=d.ams.reduce((s,a)=>s+a.projected,0), ctc=d.ams.reduce((s,a)=>s+a.ctc,0), above=d.ams.filter(a=>a.projectedImpact>0.0001).length, low=d.ams.filter(a=>a.projectedImpact<=-0.2).length;
+  const allFinal=d.cycles.every(c=>c.status==="final");
+  w.append(h("div",{class:"kpis", style:"grid-template-columns:repeat(2,1fr)"},
+    h("div",null, h("b",{text:inr(tot)}), h("span",{text:(allFinal?"final":"projected")+" payout"}), h("em",{class:totCls(tot/ctc-1)?"sc-"+(tot>=ctc?"g":"a"):"", text:"CTC "+inr(ctc)+" · "+pctS(tot/ctc-1)})),
+    h("div",null, h("b",{text:above+" / "+d.ams.length}), h("span",{text:"AMs above CTC"}), h("em",{class:low?"sc-r":"", text: low? low+" at −20% or worse" : "none at −20% or worse"}))));
+  const miss=d.cycles.filter(c=>c.status==="waiting"||(c.status==="live"&&c.missingDays));
+  if(miss.length && !d.sample) w.append(h("div",{class:"info", style:"margin-top:12px"}, h("b",{text:"Data missing"}),
+    ...miss.map(c=>h("p",{class:"small", style:"margin:4px 0 0", text:"C"+c.n+": "+c.missingDays+" outlet-day"+(c.missingDays===1?"":"s")+" missing across "+c.missingOutlets+" outlet"+(c.missingOutlets===1?"":"s")+(c.status==="waiting"?" · locks when complete":"")}))));
+  const list=h("section",{class:"card"}, h("div",{class:"card-h", style:"margin-bottom:2px; justify-content:space-between"}, h("h2",{text:"Area managers"}), h("span",{class:"tiny muted", text:"lowest first"})));
+  d.ams.forEach(a=>{
+    const cyc=a.cycles.map((c,i)=>"C"+(i+1)+" "+(c.assumed? "—" : pctS(c.impact))).join(" · ");
+    list.append(h("button",{class:"payrow", onclick:()=>{ ps.am=a.payName; ps.cyc=null; go("payam"); }},
+      h("div",null, h("b",{text:a.name}), h("small",{text:a.cities}), h("small",{text:cyc})),
+      h("div",{class:"amt"}, h("b",{text:inr(a.projected)}), h("br"), h("span",{class:"pill "+totCls(a.projectedImpact), style:"margin-top:4px", text:pctS(a.projectedImpact)}))));
+  });
+  w.append(list);
+  w.append(h("p",{class:"tiny muted", style:"text-align:center", text:"Estimates until a cycle is final. Not started cycles assume the latest cycle's result. Updated "+fmtT(ps.at)+"."}));
+  $("app").replaceChildren(w);
+}
+function renderPayAm(){
+  const d=ps.data, a=d && d.ams.find(x=>x.payName===ps.am);
+  if(!a){ go("payscore"); return; }
+  if(ps.cyc==null){ let p=0; a.cycles.forEach((c,i)=>{ if(!c.assumed) p=i; }); ps.cyc=p; }
+  const ci=ps.cyc, c=a.cycles[ci], cd=d.cycles[ci];
+  const w=h("div",{class:"wrap slide"});
+  w.append(h("button",{class:"btn small ghost", style:"margin-top:6px", onclick:()=>go("payscore")}, icon("back"), "Scorecard"));
+  if(d.sample) w.append(h("div",{class:"sample"}, h("b",{text:"Sample data, not real."})));
+  const parts=a.cycles.map((x,i)=>"C"+(i+1)+" "+inr(x.pay)+" ("+(x.status==="final"?"final":x.assumed?"assumed":x.status==="live"?"so far":"estimate")+")").join(" + ");
+  w.append(h("section",{class:"card"},
+    h("h2",{text:a.name}), h("p",{class:"small muted", style:"margin:2px 0 10px", text:a.cities+" · "+a.outlets.length+" outlets · CTC "+inr(a.ctc)}),
+    h("div",{class:"tiny muted", text:(a.cycles.every(x=>x.status==="final")?"Final pay":"Projected pay")+" · "+d.label}),
+    h("div",{style:"display:flex; align-items:center; gap:8px; margin:2px 0 6px"}, h("b",{style:"font-size:26px", text:inr(a.projected)}), h("span",{class:"pill "+totCls(a.projectedImpact), text:pctS(a.projectedImpact)})),
+    h("p",{class:"tiny muted", style:"margin:0", text:parts}),
+    a.monthly? h("p",{class:"tiny", style:"margin:8px 0 0", text:"Current monthly method ("+a.monthly.month+"): "+inr(a.monthly.pay)+" ("+pctS(a.monthly.impact)+")"}) : null,
+    cycleChips(d, a, i=>{ ps.cyc=i; keepScroll(renderPayAm); })));
+  // KPI summary for the chosen cycle
+  const kp=h("section",{class:"card"}, h("h3",{text:"C"+cd.n+" · "+dShort(cd.start)+"–"+dShort(cd.end)+" · "+(c.assumed? "not started" : CYC_LABEL[cd.status])}));
+  if(c.assumed){ kp.append(h("p",{class:"small muted", style:"margin:6px 0 0", text:"No data for this cycle yet. The projection counts it at "+pctS(c.used)+", the latest cycle's result."})); }
+  else {
+    const rows=d.kpis.map(k=>{
+      const outs=a.outlets.map(o=>o.cycles[ci]).filter(Boolean), withV=outs.filter(o=>o.impact[k.id]!==""&&o.impact[k.id]!=null), hit=withV.filter(o=>o.impact[k.id]>=0.3).length;
+      const wt=d.weights[k.id], av=c.avg? c.avg[k.id] : "";
+      return h("tr",null, h("td",null, k.label, h("br"), h("span",{class:"tiny muted", text:wt? "weight "+Math.round(wt*1000)/10+"%" : "paused (0%)"})),
+        h("td",{text: withV.length? hit+" of "+withV.length : "—"}),
+        h("td",null, av===""||av==null? "—" : h("span",{class:"pill "+impCls(av), text:pctS(av)})));
+    });
+    kp.append(h("table",{class:"ktab"}, h("tr",null, h("th",{text:"KPI"}), h("th",{text:"Outlets at target"}), h("th",{text:"Avg impact"})), ...rows),
+      h("p",{class:"small", style:"margin:10px 0 0"}, "Cycle impact ", h("b",{text:pctS(c.impact)}), c.raw!=null&&Math.abs(c.raw-c.impact)>1e-9? " (capped from "+pctS(c.raw)+")" : "", " · cycle pay ", h("b",{text:inr(c.pay)})));
+  }
+  w.append(kp);
+  // Outlets, worst first, with values vs targets
+  if(!c.assumed){
+    const fmtV=(k,v)=> v===""||v==null? "—" : k==="svc"||k==="mp"? (Math.round(v*1000)/10)+"%" : k==="kpt"? (+v).toFixed(1) : (+v).toFixed(2);
+    const outs=a.outlets.filter(o=>o.cycles[ci]).sort((x,y)=>x.cycles[ci].total-y.cycles[ci].total);
+    const oc=h("section",{class:"card"}, h("h3",{text:"Outlets · C"+cd.n}), h("p",{class:"tiny muted", style:"margin:2px 0 6px", text:"Weighted impact each outlet adds. Tap for its numbers."}));
+    outs.forEach(o=>{
+      const x=o.cycles[ci], det=h("div",{hidden:true, style:"padding:0 2px 10px"},
+        h("table",{class:"ktab"}, h("tr",null, h("th",{text:"KPI"}), h("th",{text:"Actual"}), h("th",{text:"Target"}), h("th",{text:"Impact"})),
+          ...d.kpis.map(k=>h("tr",null, h("td",{text:k.label}), h("td",{text:fmtV(k.id,x.value[k.id])}), h("td",{text:fmtV(k.id,x.target[k.id])}),
+            h("td",null, x.impact[k.id]===""||x.impact[k.id]==null? "—" : h("span",{class:"pill "+impCls(x.impact[k.id]), text:pctS(x.impact[k.id])}))))),
+        x.ratingDay? h("p",{class:"tiny muted", style:"margin:6px 0 0", text:"Ratings as of "+dShort(new Date(x.ratingDay+"T00:00:00").getTime())+"."}) : null);
+      oc.append(h("button",{class:"payrow", onclick:()=>{ det.hidden=!det.hidden; }}, h("div",null, h("b",{text:o.kid}), h("small",{text:o.city})),
+        h("div",{class:"amt"}, h("span",{class:"pill "+totCls(x.total), text:pctS(x.total)}))), det);
+    });
+    w.append(oc);
+  }
+  const ms=a.missing.filter(m=>m.cycle==="C"+cd.n);
+  if(ms.length && !d.sample) w.append(h("section",{class:"card"}, h("h3",{text:"Missing data · C"+cd.n}),
+    ...ms.map(m=>h("p",{class:"small", style:"margin:6px 0 0"}, h("b",{text:m.kid+": "}), m.dates.map(x=>dShort(new Date(x+"T00:00:00").getTime())).join(", ")))));
+  $("app").replaceChildren(w);
+}
+
+/* ---------- tickets (internally "issues"): raise, track, resolve ---------- */
+const ISSUE_CATS = ["Equipment / asset","Maintenance / repair","Pest control","Vendor / supply","Staff","Other"];
+// Ticket filters on top of Open/Resolved/All: a type (POCs) and "overdue only".
+function inScope(t){ return (!iss.type || t.category===iss.type) && (!iss.late || overdue(t)); }
+const ISSUE_PRI = ["High","Medium","Low"];
+const ST_LABEL = {open:"Open", in_progress:"In progress", resolved:"Resolved"};
+let iss = {list:null, filter:"open", loading:false, err:null, type:"", late:false};   // my tickets (every ticket for POCs)
+let curIssue = null, rv = null;   // ticket being viewed; resolve form
+let rs = null;                    // raise form
+const isoDay = d=>{ const x=new Date(d); return x.getFullYear()+"-"+pad(x.getMonth()+1)+"-"+pad(x.getDate()); };
+const fmtDay = ms=>ms? new Date(ms).toLocaleDateString("en-IN",{day:"numeric", month:"short"}) : "—";
+const overdue = t=>t.status!=="resolved" && t.due && t.due < Date.now();   // due 24 hours after raising, checked to the minute
+const fmtDue = ms=>{ if(!ms) return "—"; const left=ms-Date.now(), hrs=Math.round(Math.abs(left)/3600000); return fmtDT(ms)+(left>=0? " · "+(hrs<1?"under 1 h":hrs+" h")+" left" : " · "+(hrs<1?"just":hrs+" h")+" overdue"); };
+const priClass = p=> p==="High"? "red" : p==="Low"? "" : "amber";
+const stClass = s=> s==="resolved"? "green" : s==="in_progress"? "blue" : "amber";
+function photoChips(urls){ return h("div",{class:"row", style:"gap:6px; margin-top:8px"}, ...urls.map((u,i)=>h("a",{class:"pill blue", href:u, target:"_blank", rel:"noopener"}, icon("camera"), "Photo "+(i+1)))); }
+
+function loadIssues(force){
+  if(iss.loading || (iss.list && !force)) return;
+  iss.loading=true; iss.err=null;
+  call("myIssues", S.auth).then(l=>{ iss.list=l; }).catch(e=>{ iss.err= navigator.onLine? e.message : "You're offline. Your tickets show when you have signal."; })
+    .finally(()=>{ iss.loading=false; if(page==="issues") renderIssues(); else if(page==="home" && S.auth && !S.visit) keepScroll(renderHome); });
+}
+function renderIssues(){
+  loadIssues(false);
+  const w=h("div",{class:"wrap slide"});
+  w.append(h("button",{class:"btn small ghost", style:"margin-top:6px", onclick:()=>go("home")}, icon("back"), "Home"),
+    h("div",{class:"sec-title", style:"margin-top:12px"}, h("h1",{text: isPoc()? "All tickets" : "Tickets"}), isBackend()? null : h("button",{class:"btn small go", onclick:()=>openRaise({back:"issues"})}, icon("plus"), "Raise")));
+  if(isPoc()) w.append(h("div",{class:"chips scroll", style:"margin-top:10px"},
+    h("button",{class:"chip", role:"radio", "aria-checked":String(!iss.type&&!iss.late), onclick:()=>{ iss.type=""; iss.late=false; renderIssues(); }}, "All types"),
+    h("button",{class:"chip late", role:"radio", "aria-checked":String(iss.late), onclick:()=>{ iss.late=!iss.late; renderIssues(); }}, "Overdue"),
+    ...ISSUE_CATS.map(cat=>h("button",{class:"chip", role:"radio", "aria-checked":String(iss.type===cat), onclick:()=>{ iss.type= iss.type===cat? "" : cat; renderIssues(); }}, cat))));
+  const all=(iss.list||[]).filter(inScope);
+  const counts={open:all.filter(t=>t.status!=="resolved").length, resolved:all.filter(t=>t.status==="resolved").length, all:all.length};
+  w.append(h("div",{class:"seg", role:"tablist"}, ...[["open","Open"],["resolved","Resolved"],["all","All"]].map(([k,l])=>
+    h("button",{role:"tab", "aria-selected":String(iss.filter===k), onclick:()=>{ iss.filter=k; renderIssues(); }}, l+(iss.list? " · "+counts[k] : "")))));
+  if(iss.err) w.append(h("p",{class:"err", style:"margin-top:12px", text:iss.err}));
+  else if(!iss.list) w.append(h("p",{class:"empty", text:"Loading…"}));
+  else {
+    const rows=all.filter(t=> iss.filter==="all" || (iss.filter==="open"? t.status!=="resolved" : t.status==="resolved"));
+    if(!rows.length) w.append(h("div",{class:"empty"}, h("p",{text: iss.filter==="open"? "No open tickets. Nice." : "Nothing here yet."}),
+      isBackend()? null : h("button",{class:"btn ghost", onclick:()=>openRaise({back:"issues"})}, "+ Raise a ticket")));
+    else w.append(h("div",{class:"hlist"}, ...rows.map(t=>h("button",{class:"icard"+(overdue(t)?" late":""), onclick:()=>{ curIssue=t; rv=null; go("issue"); }},
+      h("div",{class:"icard-top"}, h("b",{text:t.kitchen+(isPoc()&&t.city? " · "+t.city : "")}), h("span",{class:"pill "+stClass(t.status), text:ST_LABEL[t.status]||t.status})),
+      h("p",{class:"icard-desc", text:t.description}),
+      isPoc()&&t.am? h("p",{class:"tiny muted", style:"margin:-4px 0 8px", text:"Raised by "+t.am+" · "+fmtDay(t.createdAt)}) : null,
+      h("div",{class:"icard-meta"}, h("span",{class:"pill "+priClass(t.priority), text:t.priority}), h("span",{text:t.category}),
+        t.owner? h("span",{text:"· "+t.owner}) : null,
+        t.due&&t.status!=="resolved"? h("span",{class: overdue(t)? "late-txt" : "", text:"· "+(overdue(t)? "overdue since "+fmtDT(t.due) : "due "+fmtDT(t.due))}) : null)))));
+  }
+  $("app").replaceChildren(w);
+}
+
+function renderIssue(){
+  const t=curIssue; if(!t){ return go("issues"); }
+  const w=h("div",{class:"wrap slide"});
+  w.append(h("button",{class:"btn small ghost", style:"margin-top:6px", onclick:()=>go("issues")}, icon("back"), "Tickets"));
+  w.append(h("section",{class:"card"},
+    h("div",{class:"icard-top"}, h("h2",{text:t.kitchen}), h("span",{class:"pill "+stClass(t.status), text:ST_LABEL[t.status]||t.status})),
+    h("p",{class:"small muted", style:"margin:2px 0 10px", text:t.city+" · raised "+fmtDT(t.createdAt)+(t.am? " by "+t.am : "")+" · "+t.id}),
+    h("div",{class:"row", style:"gap:6px"}, h("span",{class:"pill "+priClass(t.priority), text:t.priority+" priority"}), h("span",{class:"pill", text:t.category})),
+    h("p",{style:"margin:12px 0 0; white-space:pre-wrap", text:t.description}),
+    t.photos.length? photoChips(t.photos) : null,
+    h("div",{class:"kv"},
+      h("span",{text:"Owner"}), h("b",{text:t.owner||"—"}),
+      h("span",{text:"Due"}), h("div",null, h("b",{class:overdue(t)?"late-txt":"", text: t.status==="resolved"? fmtDT(t.due) : fmtDue(t.due)}),
+        isFrontend() && t.status!=="resolved"? h("div",{class:"row", style:"gap:6px; margin-top:6px"},
+          h("button",{class:"btn small ghost", onclick:()=>setDue((Math.max(t.due||0, Date.now()))+86400000)}, "+1 day"),
+          h("button",{class:"btn small ghost", onclick:()=>setDue((Math.max(t.due||0, Date.now()))+3*86400000)}, "+3 days")) : null),
+      h("span",{text:"Updated"}), h("b",{text:fmtDT(t.updatedAt)+(t.updatedBy? " · "+t.updatedBy : "")}))));
+  if(t.status==="resolved") w.append(h("section",{class:"card"}, h("div",{class:"card-h"}, h("span",{class:"num ok", text:"✓"}), h("h2",{text:"Resolved "+fmtDay(t.resolvedAt)})),
+    h("p",{style:"margin:0; white-space:pre-wrap", text:t.resolution||""}), t.resolutionPhotos.length? photoChips(t.resolutionPhotos) : null,
+    h("button",{class:"btn small ghost", style:"margin-top:12px", onclick:()=>setIssue("open")}, "Reopen")));
+  else if(rv){
+    const box=h("section",{class:"card"}, h("div",{class:"card-h"}, h("h2",{text:"Mark resolved"})),
+      h("label",{class:"lab", for:"rvNote"},"How was it fixed?"),
+      h("textarea",{class:"field", id:"rvNote", placeholder:"What was done, by whom", oninput:e=>{ rv.note=e.target.value; }}, rv.note||""),
+      h("label",{class:"lab"},"Photo after the fix (optional)"));
+    const mr=h("div",{class:"media-row", style:"margin-top:0"});
+    rv.photos.forEach((m,ix)=>mr.append(thumb(m, ()=>{ rv.photos.splice(ix,1); renderIssue(); })));
+    mr.append(mediaBtn("image", async f=>{ const m=await prepMedia(f,"image",{kitchen:t.kitchen, label:"Ticket fixed"}); if(!m) return; const up=await uploadNow(m,"issue-fix"); if(up){ rv.photos.push(up); buzz(); renderIssue(); } }));
+    box.append(...[mr, rv.msg? h("p",{class:"err", style:"margin:12px 0 0", text:rv.msg}) : null,
+      h("div",{class:"row", style:"margin-top:14px"}, h("button",{class:"btn ghost", onclick:()=>{ rv=null; renderIssue(); }},"Cancel"),
+        h("button",{class:"btn go", style:"flex:1", disabled:rv.working||null, onclick:()=>setIssue("resolved")}, rv.working? "Saving…" : "Mark resolved"))].filter(Boolean));
+    w.append(box);
+  } else w.append(h("div",{class:"row", style:"margin-top:4px"},
+    t.status==="open"? h("button",{class:"btn ghost", style:"flex:1", onclick:()=>setIssue("in_progress")}, "Start working") : h("button",{class:"btn ghost", style:"flex:1", onclick:()=>setIssue("open")}, "Back to open"),
+    h("button",{class:"btn go", style:"flex:1", onclick:()=>{ rv={note:"", photos:[], working:false, msg:null}; renderIssue(); }}, icon("check"), "Resolve")));
+  $("app").replaceChildren(w);
+}
+// Frontend POCs can push a ticket's due time out when a fix needs longer (status stays as it is).
+async function setDue(ms){
+  const t=curIssue; if(!t) return;
+  try{
+    const u=await call("updateIssue", S.auth, t.id, {status:t.status, due:ms});
+    curIssue=u; if(iss.list){ const i=iss.list.findIndex(x=>x.id===u.id); if(i>=0) iss.list[i]=u; }
+    buzz(); toast("Now due "+fmtDT(u.due)); if(page==="issue") renderIssue();
+  }catch(e){ toast(navigator.onLine? e.message : "You're offline. Try again when you have signal.", true); if(page==="issue") renderIssue(); }
+}
+async function setIssue(status){
+  const t=curIssue; if(!t) return;
+  const p={status};
+  if(status==="resolved"){
+    if(!(rv&&rv.note||"").trim()){ rv.msg="Add a note on how it was fixed."; return renderIssue(); }
+    p.resolution=rv.note.trim(); p.photos=rv.photos.map(m=>m.url); rv.working=true; rv.msg=null; renderIssue();
+  }
+  try{
+    const u=await call("updateIssue", S.auth, t.id, p);
+    curIssue=u; rv=null; if(iss.list){ const i=iss.list.findIndex(x=>x.id===u.id); if(i>=0) iss.list[i]=u; }
+    buzz(); toast(status==="resolved"? "Ticket resolved" : status==="in_progress"? "Marked in progress" : "Ticket reopened");
+    if(page==="issue") renderIssue();
+  }catch(e){ if(rv){ rv.working=false; rv.msg=e.message; } else toast(navigator.onLine? e.message : "You're offline. Try again when you have signal.", true); if(page==="issue") renderIssue(); }
+}
+
+function openRaise(opts){
+  opts=opts||{};
+  const r=S.remember||{};
+  rs={kitchen:opts.kitchen? {c:opts.kitchen.c, city:opts.kitchen.city} : null, city:(opts.kitchen&&opts.kitchen.city)||r.city||"", visitId:opts.visitId||"",
+      back:opts.back||"issues", category:"", priority:"Medium", desc:"", owner:"", due:"", photos:[], working:false, msg:null};
+  go("raise");
+}
+function chips(name, values, cur, onpick){
+  return h("div",{class:"chips", role:"radiogroup", "aria-label":name}, ...values.map(v=>h("button",{class:"chip", role:"radio", "aria-checked":String(v===cur), onclick:()=>onpick(v)}, v)));
+}
+function renderRaise(){
+  if(!rs) return openRaise({});
+  const w=h("div",{class:"wrap slide"});
+  w.append(h("button",{class:"btn small ghost", style:"margin-top:6px", onclick:()=>go(rs.back)}, icon("back"), "Back"),
+    h("div",{class:"hello", style:"margin-top:12px"}, h("h1",{text:"Raise a ticket"}), h("p",{class:"muted small", text:"Photo, what's wrong, who fixes it and by when."})));
+  // 1. Kitchen
+  const kc=h("section",{class:"card"}, h("div",{class:"card-h"}, h("span",{class:"num"+(rs.kitchen?" ok":""), text:"1"}), h("h2",{text:"Kitchen"})));
+  if(rs.kitchen && rs.visitId) kc.append(h("p",{style:"margin:0"}, h("b",{text:rs.kitchen.c}), h("span",{class:"muted", text:" · "+rs.kitchen.city+" · from your visit"})));
+  else {
+    const cities=[...new Set(KITCHENS.map(k=>k.city))].sort();
+    kc.append(h("label",{class:"lab", for:"rsCity"},"City"), h("select",{class:"field", id:"rsCity", onchange:e=>{ rs.city=e.target.value; rs.kitchen=null; renderRaise(); }},
+      h("option",{value:""},"Choose city"), ...cities.map(c=>h("option",{value:c, selected:c===rs.city||null},c))));
+    if(rs.city){
+      const inCity=KITCHENS.filter(k=>k.city===rs.city), mine=stackOf(S.brand)? inCity.filter(k=>inStack(k,S.brand)) : inCity;
+      const list=(mine.length? mine : inCity).slice().sort((a,b)=>a.c.localeCompare(b.c));
+      kc.append(h("label",{class:"lab", for:"rsKit"},"Kitchen"), h("select",{class:"field", id:"rsKit", onchange:e=>{ const k=list.find(x=>x.c===e.target.value); rs.kitchen=k? {c:k.c, city:k.city} : null; renderRaise(); }},
+        h("option",{value:""},"Choose kitchen"), ...list.map(k=>h("option",{value:k.c, selected:(rs.kitchen&&rs.kitchen.c===k.c)||null}, k.c+" · "+k.b.slice(0,3).join(", ")))));
+    }
+  }
+  w.append(kc);
+  // 2. What's wrong
+  const ok2=!!(rs.category && rs.desc.trim() && rs.photos.length);
+  const what=h("section",{class:"card"}, h("div",{class:"card-h"}, h("span",{class:"num"+(ok2?" ok":""), text:"2"}), h("h2",{text:"What's wrong"})),
+    h("p",{class:"lab"},"Type"), chips("Type", ISSUE_CATS, rs.category, v=>{ rs.category=v; renderRaiseKeep(); }),
+    h("p",{class:"lab"},"Priority"), chips("Priority", ISSUE_PRI, rs.priority, v=>{ rs.priority=v; renderRaiseKeep(); }),
+    h("label",{class:"lab", for:"rsDesc"},"Details"),
+    h("textarea",{class:"field", id:"rsDesc", placeholder:"For example: walk-in chiller at 9°C since morning, compressor noisy", oninput:e=>{ rs.desc=e.target.value; }}, rs.desc),
+    h("p",{class:"lab"},"Photos (at least one)"));
+  const mr=h("div",{class:"media-row", style:"margin-top:0"});
+  rs.photos.forEach((m,ix)=>mr.append(thumb(m, ()=>{ rs.photos.splice(ix,1); renderRaiseKeep(); })));
+  mr.append(mediaBtn("image", async f=>{
+    if(!rs.kitchen){ toast("Pick the kitchen first.", true); return; }
+    const m=await prepMedia(f,"image",{kitchen:rs.kitchen.c, label:"Issue"}); if(!m) return;
+    const up=await uploadNow(m,"issue"); if(up){ rs.photos.push(up); buzz(); renderRaiseKeep(); } }));
+  what.append(mr);
+  w.append(what);
+  // 3. Owner and due date
+  const who=h("section",{class:"card"}, h("div",{class:"card-h"}, h("span",{class:"num"+(rs.owner.trim()?" ok":""), text:"3"}), h("h2",{text:"Who should fix it"})),
+    h("label",{class:"lab", for:"rsOwner"},"Owner"), h("input",{class:"field", id:"rsOwner", value:rs.owner, placeholder:"In-charge, chef, vendor name…", oninput:e=>{ rs.owner=e.target.value; }}));
+  // Every ticket is due 24 hours after it's raised; nobody picks a date here.
+  who.append(h("p",{class:"pill blue", style:"margin-top:12px"}, icon("history"), "Due 24 hours after you raise it"));
+  w.append(who);
+  if(rs.msg) w.append(h("p",{class:"err", text:rs.msg}));
+  w.append(h("button",{class:"btn go block", style:"margin-top:4px", disabled:rs.working||null, onclick:submitIssue}, rs.working? "Raising…" : "Raise ticket"));
+  $("app").replaceChildren(w);
+}
+function renderRaiseKeep(){ keepScroll(renderRaise); }
+async function submitIssue(){
+  const miss=[]; if(!rs.kitchen) miss.push("the kitchen"); if(!rs.category) miss.push("the type"); if(!rs.desc.trim()) miss.push("the details");
+  if(!rs.photos.length) miss.push("a photo"); if(!rs.owner.trim()) miss.push("an owner");
+  if(miss.length){ rs.msg="Add "+miss.join(", ").replace(/, ([^,]*)$/," and $1")+"."; return renderRaiseKeep(); }
+  rs.working=true; rs.msg=null; renderRaiseKeep();
+  try{
+    const t=await call("raiseIssue", S.auth, {kitchen:rs.kitchen, stack:S.brand||"", category:rs.category, priority:rs.priority, description:rs.desc.trim(), owner:rs.owner.trim(), photos:rs.photos.map(m=>m.url), visitId:rs.visitId});
+    if(iss.list) iss.list.unshift(t);
+    const back=rs.back; rs=null; buzz(); toast("Ticket raised for "+t.kitchen); go(back);
+  }catch(e){ rs.working=false; rs.msg=navigator.onLine? e.message : "You're offline. Raise it when you have signal; your photos and details are kept here."; renderRaiseKeep(); }
+}
+
+/* ---------- live scorecard (content to come) ---------- */
+function renderScorecard(){
+  $("app").replaceChildren(h("div",{class:"wrap slide"},
+    h("button",{class:"btn small ghost", style:"margin-top:6px", onclick:()=>go("home")}, icon("back"), "Home"),
+    h("h1",{style:"margin-top:14px", text:"Live Scorecard"}),
+    h("p",{class:"muted small", text:(S.brand||"")+" · "+(S.me||"")}),
+    h("section",{class:"card", style:"text-align:center; padding:28px 18px"},
+      h("div",{class:"logo", style:"width:56px; height:56px; border-radius:16px; margin:0 auto 12px"}, icon("scorecard")),
+      h("h2",{text:"Coming soon"}),
+      h("p",{class:"muted small", style:"margin:6px 0 0", text:"Your live scorecard will show here."}))));
+}
+
+/* ---------- kitchen visit start: kitchen and live check-in photo ---------- */
+function freshSt(){ const r=S.remember||{}; return {city:r.city||"", ki:"", q:"", photo:null, working:false, msg:null, pos:lastPos, locErr:null, locating:false}; }
+function locate(){
+  if(st.locating) return; st.locating=true; st.locErr=null;
+  getPos().then(p=>{ st.locating=false; if(p.err) st.locErr=p.err; else { st.pos=p; lastPos=p; } if(!S.visit && page==="visit") renderStart(); });
+}
+function renderStart(){
+  if(!st) st=freshSt();
+  if(!st.pos && !st.locErr) locate();
+  const w=h("div",{class:"wrap slide"});
+  w.append(h("button",{class:"btn small ghost", style:"margin-top:6px", onclick:()=>go("home")}, icon("back"), "Home"),
+    h("div",{class:"hello", style:"margin-top:12px"}, h("h1",{text:"Reporting and Audit"}),
+      h("p",{class:"muted small", text:"Pick the kitchen and take a live photo there. The audit starts right after."})));
+
+  // 1. Where
+  const cities=[...new Set(KITCHENS.map(k=>k.city))].sort();
+  const city=h("select",{class:"field", id:"city", onchange:e=>{ st.city=e.target.value; st.ki=""; st.q=""; st.photo=null; renderStart(); }},
+    h("option",{value:""},"Choose city"), ...cities.map(c=>h("option",{value:c, selected:c===st.city||null},c)));
+  const k=st.ki!==""? KITCHENS[+st.ki] : null;
+  const where=h("section",{class:"card"}, h("div",{class:"card-h"}, h("span",{class:"num"+(k?" ok":""), text:"1"}), h("h2",{text:"Kitchen"}),
+      h("span",{class:"pill"+(st.pos?" green":""), style:"margin-left:auto"}, icon("pin"), st.locating? "Locating…" : st.pos? "±"+st.pos.acc+" m" : "No location")),
+    h("label",{class:"lab", for:"city"},"City"), city);
+  if(st.city){
+    const inCity=KITCHENS.map((kk,ix)=>({k:kk, ix, d:st.pos? distM(st.pos,kk):null})).filter(x=>x.k.city===st.city);
+    const ofBrand=stackOf(S.brand)? inCity.filter(x=>inStack(x.k,S.brand)) : inCity;
+    const ks=(ofBrand.length? ofBrand : inCity).sort((a,b)=> a.d!=null&&b.d!=null? a.d-b.d : a.k.c.localeCompare(b.k.c));
+    if(stackOf(S.brand) && !ofBrand.length) where.append(h("p",{class:"small muted", style:"margin:10px 0 0", text:"No kitchens in "+st.city+" are tagged "+S.brand+" yet, so all kitchens are shown."}));
+    else if(stackOf(S.brand)) where.append(h("p",{class:"small muted", style:"margin:10px 0 0", text:"Showing "+plural(ks.length,"kitchen")+" with "+S.brand+"."}));
+    const list=h("div",{class:"klist", role:"listbox", "aria-label":"Kitchens"});
+    const draw=()=>{
+      const q=st.q.trim().toLowerCase();
+      const rows=q? ks.filter(x=>(x.k.c+" "+x.k.b.join(" ")).toLowerCase().includes(q)) : ks;
+      list.replaceChildren(...(rows.length? rows.map(({k:kk,ix,d})=>h("button",{class:"kcard", role:"option", "aria-pressed":String(String(ix)===st.ki), "aria-selected":String(String(ix)===st.ki),
+          onclick:()=>{ st.ki=String(ix); st.photo=null; buzz(); renderStart(); }},
+        h("b",{text:kk.c}), d!=null? h("span",{class:"pill"+(d<=FAR_M?" green":""), text:fmtDist(d)}) : h("span"),
+        h("span",{class:"sub", text:kk.b.slice(0,4).join(" · ")+(kk.b.length>4?" +"+(kk.b.length-4):"")})))
+        : [h("p",{class:"empty small", text:"No kitchen matches. Try the code or a brand."})]));
+    };
+    if(ks.length>6) where.append(h("label",{class:"lab", for:"ksearch"},"Kitchen"), h("input",{class:"field", id:"ksearch", type:"search", value:st.q, placeholder:"Search code or brand", oninput:e=>{ st.q=e.target.value; draw(); }}));
+    else where.append(h("p",{class:"lab", text:"Kitchen"}));
+    draw(); where.append(list);
+  }
+  if(k){
+    if(k.a==null && !k.aLoading){ k.aLoading=true; call("kitchenAddress", k.c, k.city).then(a=>{ k.a=a||""; if(st && KITCHENS[+st.ki]===k && !S.visit) renderStart(); }).catch(()=>{ k.aLoading=false; }); }
+    const d=st.pos? distM(st.pos,k):null;
+    where.append(h("p",{class:"small muted", style:"margin:12px 0 8px"}, k.a==null? "Loading address…" : k.a),
+      !st.pos? h("p",{class:"err", text: st.locating? "Finding your location…" : (st.locErr||"Location not found.")+" You can still start, but the visit will be flagged."})
+      : d>FAR_M? h("p",{class:"err", text:"You are "+fmtDist(d)+" from this kitchen. The visit will be flagged if you start here."})
+      : h("p",{class:"ok", text:"You are "+fmtDist(d)+" away. Location confirmed."}));
+    if(!st.pos && !st.locating) where.append(h("button",{class:"btn small ghost", style:"margin-top:10px", onclick:()=>{ locate(); renderStart(); }},"Try location again"));
+  }
+  w.append(where);
+
+  // 2. Check-in photo
+  const ph=h("section",{class:"card"}, h("div",{class:"card-h"}, h("span",{class:"num"+(st.photo?" ok":""), text:"2"}), h("h2",{text:"Check-in photo"})));
+  if(st.photo) ph.append(h("div",{class:"preview"}, h("img",{src:st.photo.thumb, alt:"Check-in photo"}), h("button",{class:"x", "aria-label":"Retake photo", onclick:()=>{ st.photo=null; renderStart(); }}, icon("x"))));
+  else if(k) ph.append(shotBtn("Tap to take the check-in photo","Entrance or signboard with the team", async f=>{
+    const m=await prepMedia(f,"image",{kitchen:k.c, label:"Check-in"}); if(!m) return;
+    const up=await uploadNow(m,"checkin");
+    if(up){ st.photo=up; st.msg=null; buzz(); renderStart(); } }));
+  else ph.append(h("p",{class:"muted small", text:"Pick the kitchen first."}));
+  w.append(ph);
+  if(st.msg) w.append(h("p",{class:"err", text:st.msg}));
+  w.append(h("div",{class:"info"}, h("b",{text:"Before you start"}),
+    h("ul",null,
+      h("li",{text:"Add as many photos as you like to any question."}),
+      h("li",{text:"Keep videos to 15 seconds or less."}),
+      h("li",{text:"Use the camera live; gallery files aren't accepted."}),
+      h("li",{text:"Photos upload in the background while you keep going."}))));
+  w.append(h("button",{class:"btn go block", style:"margin-top:16px", disabled:(!st.photo||st.working)||null, onclick:startVisit}, st.working? "Starting…" : "Start audit", st.working? null : icon("chev")));
+  $("app").replaceChildren(w);
+}
+async function startVisit(){
+  const k=KITCHENS[+st.ki]; if(!k||!st.photo) return;
+  st.working=true; st.msg=null; renderStart();
+  let pos=st.pos; if(!pos||Date.now()-pos.at>300000){ const p=await getPos(8000); if(!p.err) pos=p; }
+  try{
+    const r=await call("checkIn", S.auth, {kitchen:{c:k.c, city:k.city, lat:k.lat, lng:k.lng}, brand:S.brand||"", lat:pos?pos.lat:null, lng:pos?pos.lng:null, acc:pos?pos.acc:null,
+      photo:{url:st.photo.url, receivedAt:st.photo.receivedAt, takenAt:st.photo.at, gap:st.photo.gap}, device:navigator.userAgent});
+    S.visit={id:r.visitId, kitchen:{c:k.c, city:k.city, lat:k.lat, lng:k.lng}, checkInAt:r.checkInAt, dist:r.dist, flags:r.flags, checkinThumb:st.photo.thumb, answers:{}, issues:[], notes:"", step:0};
+    S.remember=Object.assign({}, S.remember, {city:k.city});
+    save(); st=null; buzz();
+    page="visit"; render(); window.scrollTo(0,0);
+  }catch(e){
+    if(/PIN/.test(e.message)){ S.auth=null; save(); render(); toast("Please sign in again.", true); return; }
+    st.working=false; st.msg=navigator.onLine? (e.message||"Couldn't start the visit. Try again.") : "You're offline. Start the audit when you have signal."; renderStart();
+  }
+}
+
+/* ---------- photos and videos ---------- */
+function fileInput(kind, onFile, holder){
+  const input=h("input",{type:"file", accept: kind==="video"? "video/*" : "image/*", capture:"environment", "aria-label": kind==="video"?"Record video":"Take photo"});
+  input.addEventListener("change", async()=>{
+    const f=input.files&&input.files[0]; input.value=""; if(!f) return;
+    holder.classList.add("busy");
+    try{ await onFile(f); } finally { holder.classList.remove("busy"); }
+  });
+  return input;
+}
+function shotBtn(title, sub, onFile){
+  const box=h("label",{class:"shot"}, icon("camera"), h("span",{text:title}), h("span",{class:"tiny muted", style:"font-weight:500", text:sub}));
+  box.append(fileInput("image", onFile, box));
+  return box;
+}
+function mediaBtn(kind, onFile){
+  const b=h("label",{class:"mbtn"}, icon(kind==="video"?"video":"camera"), kind==="video"?"Video":"Photo");
+  b.append(fileInput(kind, onFile, b));
+  return b;
+}
+// Video length in seconds; 0 if the phone can't tell (then only the size limit applies).
+function videoSecs(file){
+  return new Promise(res=>{
+    const v=document.createElement("video"), url=URL.createObjectURL(file);
+    const done=s=>{ URL.revokeObjectURL(url); res(isFinite(s)? s : 0); };
+    v.preload="metadata"; v.muted=true;
+    v.onloadedmetadata=()=>done(v.duration); v.onerror=()=>done(0);
+    setTimeout(()=>done(0),5000);
+    v.src=url;
+  });
+}
+function toB64(blob){ return new Promise((res,rej)=>{ const r=new FileReader(); r.onload=()=>res(String(r.result).split(",")[1]); r.onerror=rej; r.readAsDataURL(blob); }); }
+// Checks a camera file and stamps photos. Returns {blob, mime, kind, at, thumb, lat, lng} or null.
+async function prepMedia(file, kind, ctx){
+  const age=(Date.now()-(file.lastModified||Date.now()))/60000;
+  if(age>LIVE_MIN){ toast("This "+(kind==="video"?"video":"photo")+" was taken "+Math.round(age)+" minutes ago. Use the camera to take a new one now; gallery files aren't accepted.", true); return null; }
+  if(kind==="video"){
+    const secs=await videoSecs(file);
+    if(secs>MAX_VIDEO_SEC+1){ toast("That video is "+Math.round(secs)+" seconds long. Videos must be "+MAX_VIDEO_SEC+" seconds or less. Record a shorter clip.", true); return null; }
+    if(file.size>MAX_VIDEO){ toast("That video is "+Math.round(file.size/1048576)+" MB. Keep clips to "+MAX_VIDEO_SEC+" seconds or less (under 15 MB).", true); return null; }
+  }
+  const pos=await quickPos(); const at=Date.now();
+  let blob=file, thumbUrl=null;
+  if(kind==="image"){ try{ const o=await stamp(file,{at,pos,kitchen:ctx.kitchen,label:ctx.label}); blob=o.blob; thumbUrl=o.thumb; }catch(e){ toast("Couldn't read that photo. Take it again.", true); return null; } }
+  return {blob, mime:blob.type||file.type||(kind==="video"?"video/mp4":"image/jpeg"), kind, at, thumb:thumbUrl, lat:pos?pos.lat:null, lng:pos?pos.lng:null, kitchen:ctx.kitchen};
+}
+// Uploads right away with up to 3 tries (used for the check-in photo, which the visit needs).
+async function uploadNow(m, checkId){
+  for(let t=1;;t++){
+    try{
+      const r=await call("uploadMedia", S.auth||{}, {b64:await toB64(m.blob), mime:m.mime, kind:m.kind, kitchen:m.kitchen, visitId:"", checkId, takenAt:m.at, phoneNow:Date.now(), lat:m.lat, lng:m.lng});
+      return {fileId:r.id, url:r.url, receivedAt:r.receivedAt, gap:r.gap, kind:m.kind, at:m.at, thumb:m.thumb};
+    }catch(e){
+      if(t>=3 || /PIN/.test(e.message)){ toast(navigator.onLine? (e.message||"Upload failed. Try again.") : "You're offline. Take the photo again when you have signal.", true); return null; }
+      await sleep(1500*t);
+    }
+  }
+}
+async function stamp(file,{at,pos,kitchen,label}){
+  let img;
+  try{ img=await createImageBitmap(file,{imageOrientation:"from-image"}); }
+  catch(e){ img=await new Promise((res,rej)=>{ const i=new Image(); i.onload=()=>res(i); i.onerror=rej; i.src=URL.createObjectURL(file); }); }
+  const sc=Math.min(1,PHOTO_PX/Math.max(img.width,img.height)), w=Math.round(img.width*sc), hh=Math.round(img.height*sc);
+  const fs=Math.max(16,Math.round(w/42)), band=Math.round(fs*3.3);
+  const cv=document.createElement("canvas"); cv.width=w; cv.height=hh+band; const c=cv.getContext("2d");
+  c.drawImage(img,0,0,w,hh); c.fillStyle="#111418"; c.fillRect(0,hh,w,band); c.fillStyle="#2F6FDE"; c.fillRect(0,hh,Math.round(fs*.45),band);
+  const d=new Date(at);
+  c.fillStyle="#fff"; c.textBaseline="top"; c.font="600 "+fs+"px Arial, sans-serif";
+  c.fillText(kitchen+"  ·  "+label, fs, hh+Math.round(fs*.45), w-fs*1.5);
+  c.font="400 "+Math.round(fs*.85)+"px Arial, sans-serif";
+  c.fillText(d.toLocaleDateString("en-IN",{day:"2-digit",month:"short",year:"numeric"})+" "+d.toLocaleTimeString("en-IN",{hour:"2-digit",minute:"2-digit",second:"2-digit"})+"  ·  "+(S.me||"")+"  ·  "+(pos? pos.lat.toFixed(5)+", "+pos.lng.toFixed(5)+" ±"+pos.acc+"m" : "location off"), fs, hh+Math.round(fs*1.75), w-fs*1.5);
+  const blob=await new Promise(r=>cv.toBlob(r,"image/jpeg",PHOTO_Q));
+  const t=document.createElement("canvas"), ts=320/Math.max(w,hh); t.width=Math.round(w*ts); t.height=Math.round(hh*ts); t.getContext("2d").drawImage(cv,0,0,w,hh,0,0,t.width,t.height);
+  return {blob, thumb:t.toDataURL("image/jpeg",.6)};
+}
+function thumb(m,onRemove){
+  const t=h("div",{class:"thumb"+(m.lid&&!m.fileId?" pending":""), "data-lid":m.lid||null, title:"Open"}, m.thumb? h("img",{src:m.thumb, alt:"Audit photo"}) : icon(m.kind==="video"?"video":"check"), h("span",{class:"tag", text:(m.kind==="video"?"video ":"")+fmtT(m.at)}));
+  t.style.cursor="pointer";
+  t.addEventListener("click",e=>{ if(e.target.closest(".x")) return; if(m.url) window.open(m.url,"_blank"); else toast("Still uploading. It opens once it's saved."); });
+  if(onRemove) t.append(h("button",{class:"x", "aria-label":"Remove", onclick:onRemove}, icon("x")));
+  return t;
+}
+
+/* ---------- background upload queue: retries until every photo is saved ---------- */
+const MEM={};   // photos waiting to upload, by local id
+const IDB=(()=>{ let p=null;
+  function open(){ if(!p) p=new Promise((res,rej)=>{ try{ const r=indexedDB.open("kv-media",1); r.onupgradeneeded=()=>r.result.createObjectStore("q"); r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error); }catch(e){ rej(e); } }); return p; }
+  function run(mode,fn){ return open().then(db=>new Promise((res,rej)=>{ const t=db.transaction("q",mode); const req=fn(t.objectStore("q")); t.oncomplete=()=>res(req.result); t.onerror=t.onabort=()=>rej(t.error); })); }
+  return { put:(k,v)=>run("readwrite",s=>s.put(v,k)), get:k=>run("readonly",s=>s.get(k)), del:k=>run("readwrite",s=>s.delete(k)) };
+})();
+function queued(){ const v=S.visit, out=[]; if(!v) return out; for(const id in v.answers) for(const m of (v.answers[id].media||[])) if(!m.fileId) out.push([id,m]); return out; }
+function forget(m){ if(m&&m.lid){ delete MEM[m.lid]; IDB.del(m.lid).catch(()=>{}); } }
+let pumping=false;
+async function pump(){
+  if(pumping||!S.visit||!S.auth||!navigator.onLine) return;
+  pumping=true; updateStatus();
+  try{
+    for(;;){
+      const v=S.visit, q=queued(); if(!v||!q.length||!navigator.onLine) break;
+      const [id,m]=q[0];
+      let blob=MEM[m.lid]; if(!blob){ try{ blob=await IDB.get(m.lid); }catch(e){} }
+      if(!blob){
+        const a=v.answers[id]; a.media=(a.media||[]).filter(x=>x!==m); save();
+        toast("A photo for “"+qText(id).slice(0,40)+"” couldn't be recovered. Please take it again.", true);
+        if(page==="visit") keepScroll(renderAudit);
+        continue;
+      }
+      try{
+        const r=await call("uploadMedia", S.auth, {b64:await toB64(blob), mime:m.mime, kind:m.kind, kitchen:v.kitchen.c, visitId:v.id, checkId:id, takenAt:m.at, phoneNow:Date.now(), lat:m.lat, lng:m.lng});
+        m.fileId=r.id; m.url=r.url; delete m.tries; if(r.gap>30) v.clockGap=true;
+        forget(m); save();
+        document.querySelectorAll('[data-lid="'+m.lid+'"]').forEach(t=>t.classList.remove("pending"));
+      }catch(e){
+        m.tries=(m.tries||0)+1; save();
+        await sleep(Math.min(30000, 2000*Math.pow(2,Math.min(m.tries,4))));
+      }
+    }
+  } finally { pumping=false; updateStatus(); }
+}
+// Status line, upload count and the check-out button state.
+function updateStatus(){
+  const n=queued().length, off=!navigator.onLine;
+  const el=$("saveState");
+  if(el){
+    el.className="status"+(off?" warn":n?" busy":"");
+    el.replaceChildren(h("span",{class:"dot"}), off? "Offline · saved on this phone"+(n?" · "+plural(n,"photo")+" to upload":"") : n? "Uploading "+plural(n,"photo")+"…" : "All saved");
+  }
+  const b=$("coBtn");
+  if(b && S.visit && !b.dataset.busy){ b.disabled=!!(missing(S.visit).length||n); b.textContent= n? "Waiting for "+plural(n,"upload")+"…" : "Submit and check out"; }
+  const w=$("upWait");
+  if(w) w.textContent= n? plural(n,"photo")+" still uploading. Keep this page open; check-out unlocks when they're done."+(off?" You're offline right now.":"") : "";
+}
+
+/* ---------- audit: one section at a time ---------- */
+// A photo always counts as proof; on questions that allow video, a video counts too.
+function hasProof(i,a){ return (a.media||[]).some(m=>m.kind==="image" || (i.video && m.kind==="video")); }
+function itemMissing(i,a){
+  a=a||{};
+  if(!a.r) return ["No answer"];
+  const out=[];
+  if(i.type==="yesno"){ if(!(a.note||"").trim()) out.push("Add a note"); return out; }   // Yes or No: note always, photo never required
+  const ph=hasProof(i,a);
+  if(i.photo && a.r!=="na" && !ph) out.push(i.video? "Photo or video needed" : "Photo needed");
+  if(a.r==="fail"){ if(!ph && !i.photo) out.push(i.video? "Photo or video of the problem needed" : "Photo of the problem needed"); if(!(a.note||"").trim()) out.push("Note what's wrong"); }
+  return out;
+}
+const itemOk=(i,a)=>!itemMissing(i,a).length;
+function missing(v){ const out=[]; for(const i of ITEMS) for(const why of itemMissing(i,v.answers[i.id])) out.push([i,why]); return out; }
+function stepIx(v){ return Math.min(Math.max(v.step|0,0), STEPS.length-1); }
+function goStep(n, itemId){
+  S.visit.step=n; save(); renderAudit(true);
+  const el=itemId&&$("it-"+itemId);
+  if(el) el.scrollIntoView({block:"center"}); else window.scrollTo(0,0);
+}
+function keepScroll(fn){ const y=window.scrollY; fn(); window.scrollTo(0,y); }
+function renderAudit(animate){
+  const v=S.visit, w=h("div",{class:"wrap"}), cur=stepIx(v), sid=STEPS[cur];
+  const done=ITEMS.filter(i=>itemOk(i,v.answers[i.id])).length;
+  w.append(h("section",{class:"card vhead"}, ring(Math.round(100*done/ITEMS.length)),
+    h("div",{style:"min-width:0"}, h("h2",{text:v.kitchen.c}),
+      h("p",{class:"small muted", style:"margin:2px 0 0", text:v.kitchen.city+" · in at "+fmtT(v.checkInAt)+(v.dist!=null?" · "+fmtDist(v.dist)+" from address":"")}),
+      h("p",{class:"tiny muted", style:"margin:2px 0 0", text:done+" of "+ITEMS.length+" checks complete"}))));
+  if(v.recovered) w.append(h("p",{class:"err", text:"This visit was started on another phone or the page was reset, so earlier answers aren't here. Fill the checks again before checking out."}));
+  if(v.flags&&v.flags.length) w.append(h("p",{class:"err", text:"Flagged for review: "+v.flags.join(", ")}));
+  w.append(h("nav",{class:"steps", "aria-label":"Audit sections"}, h("div",{class:"steps-in"}, ...STEPS.map((id,ix)=>{
+    const s=SECTIONS.find(x=>x.id===id);
+    let pct=0, ok=false;
+    if(s){ const n=s.items.filter(i=>itemOk(i,v.answers[i.id])).length; ok=n===s.items.length; pct=Math.round(100*n/s.items.length); }
+    else { pct=Math.round(100*done/ITEMS.length); ok=pct===100; }
+    return h("button",{class:"step"+(ok?" ok":""), "aria-current":ix===cur?"step":null, onclick:()=>goStep(ix)}, h("span",{text:s? s.name : "Finish"}), h("i",null,h("b",{style:"width:"+pct+"%"})));
+  })), h("div",{class:"status", id:"saveState"})));
+  const body=h("div",{class:animate?"slide":""});
+  if(sid!=="finish"){
+    const s=SECTIONS[cur], n=s.items.filter(i=>itemOk(i,v.answers[i.id])).length;
+    body.append(h("div",{class:"sec-title"}, h("h1",{style:"font-size:22px", text:s.name}), h("span",{class:"pill"+(n===s.items.length?" green":" blue"), text:n+" / "+s.items.length})));
+    s.items.forEach((i,ix)=>body.append(item(i, ix+1, s.items.length)));
+    const nextLabel= cur+1<SECTIONS.length? "Next: "+SECTIONS[cur+1].name : "Finish and check out";
+    body.append(h("div",{class:"nextbar"},
+      cur>0? h("button",{class:"btn ghost", "aria-label":"Back", onclick:()=>goStep(cur-1)}, icon("back")) : null,
+      h("button",{class:"btn go", id:"nextBtn", style:"flex:1", onclick:()=>goStep(cur+1)}, nextLabel, icon("chev"))));
+  } else {
+    const miss=missing(v), sc=scoreOf(v.answers);
+    body.append(h("div",{class:"sec-title"}, h("h1",{style:"font-size:22px", text:"Finish"})));
+    // Problems found during the visit are raised as Issues (tickets) now, not "Actions agreed".
+    body.append(h("section",{class:"card"}, h("div",{class:"card-h"}, h("span",{class:"tile-ic amber", style:"width:40px; height:40px; border-radius:12px"}, icon("ticket")), h("div",null, h("h2",{text:"Found a problem?"}),
+        h("p",{class:"small muted", style:"margin:2px 0 0", text:"Raise a ticket for "+v.kitchen.c+" with a photo, an owner and a due date."}))),
+      h("button",{class:"btn ghost block", onclick:()=>openRaise({kitchen:v.kitchen, visitId:v.id, back:"visit"})}, "+ Raise a ticket")));
+    body.append(h("section",{class:"card"}, h("div",{class:"card-h"}, h("h2",{text:"Notes"})),
+      h("textarea",{class:"field", placeholder:"Anything else: staff concerns, equipment, complaints discussed", "aria-label":"Notes", oninput:e=>{ v.notes=e.target.value; save(); }}, v.notes||"")));
+    const fin=h("section",{class:"card", id:"finish"}, h("div",{class:"vhead"}, ring(sc.all),
+      h("div",null, h("h2",{text:"Check out"}), h("p",{class:"small muted", style:"margin:2px 0 0", text: miss.length? plural(miss.length,"thing")+" left before you can check out" : "Score so far. Checking out records the time and your location."}))));
+    if(miss.length) fin.append(h("ul",{class:"misslist"}, ...miss.slice(0,10).map(([i,why])=>h("li",null,
+      h("a",{href:"#", onclick:e=>{ e.preventDefault(); goStep(SECTIONS.findIndex(s=>s.id===i.sec), i.id); }}, h("b",{style:"font-weight:550", text:i.q}), h("span",{text:why})))),
+      miss.length>10? h("li",{class:"muted small", style:"padding:10px 2px", text:"and "+(miss.length-10)+" more"}):null));
+    fin.append(h("p",{class:"small", id:"upWait", style:"color:var(--blue-deep); margin:10px 0 0"}),
+      h("button",{class:"btn go block", id:"coBtn", style:"margin-top:12px", onclick:checkOut},"Submit and check out"),
+      h("div",{class:"row", style:"margin-top:10px"}, h("button",{class:"btn small ghost", onclick:()=>goStep(cur-1)}, icon("back"), "Back"), h("button",{class:"btn small danger", style:"margin-left:auto", onclick:cancel},"Cancel visit")));
+    body.append(fin);
+  }
+  w.append(body);
+  $("app").replaceChildren(w);
+  updateStatus();
+}
+function item(i, n, total){
+  const v=S.visit, a=v.answers[i.id]||{};
+  const yn=i.type==="yesno";
+  const ph=hasProof(i,a), ok=itemOk(i,a);
+  let req=null;
+  if(!yn && i.photo) req= h("span",{class:"pill"+(a.r!=="na"&&!ph?" red":ph?" green":""), }, icon(i.video?"video":"camera"), ph? "Added" : i.video? "Photo or video" : "Photo required");
+  else if(!yn && a.r==="fail") req= h("span",{class:"pill"+(ph?" green":" red")}, icon("camera"), ph? "Added" : "Photo of the problem");
+  else if(yn) req= h("span",{class:"pill"}, "Note required");
+  const box=h("article",{class:"qcard"+(ok?" done":""), id:"it-"+i.id},
+    h("div",{class:"qtop"}, h("span",{class:"qnum", text:(ok?"✓ ":"")+n+" of "+total}), req),
+    h("p",{class:"qtext", text:i.q}));
+  const set=r=>{ const c=v.answers[i.id]||{media:[]}; const was=itemOk(i,c); c.r=c.r===r?null:r; c.at=Date.now(); v.answers[i.id]=c; buzz(); save(); refresh(i,was); };
+  const opts= yn? [["yes","Yes","alert"],["no","No","minus"]] : [["pass","Pass","check"],["fail","Fail","x"],["na","N/A","minus"]];
+  box.append(h("div",{class:"verdict"+(yn?" yn":""), role:"group", "aria-label":"Answer"}, ...opts.map(([k,l,ic])=>h("button",{class:"vbtn", "data-v":k, "aria-pressed":String(a.r===k), onclick:()=>set(k)}, icon(ic), l))));
+  const mr=h("div",{class:"media-row"});
+  for(const m of (a.media||[])) mr.append(thumb(m, ()=>{ a.media=a.media.filter(x=>x!==m); if(!m.fileId) forget(m); save(); refresh(i); }));
+  const add=async(f,kind)=>{
+    const m=await prepMedia(f,kind,{kitchen:v.kitchen.c, label:i.q.slice(0,48)}); if(!m) return;
+    const lid="m"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+    MEM[lid]=m.blob; IDB.put(lid,m.blob).catch(()=>{});
+    const c=v.answers[i.id]||{media:[]}; const was=itemOk(i,c);
+    c.media=(c.media||[]).concat([{lid, kind:m.kind, mime:m.mime, at:m.at, thumb:m.thumb, lat:m.lat, lng:m.lng}]);
+    v.answers[i.id]=c; buzz(); save(); pump(); refresh(i,was);
+  };
+  mr.append(mediaBtn("image",f=>add(f,"image")));
+  if(i.video) mr.append(mediaBtn("video",f=>add(f,"video")));
+  box.append(mr);
+  if(a.r==="fail"||(yn&&a.r)||a.note) box.append(h("textarea",{class:"field note", placeholder: yn? (a.r==="yes"? "Details: who, what, since when" : "Note (required)") : "What's wrong and what was done about it", "aria-label":"Note",
+    oninput:e=>{ const c=v.answers[i.id]||{media:[]}; c.note=e.target.value; v.answers[i.id]=c; save(); },
+    onchange:()=>{ if(itemOk(i,v.answers[i.id])){ const el=$("it-"+i.id); if(el) el.classList.add("done"); advance(i); } }}, a.note||""));
+  return box;
+}
+// Re-draws after a change; moves on to the next open question once this one is complete.
+function refresh(i, wasOk){
+  keepScroll(()=>renderAudit());
+  const box=$("it-"+i.id), ta=box&&box.querySelector("textarea");
+  if(ta && !ta.value){ ta.focus({preventScroll:true}); return; }
+  if(wasOk===false && itemOk(i,S.visit.answers[i.id])) advance(i);
+}
+function advance(i){
+  const s=SECTIONS.find(x=>x.items.some(y=>y.id===i.id)); if(!s) return;
+  const ix=s.items.findIndex(x=>x.id===i.id);
+  const next=s.items.slice(ix+1).concat(s.items.slice(0,ix)).find(x=>!itemOk(x,S.visit.answers[x.id]));
+  const el= next? $("it-"+next.id) : $("nextBtn");
+  if(!next) toast(s.name+" done");
+  if(el) setTimeout(()=>el.scrollIntoView({behavior:"smooth", block:"center"}),150);
+}
+async function checkOut(){
+  const v=S.visit; if(missing(v).length||queued().length) return;
+  const b=$("coBtn"); b.dataset.busy="1"; b.disabled=true; b.textContent="Checking out…";
+  const p=await getPos(8000);
+  const answers={}; for(const id in v.answers){ const a=v.answers[id]; answers[id]={r:a.r, note:a.note||"", media:(a.media||[]).map(m=>({fileId:m.fileId, kind:m.kind}))}; }
+  try{
+    const r=await call("submitVisit", S.auth, {visitId:v.id, answers, issues:v.issues, notes:v.notes, lat:p.err?null:p.lat, lng:p.err?null:p.lng, acc:p.err?null:p.acc, clockGap:!!v.clockGap});
+    S.last=Object.assign({kitchen:v.kitchen.c}, r); S.visit=null; save(); buzz(); page="done"; render(); window.scrollTo(0,0);
+  }catch(e){
+    // Already submitted with its answers saved (e.g. from another phone): close it here instead of getting stuck.
+    if(/already (submitted|cancelled|expired)/.test(e.message||"")){ queued().forEach(([,m])=>forget(m)); S.visit=null; save(); toast(/expired/.test(e.message)? "This audit was closed automatically after 4 hours. Please start a new one." : "This visit was already "+(/cancelled/.test(e.message)?"cancelled":"submitted")+"."); go("home"); return; }
+    toast(navigator.onLine? (e.message||"Check-out didn't save. Try again.") : "You're offline. Your answers are safe on this phone; check out when you have signal.", true);
+    delete b.dataset.busy; updateStatus();
+  }
+}
+async function cancel(){
+  if(!confirm("Cancel this visit? It stays in the sheet marked cancelled, with the photos taken so far.")) return;
+  try{ await call("cancelVisit", S.auth, S.visit.id); queued().forEach(([,m])=>forget(m)); S.visit=null; save(); go("home"); toast("Visit cancelled"); }catch(e){ toast(e.message, true); }
+}
+
+/* ---------- done, history, profile ---------- */
+function renderDone(){
+  const r=S.last; if(!r){ page="visit"; return render(); }
+  const c=x=>x===""||x==null?"—":x+"%";
+  $("app").replaceChildren(h("div",{class:"wrap slide"},
+    h("div",{class:"done-hero"}, h("div",{class:"done-check"}, icon("check")), h("h1",{text:"Visit submitted"}),
+      h("p",{class:"muted", text:r.kitchen+" · "+fmtT(r.checkInAt)+" to "+fmtT(r.checkOutAt)+" · "+r.minutes+" min"})),
+    h("section",{class:"card", style:"text-align:center"}, h("div",{style:"display:flex; justify-content:center"}, ring(r.score.all===""?null:r.score.all, true)),
+      h("p",{class:"small muted", style:"margin:10px 0 0", text:"Overall score"}),
+      h("div",{class:"stats"}, ...[["Hygiene",r.score.H],["Product",r.score.P],["People",r.score.O]].map(([l,x])=>h("div",{class:"stat"}, h("b",{text:c(x)}), h("span",{text:l}))))),
+    r.flags.length? h("p",{class:"err", text:"Flagged for review: "+r.flags.join(", ")}) : null,
+    h("button",{class:"btn go block", style:"margin-top:8px", onclick:()=>go("home")},"Back to home"),
+    h("button",{class:"btn ghost block", style:"margin-top:10px", onclick:()=>go("history")},"See my visits")));
+}
+async function renderHistory(){
+  const w=h("div",{class:"wrap slide"}, h("h1",{style:"margin-top:6px", text:"My visits"}), h("p",{class:"muted small", text:"Your last 30 visits."}), h("p",{class:"empty", text:"Loading…"}));
+  $("app").replaceChildren(w);
+  try{
+    const rows=await call("myVisits", S.auth);
+    if(page!=="history") return;
+    if(!rows.length){ w.lastChild.textContent="No visits yet. They appear here after you check out."; return; }
+    w.replaceChild(h("div",{class:"hlist"}, ...rows.map(r=>{
+      const sub=r.status==="submitted", sc=r.score;
+      const pill= sub? h("span",{class:"pill "+(sc===""?"":sc<70?"red":sc>=90?"green":"blue"), text: sc===""?"—":sc+"%"}) : h("span",{class:"pill", text:r.status.replace("_"," ")});
+      return h("button",{class:"hcard", onclick:()=>openAudit(Object.assign({am:S.me}, r), "history")}, h("b",{text:r.kitchen}), pill,
+        h("span",{class:"sub", text:fmtDT(r.checkInAt)+(r.minutes!==""?" · "+r.minutes+" min":"")+(r.flags?" · flagged: "+r.flags:"")}));
+    })), w.lastChild);
+  }catch(e){ w.lastChild.textContent= navigator.onLine? e.message : "You're offline. Your visit history shows when you have signal."; }
+}
+/* ---------- Reporting and Audit for Frontend POCs: every AM's audits, and any audit in full ---------- */
+let aud = {list:null, loading:false, err:null, filter:"all", q:""};
+let curAud = null, audBack = "audits";   // audit being viewed, and where Back goes
+function loadAudits(force){
+  if(aud.loading || (aud.list && !force)) return;
+  aud.loading=true; aud.err=null;
+  call("allVisits", S.auth).then(l=>{ aud.list=l; }).catch(e=>{ aud.err= navigator.onLine? e.message : "You're offline. Audits show when you have signal."; })
+    .finally(()=>{ aud.loading=false; if(page==="audits") renderAudits(); else if(page==="home" && isFrontend()) keepScroll(renderHome); });
+}
+const scoreClass=s=> s===""||s==null? "" : +s<70? "red" : +s>=90? "green" : "blue";
+function renderAudits(){
+  loadAudits(false);
+  const w=h("div",{class:"wrap slide"});
+  w.append(h("div",{class:"sec-title", style:"margin-top:6px"}, h("h1",{text:"Reporting and Audit"}),
+    h("button",{class:"btn small ghost", "aria-label":"Refresh", onclick:()=>{ aud.list=null; loadAudits(true); renderAudits(); }}, icon("refresh"))));
+  const all=aud.list||[];
+  const q=aud.q.trim().toLowerCase();
+  const match=v=>!q || (v.am+" "+v.kitchen+" "+v.city+" "+(v.stack||"")).toLowerCase().includes(q);
+  const groups={all:x=>true, submitted:x=>x.status==="submitted", live:x=>x.status==="in_progress", flagged:x=>x.status==="submitted"&&(x.flags||(x.score!==""&&+x.score<80))};
+  const cnt=k=>all.filter(groups[k]).filter(match).length;
+  w.append(h("input",{class:"field", type:"search", style:"margin-top:12px", value:aud.q, placeholder:"Search area manager, kitchen or city", oninput:e=>{ aud.q=e.target.value; keepScroll(renderAudits); const f=document.querySelector('input[type=search]'); if(f){ f.focus(); f.setSelectionRange(f.value.length,f.value.length); } }}));
+  w.append(h("div",{class:"seg", style:"grid-template-columns:repeat(4,1fr)", role:"tablist"}, ...[["all","All"],["submitted","Done"],["live","On site"],["flagged","Attention"]].map(([k,l])=>
+    h("button",{role:"tab", "aria-selected":String(aud.filter===k), onclick:()=>{ aud.filter=k; renderAudits(); }}, l+(aud.list? " · "+cnt(k) : "")))));
+  if(aud.err) w.append(h("p",{class:"err", style:"margin-top:12px", text:aud.err}));
+  else if(!aud.list) w.append(h("p",{class:"empty", text:"Loading…"}));
+  else {
+    const rows=all.filter(groups[aud.filter]).filter(match);
+    if(!rows.length) w.append(h("p",{class:"empty", text:"No audits match."}));
+    else w.append(h("div",{class:"hlist"}, ...rows.slice(0,150).map(v=>h("button",{class:"icard"+(v.status==="submitted"&&v.score!==""&&+v.score<70?" late":""), onclick:()=>openAudit(v,"audits")},
+      h("div",{class:"icard-top"}, h("b",{text:v.kitchen+" · "+v.city}),
+        v.status==="submitted"? h("span",{class:"pill "+scoreClass(v.score), text:v.score===""?"—":v.score+"%"}) : h("span",{class:"pill "+(v.status==="in_progress"?"blue":""), text:v.status==="in_progress"?"On site": v.status==="expired"? "Expired (4 h)" : String(v.status).replace("_"," ")})),
+      h("p",{class:"icard-desc", style:"margin:4px 0 6px", text:v.am+(v.stack? " · "+v.stack : "")}),
+      h("div",{class:"icard-meta"}, h("span",{text:fmtDT(v.checkInAt)}), v.minutes!==""&&v.minutes!=null? h("span",{text:"· "+v.minutes+" min"}) : null,
+        v.fails? h("span",{class:"late-txt", text:"· "+plural(+v.fails,"fail")}) : null, v.flags? h("span",{class:"late-txt", text:"· "+v.flags}) : null)))));
+  }
+  $("app").replaceChildren(w);
+}
+function openAudit(v, back){ curAud={summary:v, detail:null, err:null}; audBack=back||(isFrontend()?"audits":"history"); go("auditv");
+  call("visitDetail", S.auth, v.id).then(d=>{ if(curAud && curAud.summary.id===v.id){ curAud.detail=d; if(page==="auditv") renderAuditView(); } })
+    .catch(e=>{ if(curAud){ curAud.err= navigator.onLine? e.message : "You're offline. Open it again when you have signal."; if(page==="auditv") renderAuditView(); } }); }
+const RES = {pass:["Pass","green"], fail:["Fail","red"], na:["N/A",""], yes:["Yes","red"], no:["No",""]};
+function renderAuditView(){
+  if(!curAud) return go(audBack);
+  const s=curAud.detail||curAud.summary, d=curAud.detail;
+  const w=h("div",{class:"wrap slide"});
+  w.append(h("button",{class:"btn small ghost", style:"margin-top:6px", onclick:()=>go(audBack)}, icon("back"), audBack==="history"? "My visits" : "Audits"));
+  const done=s.status==="submitted";
+  w.append(h("section",{class:"card"}, h("div",{class:"vhead"}, ring(done&&s.score!==""? +s.score : null),
+      h("div",{style:"min-width:0"}, h("h2",{text:s.kitchen}), h("p",{class:"small muted", style:"margin:2px 0 0", text:s.city+(s.stack? " · "+s.stack : "")}),
+        h("p",{class:"small", style:"margin:2px 0 0"}, h("b",{text:s.am||""}), " · "+fmtDT(s.checkInAt)+(s.checkOutAt? " to "+fmtT(s.checkOutAt) : "")+(s.minutes!==""&&s.minutes!=null? " · "+s.minutes+" min" : "")))),
+    done? h("div",{class:"stats"}, ...[["Hygiene",s.H],["Product",s.P],["People",s.O]].map(([l,x])=>h("div",{class:"stat"}, h("b",{text:x===""||x==null?"—":x+"%"}), h("span",{text:l})))) : h("p",{class:"pill blue", style:"margin-top:10px", text:"On site now"}),
+    s.flags? h("p",{class:"err", style:"margin:12px 0 0", text:"Flagged: "+s.flags}) : null,
+    d&&d.checkinPhoto? h("div",{class:"row", style:"gap:6px; margin-top:10px"}, h("a",{class:"pill blue", href:d.checkinPhoto, target:"_blank", rel:"noopener"}, icon("camera"), "Check-in photo"),
+      d.dist!==""&&d.dist!=null? h("span",{class:"pill", text:fmtDist(+d.dist)+" from kitchen at check-in"}) : null) : null));
+  if(curAud.err) w.append(h("p",{class:"err", text:curAud.err}));
+  else if(!d) w.append(h("p",{class:"empty", text:"Loading answers…"}));
+  else if(!d.checks.length) w.append(h("p",{class:"empty", text: done? "No answers were recorded for this audit." : "Answers appear here once the area manager checks out."}));
+  else {
+    const secs=[...new Set(d.checks.map(x=>x.section))];
+    secs.forEach(sec=>{
+      const items=d.checks.filter(x=>x.section===sec);
+      const box=h("section",{class:"card"}, h("div",{class:"card-h"}, h("h2",{text:sec}), h("span",{class:"pill", style:"margin-left:auto", text:items.filter(x=>x.result==="fail"||x.result==="yes").length? plural(items.filter(x=>x.result==="fail").length,"fail") : "All good"})));
+      items.forEach(x=>{ const r=RES[x.result]||[x.result||"—",""];
+        box.append(h("div",{class:"ans"}, h("div",{class:"ans-top"}, h("span",{text:x.q}), h("span",{class:"pill "+r[1], text:r[0]})),
+          x.note? h("p",{class:"small", style:"margin:6px 0 0; white-space:pre-wrap", text:x.note}) : null,
+          x.photos.length? photoChips(x.photos) : null)); });
+      w.append(box);
+    });
+    if(d.notes) w.append(h("section",{class:"card"}, h("h3",{text:"Notes"}), h("p",{style:"margin:6px 0 0; white-space:pre-wrap", text:d.notes})));
+  }
+  $("app").replaceChildren(w);
+}
+
+function renderProfile(){
+  const name=S.me||(S.auth&&S.auth.name)||"";
+  $("app").replaceChildren(h("div",{class:"wrap slide"},
+    h("section",{class:"card profile"}, h("div",{class:"avatar", text:initials(name)}), h("h2",{text:name}),
+      h("p",{class:"small muted", style:"margin:4px 0 0", text: ROLE_LABEL[role()]+" · signed in on this phone"})),
+    S.visit? h("button",{class:"btn go block", onclick:()=>go("visit")}, "Back to the audit at "+S.visit.kitchen.c) : null,
+    isPoc()? h("section",{class:"card"}, h("h3",{text:"Your access"}),
+      h("p",{class:"small muted", style:"margin:6px 0 0", text: isFrontend()? "You can see every area manager's Reporting and Audit, the scorecard and all tickets, and update any ticket. Your name is recorded on each update." : "You can see every ticket raised by area managers and update or resolve any of them. Your name is recorded on each update."}))
+    : h("section",{class:"card"}, h("label",{class:"lab", for:"pfBrand"},"Brand"),
+      brandSelect("pfBrand", S.brand, e=>{ if(!e.target.value) return; S.brand=e.target.value; S.remember=Object.assign({}, S.remember, {brand:S.brand}); st=null; save(); tick(); toast("Brand changed to "+S.brand); }),
+      h("p",{class:"tiny muted", style:"margin:8px 0 0", text:"Reporting and Audit shows this brand's kitchens first. An audit already in progress keeps its kitchen."})),
+    h("section",{class:"card"}, h("h3",{text:"Add to your home screen"}),
+      h("p",{class:"small muted", style:"margin:6px 0 0", text:"Android (Chrome): tap ⋮ then “Add to Home screen”. iPhone (Safari): tap Share then “Add to Home Screen”. The app then opens from its own icon."})),
+    h("button",{class:"btn danger block", style:"margin-top:4px", onclick:logout}, icon("out"), "Sign out")));
+}
+</script>
+</body>
+</html>
