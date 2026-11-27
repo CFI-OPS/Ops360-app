@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202611271110";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202611271520";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -849,6 +849,7 @@ function renderPayScore(){
   if(!d){ w.append(h("p",{class:"empty", text:"Loading… (the first load can take a few seconds)"})); $("app").replaceChildren(w); return; }
   w.append(h("p",{class:"small muted", style:"margin:8px 2px 0", text:"Pay month "+d.label+": "+dShort(d.cycles[0].start)+" – "+dShort(d.cycles[2].end)+". Each 10-day cycle is worth a third of CTC."}));
   if(d.sample) w.append(h("div",{class:"sample"}, h("b",{text:"Sample data, not real. "}), "These numbers are made up to test the screens. Nothing locks and no payout should be read from them. Real numbers appear once the live feed fills the “Daily Data” tab."));
+  else if(!d.lockFrom || d.payMonth<d.lockFrom) w.append(h("div",{class:"sample"}, h("b",{text:"Trial run: nothing is final yet. "}), "These are real numbers from the Daily Data tab, but cycles don't lock in this pay month. Every figure is an estimate."));
   w.append(cycleChips(d));
   const tot=d.ams.reduce((s,a)=>s+a.projected,0), ctc=d.ams.reduce((s,a)=>s+a.ctc,0), above=d.ams.filter(a=>a.projectedImpact>0.0001).length, low=d.ams.filter(a=>a.projectedImpact<=-0.2).length;
   const allFinal=d.cycles.every(c=>c.status==="final");
