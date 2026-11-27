@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202611271520";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202611271754";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -833,7 +833,7 @@ function loadPay(force){
 function cycleChips(d, am, onpick){
   return h("div",{class:"cycles"}, ...d.cycles.map((c,i)=>{
     const x=am? am.cycles[i] : null;
-    const sub= x? (x.assumed? "assumed "+pctS(x.used) : (c.status==="live"? "so far " : x.estimate? "est. " : "")+pctS(x.impact)) : (c.status==="waiting"? c.missingOutlets+" outlet"+(c.missingOutlets===1?"":"s")+" missing" : CYC_LABEL[c.status]);
+    const sub= x? (x.assumed? "assumed "+pctS(x.used) : (c.status==="live"? "so far " : x.estimate? "est. " : "")+pctS(x.impact)) : (c.status==="waiting"? "waiting for data" : CYC_LABEL[c.status]);
     return h(onpick?"button":"div",{class:"cyc "+(c.status==="complete"?"final":c.status), "aria-pressed":onpick? String(ps.cyc===i) : null, onclick:onpick? ()=>onpick(i) : null},
       h("b",{text:"C"+c.n+(c.status==="final"?" · final":c.status==="live"?" · live":"")}), dShort(c.start)+"–"+dShort(c.end), h("br"), sub);
   }));
@@ -856,9 +856,12 @@ function renderPayScore(){
   w.append(h("div",{class:"kpis", style:"grid-template-columns:repeat(2,1fr)"},
     h("div",null, h("b",{text:inr(tot)}), h("span",{text:(allFinal?"final":"projected")+" payout"}), h("em",{class:totCls(tot/ctc-1)?"sc-"+(tot>=ctc?"g":"a"):"", text:"CTC "+inr(ctc)+" · "+pctS(tot/ctc-1)})),
     h("div",null, h("b",{text:above+" / "+d.ams.length}), h("span",{text:"AMs above CTC"}), h("em",{class:low?"sc-r":"", text: low? low+" at −20% or worse" : "none at −20% or worse"}))));
-  const miss=d.cycles.filter(c=>c.status==="waiting"||(c.status==="live"&&c.missingDays));
-  if(miss.length && !d.sample) w.append(h("div",{class:"info", style:"margin-top:12px"}, h("b",{text:"Data missing"}),
-    ...miss.map(c=>h("p",{class:"small", style:"margin:4px 0 0", text:"C"+c.n+": "+c.missingDays+" outlet-day"+(c.missingDays===1?"":"s")+" missing across "+c.missingOutlets+" outlet"+(c.missingOutlets===1?"":"s")+(c.status==="waiting"?" · locks when complete":"")}))));
+  // Feed gaps (dates the daily feed hasn't delivered yet) and closed days that were skipped
+  const gapText=c=>Object.keys(c.gaps||{}).map(m=>m+" from "+dShort(new Date(c.gaps[m][0]+"T00:00:00").getTime())).join(", ");
+  const notes=d.cycles.filter(c=>c.status!=="final"&&c.status!=="next"&&(gapText(c)||c.closedDays));
+  if(notes.length && !d.sample) w.append(h("div",{class:"info", style:"margin-top:12px"}, h("b",{text:"Data status"}),
+    ...notes.map(c=>h("p",{class:"small", style:"margin:4px 0 0", text:"C"+c.n+": "+[gapText(c)? "waiting for "+gapText(c)+(c.status==="waiting"?" (locks once it arrives)":"") : "",
+      c.closedDays? c.closedDays+" closed outlet-day"+(c.closedDays===1?"":"s")+" skipped" : ""].filter(Boolean).join(" · ")}))));
   const list=h("section",{class:"card"}, h("div",{class:"card-h", style:"margin-bottom:2px; justify-content:space-between"}, h("h2",{text:"Area managers"}), h("span",{class:"tiny muted", text:"lowest first"})));
   d.ams.forEach(a=>{
     const cyc=a.cycles.map((c,i)=>"C"+(i+1)+" "+(c.assumed? "—" : pctS(c.impact))).join(" · ");
@@ -917,8 +920,8 @@ function renderPayAm(){
     });
     w.append(oc);
   }
-  const ms=a.missing.filter(m=>m.cycle==="C"+cd.n);
-  if(ms.length && !d.sample) w.append(h("section",{class:"card"}, h("h3",{text:"Missing data · C"+cd.n}),
+  const ms=(a.closed||[]).filter(m=>m.cycle==="C"+cd.n);
+  if(ms.length && !d.sample) w.append(h("section",{class:"card"}, h("h3",{text:"Days skipped (no data, treated as closed) · C"+cd.n}),
     ...ms.map(m=>h("p",{class:"small", style:"margin:6px 0 0"}, h("b",{text:m.kid+": "}), m.dates.map(x=>dShort(new Date(x+"T00:00:00").getTime())).join(", ")))));
   $("app").replaceChildren(w);
 }
