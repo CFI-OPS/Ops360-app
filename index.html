@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202611261740";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202611271110";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -515,8 +515,17 @@ function cacheGet(k){ try{ const x=JSON.parse(localStorage.getItem(cacheKey(k))|
 function cacheSet(k,v){ try{ localStorage.setItem(cacheKey(k), JSON.stringify({v:v, at:Date.now()})); }catch(e){} }
 function cacheClear(){ try{ Object.keys(localStorage).filter(k=>k.indexOf("kv-c:")===0).forEach(k=>localStorage.removeItem(k)); }catch(e){} }
 function logout(){ if(S.visit && !confirm("You have a visit open. Sign out anyway? You can sign back in and continue.")) return; cacheClear(); const keep=S.remember, open=S.visit, parked=S.parked; S={remember:keep, visit:open, parked:parked}; /* the open visit stays on the phone until the same AM signs back in */ st=null; lg=null; save(); page="home"; render(); }
+const EXPIRE_MS=4*3600000;   // the server closes audits open longer than 4 hours; the phone follows the same rule
+const onSiteNow=v=> v.status==="in_progress" && v.checkInAt && Date.now()-v.checkInAt<=EXPIRE_MS;   // older ones are being auto-closed
+function expireLocalVisit(){
+  const v=S.visit;
+  S.visit=null; save(); keepAwake(false);
+  toast("Your audit at "+v.kitchen.c+" was open for more than 4 hours, so it was closed. Start a new one when you're at a kitchen.", true);
+  page="home"; render();
+}
 function tick(){
   const v=S.visit, el=$("abSub"); if(!el) return;
+  if(v && S.auth && v.checkInAt && Date.now()-v.checkInAt>EXPIRE_MS){ expireLocalVisit(); return; }
   if(v&&S.auth){
     const s=Math.max(0,Math.floor((Date.now()-v.checkInAt)/1000));
     el.textContent=v.kitchen.c+" · "+Math.floor(s/3600)+":"+pad(Math.floor(s/60)%60)+":"+pad(s%60); el.classList.add("live");
@@ -665,7 +674,7 @@ function renderPocHome(){
   if(fe){
     const vl=aud.list, since=Date.now()-7*86400000, wkv=(vl||[]).filter(v=>v.status==="submitted"&&v.checkInAt>=since);
     const sc=wkv.filter(v=>v.score!==""&&v.score!=null), avg=sc.length? Math.round(sc.reduce((s,v)=>s+(+v.score),0)/sc.length)+"%" : "—";
-    const live=(vl||[]).filter(v=>v.status==="in_progress");
+    const live=(vl||[]).filter(onSiteNow);
     hero.append(h("div",{class:"wk-stats", style:"grid-template-columns:repeat(2,1fr)"},
       statBox(n(vl,wkv),"audits this week"), statBox(vl? avg : "…","average score","teal"),
       statBox(n(vl,live),"on site now"), statBox(n(iss.list,open),"open tickets"+(late.length? " · "+late.length+" overdue":""), late.length?"late-txt":"")));
@@ -1516,7 +1525,7 @@ function renderAudits(){
   const all=aud.list||[];
   const q=aud.q.trim().toLowerCase();
   const match=v=>!q || (v.am+" "+v.kitchen+" "+v.city+" "+(v.stack||"")).toLowerCase().includes(q);
-  const groups={all:x=>true, submitted:x=>x.status==="submitted", live:x=>x.status==="in_progress", flagged:x=>x.status==="submitted"&&(x.flags||(x.score!==""&&+x.score<80))};
+  const groups={all:x=>true, submitted:x=>x.status==="submitted", live:onSiteNow, flagged:x=>x.status==="submitted"&&(x.flags||(x.score!==""&&+x.score<80))};
   const cnt=k=>all.filter(groups[k]).filter(match).length;
   w.append(h("input",{class:"field", type:"search", style:"margin-top:12px", value:aud.q, placeholder:"Search area manager, kitchen or city", oninput:e=>{ aud.q=e.target.value; keepScroll(renderAudits); const f=document.querySelector('input[type=search]'); if(f){ f.focus(); f.setSelectionRange(f.value.length,f.value.length); } }}));
   w.append(h("div",{class:"seg", style:"grid-template-columns:repeat(4,1fr)", role:"tablist"}, ...[["all","All"],["submitted","Done"],["live","On site"],["flagged","Attention"]].map(([k,l])=>
@@ -1528,7 +1537,7 @@ function renderAudits(){
     if(!rows.length) w.append(h("p",{class:"empty", text:"No audits match."}));
     else w.append(h("div",{class:"hlist"}, ...rows.slice(0,150).map(v=>h("button",{class:"icard"+(v.status==="submitted"&&v.score!==""&&+v.score<70?" late":""), onclick:()=>openAudit(v,"audits")},
       h("div",{class:"icard-top"}, h("b",{text:v.kitchen+" · "+v.city}),
-        v.status==="submitted"? h("span",{class:"pill "+scoreClass(v.score), text:v.score===""?"—":v.score+"%"}) : h("span",{class:"pill "+(v.status==="in_progress"?"blue":""), text:v.status==="in_progress"?"On site": v.status==="expired"? "Expired (4 h)" : String(v.status).replace("_"," ")})),
+        v.status==="submitted"? h("span",{class:"pill "+scoreClass(v.score), text:v.score===""?"—":v.score+"%"}) : h("span",{class:"pill "+(onSiteNow(v)?"blue":""), text:onSiteNow(v)?"On site": v.status==="in_progress"? "Closing (4 h+)" : v.status==="expired"? "Expired (4 h)" : String(v.status).replace("_"," ")})),
       h("p",{class:"icard-desc", style:"margin:4px 0 6px", text:v.am+(v.stack? " · "+v.stack : "")}),
       h("div",{class:"icard-meta"}, h("span",{text:fmtDT(v.checkInAt)}), v.minutes!==""&&v.minutes!=null? h("span",{text:"· "+v.minutes+" min"}) : null,
         v.fails? h("span",{class:"late-txt", text:"· "+plural(+v.fails,"fail")}) : null, v.flags? h("span",{class:"late-txt", text:"· "+v.flags}) : null)))));
