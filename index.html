@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202611301655";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202611301716";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -623,8 +623,8 @@ function sameBrand(a,b){ return brandKey(a)===brandKey(b); }
 function stackOf(name){ return BRANDS.find(s=>sameBrand(s.name,name))||null; }
 function inStack(kitchen, name){ const s=stackOf(name); return !!s && kitchen.b.some(b=>s.brands.some(x=>sameBrand(x,b))); }
 // People who pick their name at sign-in (AMs tab): {name, stack, role}. No stack = Olio++, no role = Area Manager.
-// Each brand has its own Frontend POCs (Stack "All" = every brand). Backend POCs cover every brand.
-function peopleOf(stack, r){ return AMS.map(a=>typeof a==="string"? {name:a} : a).filter(a=>(r==="backend" || (r==="frontend" && a.stack==="All") || sameBrand(a.stack||"Olio++",stack)) && (a.role||"am")===r).map(a=>a.name); }
+// Everyone belongs to a brand (Stack column). Frontend and Backend POCs with Stack "All" are listed under every brand.
+function peopleOf(stack, r){ return AMS.map(a=>typeof a==="string"? {name:a} : a).filter(a=>(((r==="frontend"||r==="backend") && a.stack==="All") || sameBrand(a.stack||"Olio++",stack)) && (a.role||"am")===r).map(a=>a.name); }
 // What this person may open (from the server at sign-in). Older sign-ins without it: Frontend POCs keep what they had.
 function can(k){ const x=S.access; return x? !!x[k] : (k==="scorecard"? isFrontend() : false); }
 function amsOf(stack){ return peopleOf(stack,"am"); }
@@ -644,7 +644,7 @@ const ROLE_HINT = {
   am: "Run Reporting and Audit at your kitchens and raise tickets.",
   rm: "Your outlet: check which items are not live, twice a day.",
   frontend: "Ops heads for this brand: audits, scores, tickets and availability.",
-  backend: "Maintenance, pest control and vendors: see and resolve every ticket."
+  backend: "Maintenance, pest control and vendors: see and resolve this brand's tickets."
 };
 const ROLE_ICON = {am:["visit",""], rm:["home",""], frontend:["scorecard","mint"], backend:["ticket","amber"]};
 const STACK_ROLE = r=> !!r;   // every designation picks its name from the AMs tab list and uses its own PIN
