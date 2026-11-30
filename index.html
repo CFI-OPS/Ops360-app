@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202611271754";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202611301319";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -305,6 +305,8 @@ let BRANDS = null;
 let ITEMS = (SECTIONS||[]).flatMap(s => s.items.map(i => Object.assign({sec:s.id}, i)));
 let STEPS = (SECTIONS||[]).map(s => s.id).concat(["finish"]);
 const API_URL = window.OPS_API || "";   // set only on the GitHub-hosted page
+const SIGNED_OUT = /PIN|sign in again/i;   // server messages that mean "this sign-in is no longer valid"
+const GOOGLE_CLIENT_ID = "800445495866-sc69d2vdlqjnd7h1atujon2febb8lo1f.apps.googleusercontent.com";
 function setBoot(b){ KITCHENS=b.kitchens; AMS=b.ams; SECTIONS=b.sections; BRANDS=b.brands;
   ITEMS=SECTIONS.flatMap(s => s.items.map(i => Object.assign({sec:s.id}, i))); STEPS=SECTIONS.map(s => s.id).concat(["finish"]); }
 // Hosted page: use this phone's saved copy at once (so it opens offline and fast) and refresh it in the background
@@ -454,13 +456,13 @@ setTimeout(async function(){
   if(S.auth && S.visit){
     // An audit is open on this phone: settle it with the server first (as before), so its answers are always safe.
     try{ await checkSignIn(); page= S.visit? "visit" : "home"; }
-    catch(e){ if(/PIN/.test(e.message)){ S.auth=null; save(); } }   // offline: keep going with what's on the phone
+    catch(e){ if(SIGNED_OUT.test(e.message)){ S.auth=null; save(); } }   // offline: keep going with what's on the phone
     render(); pump();
   } else if(S.auth){
     // Nothing open: show Home straight away and re-check the sign-in quietly (saves a ~2 s wait on every open).
     render(); pump();
     checkSignIn().then(()=>{ if(S.visit){ page="visit"; render(); } else tick(); })
-      .catch(e=>{ if(/PIN/.test(e.message)){ S.auth=null; save(); cacheClear(); render(); } });
+      .catch(e=>{ if(SIGNED_OUT.test(e.message)){ S.auth=null; save(); cacheClear(); render(); } });
   } else { render(); pump(); }
 }, 0);
 
@@ -605,6 +607,8 @@ function renderLogin(){
         h("option",{value:""}, !lg.brand? "Choose your brand first" : names.length? "Choose your name" : "No area managers for "+lg.brand+" yet"),
         ...names.map(n=>h("option",{value:n, selected:n===lg.name||null},n))));
   } else {
+    // Sign in with Google: Frontend POCs only for now (Area Managers and Backend POCs keep their PIN until approved).
+    if(lg.role==="frontend") card.append(googleBox(), h("p",{class:"small muted", style:"text-align:center; margin:14px 0 0", text:"or use your name and PIN"}));
     card.append(h("label",{class:"lab", for:"lgCName"},"Name"),
       h("input",{class:"field", id:"lgCName", value:lg.cname, autocomplete:"name", placeholder:"Your full name", oninput:e=>{ lg.cname=e.target.value; }}));
   }
@@ -621,16 +625,54 @@ async function doLogin(){
     lg.msg= poc? "Enter your name and the PIN." : "Choose your brand and name, and enter your PIN."; return renderLogin(); }
   lg.working=true; lg.msg=null; renderLogin();
   const auth= poc? {role:lg.role, name:lg.cname.trim().replace(/\s+/g," "), pin:lg.pin.trim()} : {name:lg.name, pin:lg.pin.trim()};
+  try{ await finishLogin(auth, await call("login", auth), lg.brand); }
+  catch(e){ lg.working=false; lg.msg= navigator.onLine? e.message : "You're offline. Sign in when you have signal."; renderLogin(); }
+}
+/* ---------- Sign in with Google (only on the GitHub-hosted app: Google allows it on cfi-ops.github.io) ---------- */
+let gsiP=null, gsiReady=false;
+function loadGsi(){
+  return gsiP||(gsiP=new Promise((ok,no)=>{
+    if(window.google&&google.accounts&&google.accounts.id) return ok();
+    const s=document.createElement("script"); s.src="https://accounts.google.com/gsi/client"; s.async=true;
+    s.onload=()=>ok(); s.onerror=()=>{ gsiP=null; no(new Error("Couldn't load Google sign-in. Check your signal and try again.")); };
+    document.head.append(s);
+  }));
+}
+function googleBox(){
+  const box=h("div",{style:"margin-top:14px"});
+  if(!API_URL){
+    box.append(h("p",{class:"small muted", style:"text-align:center"}, "Sign in with Google works in the Ops360 app. ", h("a",{href:HOSTED_URL, target:"_blank", rel:"noopener"},"Open it")));
+    return box;
+  }
+  const slot=h("div",{style:"display:flex; justify-content:center; min-height:44px"}, h("p",{class:"small muted", text:"Loading Google sign-in…"}));
+  box.append(slot);
+  loadGsi().then(()=>{
+    if(!gsiReady){ google.accounts.id.initialize({client_id:GOOGLE_CLIENT_ID, callback:r=>googleLogin(r.credential), auto_select:false, cancel_on_tap_outside:true}); gsiReady=true; }
+    slot.replaceChildren();
+    google.accounts.id.renderButton(slot, {theme:"outline", size:"large", text:"signin_with", shape:"pill", logo_alignment:"left", width:Math.min(380, Math.max(220, slot.clientWidth||300))});
+  }).catch(e=>slot.replaceChildren(h("p",{class:"err", text:e.message})));
+  return box;
+}
+async function googleLogin(cred){
+  if(!lg||lg.working) return;
+  lg.working=true; lg.msg=null; renderLogin();
   try{
-    const r=await call("login", auth);
+    const r=await call("googleSignIn", cred);
+    await finishLogin({tok:r.tok, role:r.role, name:r.name}, r, r.stack||"");
+  }catch(e){ if(!lg) return; lg.working=false; lg.msg= navigator.onLine? e.message : "You're offline. Sign in when you have signal."; renderLogin(); }
+}
+/** After the server accepts a sign-in (PIN or Google): set up this phone for that person. */
+async function finishLogin(auth, r, brand){
+  const poc= auth.tok? r.role!=="am" : !!auth.role && auth.role!=="am";
+  {
     const city=(S.remember&&S.remember.city)||"";
     cacheClear(); iss={list:null, filter:"open", loading:false, err:null, type:"", late:false}; wk=null; aud={list:null, loading:false, err:null, filter:"all", q:""};
     if(poc){
       // An AM's open visit on this phone is parked, not lost, while a POC uses it.
       if(S.visit){ S.parked=S.visit; S.visit=null; }
-      S.auth=auth; S.me=r.name; S.brand=""; S.remember=Object.assign({}, S.remember, {role:auth.role, cname:auth.name});
+      S.auth=auth; S.me=r.name; S.brand=""; S.remember=Object.assign({}, S.remember, auth.tok? {role:auth.role} : {role:auth.role, cname:auth.name});
     } else {
-      S.auth=auth; S.me=r.name; S.brand=lg.brand; S.remember=Object.assign({}, S.remember, {name:auth.name, emp:auth.pin, brand:lg.brand, city, role:"am"});
+      S.auth=auth; S.me=r.name; S.brand=brand; S.remember=Object.assign({}, S.remember, auth.tok? {brand, role:"am"} : {name:auth.name, emp:auth.pin, brand, city, role:"am"});
       if(!S.visit && S.parked && r.active && S.parked.id===r.active.visitId) S.visit=S.parked;
       delete S.parked;
       if(S.visit && !(r.active && S.visit.id===r.active.visitId)) await resendIfNeeded(S.visit);   // save answers that may have missed the sheet
@@ -639,7 +681,7 @@ async function doLogin(){
       if(!r.active) S.visit=null;
     }
     lg=null; st=null; save(); buzz(); page= S.visit? "visit" : "home"; render(); window.scrollTo(0,0);
-  }catch(e){ lg.working=false; lg.msg= navigator.onLine? e.message : "You're offline. Sign in when you have signal."; renderLogin(); }
+  }
 }
 /* ---------- home: what do you want to do? ---------- */
 function tile(ic, title, sub, onclick, accent, tint){
@@ -1206,7 +1248,7 @@ async function startVisit(){
     save(); st=null; buzz();
     page="visit"; render(); window.scrollTo(0,0);
   }catch(e){
-    if(/PIN/.test(e.message)){ S.auth=null; save(); render(); toast("Please sign in again.", true); return; }
+    if(SIGNED_OUT.test(e.message)){ S.auth=null; save(); render(); toast("Please sign in again.", true); return; }
     st.working=false; st.msg=navigator.onLine? (e.message||"Couldn't start the visit. Try again.") : "You're offline. Start the audit when you have signal."; renderStart();
   }
 }
