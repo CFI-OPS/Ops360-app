@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202611301716";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202611301821";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -486,6 +486,7 @@ setTimeout(async function(){
     S.me=r.name;
     if(r.role==="rm"){ S.outlet=r.outlet||""; if(r.stack) S.brand=r.stack; }   // picks up outlet changes made in the AMs tab
     if(r.role==="frontend" && r.stack) S.brand=r.stack;   // the brand this Frontend POC covers
+    if(r.role==="lead") S.team=r.team||[];   // picks up Lead column changes
     if(r.access) S.access=r.access;
     // The visit on this phone is no longer open on the server: it was submitted (maybe without its answers
     // reaching the sheet) or cancelled. Send the answers once more; the server only fills in what's missing.
@@ -512,7 +513,9 @@ setTimeout(async function(){
 /* ---------- app frame: app bar, bottom tabs ---------- */
 // Designations: "am" (Area Manager), "frontend" (Frontend POC: ops heads, see everything), "backend" (Backend POC: tickets only).
 // "rm" (Restaurant Manager): one outlet of one brand (e.g. Megabite). Frontend POCs cover every brand.
-const ROLE_LABEL = {am:"Area Manager", rm:"Restaurant Manager", frontend:"Frontend POC", backend:"Backend POC"};
+const ROLE_LABEL = {am:"Area Manager", lead:"AM Lead", rm:"Restaurant Manager", frontend:"Frontend POC", backend:"Backend POC"};
+// AM Lead: an Area Manager (own audits) who also sees their team's audits, tickets and dashboard (Lead column, Logins tab).
+function isLead(){ return !!S.auth && role()==="lead"; }
 function role(){ const r=S.auth&&S.auth.role; return r==="central"? "backend" : (r||"am"); }
 function isPoc(){ return !!S.auth && (role()==="frontend" || role()==="backend"); }
 function isOutletRole(){ return !!S.auth && role()==="rm"; }   // Restaurant Manager
@@ -529,6 +532,7 @@ function nav(){
   const tabs= isFrontend()? [t("home","Home","home"), t("dashboard","Dashboard","scorecard"), t("audits","Audits","visit"), t("issues","Tickets","ticket"), t("profile","Profile","user")]
     : isBackend()? [t("home","Home","home"), t("issues","Tickets","ticket"), t("profile","Profile","user")]
     : isOutletRole()? [t("home","Home","home"), t("avail","Availability","check"), t("profile","Profile","user")]
+    : isLead()? [t("home","Home","home"), t("dashboard","Team","scorecard"), t("audits","Audits","visit"), t("issues","Tickets","ticket"), t("profile","Profile","user")]
     : [t("home","Home","home"), t("history","History","history"), t("profile","Profile","user")];
   $("tabbarIn").style.gridTemplateColumns="repeat("+tabs.length+",1fr)";
   $("tabbarIn").replaceChildren(...tabs);
@@ -543,7 +547,7 @@ function render(){
   if(isPoc() && ["visit","history","done"].includes(page)) page="home";        // Reporting and Audit is done by AMs only
   if(isBackend() && ["audits","auditv","scorecard","dashboard"].includes(page)) page="home"; // Backend POCs work on tickets only
   if(role()==="am" && page==="audits") page="history";
-  if(page==="dashboard") return isFrontend()? renderDashboard() : renderHome();
+  if(page==="dashboard") return isFrontend() || isLead()? renderDashboard() : renderHome();   // AM Lead: their team only
   if(page==="payscore") return isFrontend() && can("scorecard")? renderPayScore() : renderHome();   // Scorecard: Olio++ Frontend POCs only
   if(page==="payam") return isFrontend() && can("scorecard")? renderPayAm() : renderHome();
   if(page==="history") return renderHistory();
@@ -630,7 +634,7 @@ function can(k){ const x=S.access; return x? !!x[k] : (k==="scorecard"? isFronte
 function amsOf(stack){ return peopleOf(stack,"am"); }
 // Designations offered for a brand: the roles that brand has people for, then the POCs (they cover every brand).
 function rolesFor(stack){
-  const own=["am","rm"].filter(r=>peopleOf(stack,r).length);
+  const own=["am","lead","rm"].filter(r=>peopleOf(stack,r).length);
   if(!own.includes("am") && !own.length) own.unshift("am");   // a brand with nobody yet still shows Area Manager, as before
   return own.concat(["frontend","backend"]);
 }
@@ -644,9 +648,10 @@ const ROLE_HINT = {
   am: "Run Reporting and Audit at your kitchens and raise tickets.",
   rm: "Your outlet: check which items are not live, twice a day.",
   frontend: "Ops heads for this brand: audits, scores, tickets and availability.",
-  backend: "Maintenance, pest control and vendors: see and resolve this brand's tickets."
+  backend: "Maintenance, pest control and vendors: see and resolve this brand's tickets.",
+  lead: "Your own Reporting and Audit, plus your team's audits, tickets and dashboard."
 };
-const ROLE_ICON = {am:["visit",""], rm:["home",""], frontend:["scorecard","mint"], backend:["ticket","amber"]};
+const ROLE_ICON = {am:["visit",""], lead:["star","mint"], rm:["home",""], frontend:["scorecard","mint"], backend:["ticket","amber"]};
 const STACK_ROLE = r=> !!r;   // every designation picks its name from the AMs tab list and uses its own PIN
 let lg=null;   // login form state
 function renderLogin(){
@@ -739,7 +744,8 @@ async function googleLogin(cred){
 }
 /** After the server accepts a sign-in (PIN or Google): set up this phone for that person. */
 async function finishLogin(auth, r, brand){
-  const poc= auth.tok? r.role!=="am" : !!auth.role && auth.role!=="am";
+  const amLike=x=> x==="am" || x==="lead";   // AM Leads sign in like AMs (own audits), plus a team view
+  const poc= auth.tok? !amLike(r.role) : !!auth.role && !amLike(auth.role);
   {
     const city=(S.remember&&S.remember.city)||"";
     cacheClear(); iss={list:null, filter:"open", loading:false, err:null, type:"", late:false}; wk=null; aud={list:null, loading:false, err:null, filter:"all", q:""};
@@ -751,7 +757,8 @@ async function finishLogin(auth, r, brand){
       S.remember=Object.assign({}, S.remember, auth.tok? {role:auth.role} : {role:auth.role, brand:own? S.brand : brand, name:auth.name});
       av=null;
     } else {
-      S.auth=auth; S.me=r.name; S.brand=brand; S.remember=Object.assign({}, S.remember, auth.tok? {brand, role:"am"} : {name:auth.name, emp:auth.pin, brand, city, role:"am"});
+      if(auth.role==="lead"){ S.team=r.team||[]; dash={data:null, loading:false, err:null, period:"week", stack:brand||"Olio++", at:0}; }
+      S.auth=auth; S.me=r.name; S.brand=brand; S.remember=Object.assign({}, S.remember, auth.tok? {brand, role:auth.role||"am"} : {name:auth.name, emp:auth.pin, brand, city, role:auth.role||"am"});
       if(!S.visit && S.parked && r.active && S.parked.id===r.active.visitId) S.visit=S.parked;
       delete S.parked;
       if(S.visit && !(r.active && S.visit.id===r.active.visitId)) await resendIfNeeded(S.visit);   // save answers that may have missed the sheet
@@ -850,6 +857,14 @@ function renderPocHome(){
            : tile("visit","Reporting and Audit","Check in at a kitchen and run the audit", ()=>go("visit")),
     tile("ticket","Tickets", iss.list? plural(iss.list.filter(t=>t.status!=="resolved").length,"open ticket") : "Raise and track problems at kitchens", ()=>go("issues"), false, "amber"),
     tile("scorecard","Live Scorecard","Your scores, updated live", ()=>go("scorecard"), false, "mint")));
+  if(isLead()){   // AM Lead: their team
+    const team=(S.team||[]).filter(n=>n!==S.me);
+    w.append(h("p",{class:"lab", style:"margin:18px 2px 0", text:"My team"+(team.length? " · "+team.join(", ") : "")}),
+      h("div",{class:"tiles"},
+        tile("scorecard","Team dashboard","Audits vs target, scores and overdue tickets", ()=>go("dashboard"), false, "mint"),
+        tile("visit","Team audits","Every audit by your team, with photos", ()=>{ aud.q=""; aud.filter="all"; go("audits"); }, false),
+        tile("ticket","Team tickets","Tickets raised by your team", ()=>{ iss.filter="open"; iss.type=""; iss.late=false; go("issues"); }, false, "amber")));
+  }
   $("app").replaceChildren(w);
   if(navigator.onLine && !iss.list) loadIssues(false);
   // Fill in whichever Home is on screen when the numbers arrive (it may have been redrawn meanwhile).
@@ -877,7 +892,7 @@ function renderDashboard(){
   if(S.brand && S.brand!=="All" && dash.stack!==S.brand){ dash.stack=S.brand; dash.data=null; }   // a brand's Frontend POC: their brand only
   loadDash(false);
   const d=dash.data, w=h("div",{class:"wrap slide"});
-  w.append(h("div",{class:"sec-title", style:"margin-top:6px"}, h("h1",{text:"Dashboard"}),
+  w.append(h("div",{class:"sec-title", style:"margin-top:6px"}, h("h1",{text: isLead()? "My team" : "Dashboard"}),
     h("button",{class:"btn small ghost", "aria-label":"Refresh", onclick:()=>{ dash.data=null; loadDash(true); renderDashboard(); }}, icon("refresh"))));
   w.append(h("div",{class:"seg", role:"tablist"}, ...[["week","This week"],["lastweek","Last week"],["month","This month"]].map(([k,l])=>
     h("button",{role:"tab", "aria-selected":String(dash.period===k), onclick:()=>setDash("period",k)}, l))));
@@ -1082,8 +1097,8 @@ function renderIssues(){
   loadIssues(false);
   const w=h("div",{class:"wrap slide"});
   w.append(h("button",{class:"btn small ghost", style:"margin-top:6px", onclick:()=>go("home")}, icon("back"), "Home"),
-    h("div",{class:"sec-title", style:"margin-top:12px"}, h("h1",{text: isPoc()? "All tickets" : "Tickets"}), isBackend()? null : h("button",{class:"btn small go", onclick:()=>openRaise({back:"issues"})}, icon("plus"), "Raise")));
-  if(isPoc()) w.append(h("div",{class:"chips scroll", style:"margin-top:10px"},
+    h("div",{class:"sec-title", style:"margin-top:12px"}, h("h1",{text: isPoc()? "All tickets" : isLead()? "Team tickets" : "Tickets"}), isBackend()? null : h("button",{class:"btn small go", onclick:()=>openRaise({back:"issues"})}, icon("plus"), "Raise")));
+  if(isPoc() || isLead()) w.append(h("div",{class:"chips scroll", style:"margin-top:10px"},
     h("button",{class:"chip", role:"radio", "aria-checked":String(!iss.type&&!iss.late), onclick:()=>{ iss.type=""; iss.late=false; renderIssues(); }}, "All types"),
     h("button",{class:"chip late", role:"radio", "aria-checked":String(iss.late), onclick:()=>{ iss.late=!iss.late; renderIssues(); }}, "Overdue"),
     ...ISSUE_CATS.map(cat=>h("button",{class:"chip", role:"radio", "aria-checked":String(iss.type===cat), onclick:()=>{ iss.type= iss.type===cat? "" : cat; renderIssues(); }}, cat))));
@@ -1100,7 +1115,7 @@ function renderIssues(){
     else w.append(h("div",{class:"hlist"}, ...rows.map(t=>h("button",{class:"icard"+(overdue(t)?" late":""), onclick:()=>{ curIssue=t; rv=null; go("issue"); }},
       h("div",{class:"icard-top"}, h("b",{text:t.kitchen+(isPoc()&&t.city? " · "+t.city : "")}), h("span",{class:"pill "+stClass(t.status), text:ST_LABEL[t.status]||t.status})),
       h("p",{class:"icard-desc", text:t.description}),
-      isPoc()&&t.am? h("p",{class:"tiny muted", style:"margin:-4px 0 8px", text:"Raised by "+t.am+" · "+fmtDay(t.createdAt)}) : null,
+      (isPoc() || isLead())&&t.am? h("p",{class:"tiny muted", style:"margin:-4px 0 8px", text:"Raised by "+t.am+" · "+fmtDay(t.createdAt)}) : null,
       h("div",{class:"icard-meta"}, h("span",{class:"pill "+priClass(t.priority), text:t.priority}), h("span",{text:t.category}),
         t.owner? h("span",{text:"· "+t.owner}) : null,
         t.due&&t.status!=="resolved"? h("span",{class: overdue(t)? "late-txt" : "", text:"· "+(overdue(t)? "overdue since "+fmtDT(t.due) : "due "+fmtDT(t.due))}) : null)))));
@@ -1652,7 +1667,7 @@ const scoreClass=s=> s===""||s==null? "" : +s<70? "red" : +s>=90? "green" : "blu
 function renderAudits(){
   loadAudits(false);
   const w=h("div",{class:"wrap slide"});
-  w.append(h("div",{class:"sec-title", style:"margin-top:6px"}, h("h1",{text:"Reporting and Audit"}),
+  w.append(h("div",{class:"sec-title", style:"margin-top:6px"}, h("h1",{text: isLead()? "Team audits" : "Reporting and Audit"}),
     h("button",{class:"btn small ghost", "aria-label":"Refresh", onclick:()=>{ aud.list=null; loadAudits(true); renderAudits(); }}, icon("refresh"))));
   const all=aud.list||[];
   const q=aud.q.trim().toLowerCase();
@@ -1676,7 +1691,7 @@ function renderAudits(){
   }
   $("app").replaceChildren(w);
 }
-function openAudit(v, back){ curAud={summary:v, detail:null, err:null}; audBack=back||(isFrontend()?"audits":"history"); go("auditv");
+function openAudit(v, back){ curAud={summary:v, detail:null, err:null}; audBack=back||(isFrontend()||isLead()?"audits":"history"); go("auditv");
   call("visitDetail", S.auth, v.id).then(d=>{ if(curAud && curAud.summary.id===v.id){ curAud.detail=d; if(page==="auditv") renderAuditView(); } })
     .catch(e=>{ if(curAud){ curAud.err= navigator.onLine? e.message : "You're offline. Open it again when you have signal."; if(page==="auditv") renderAuditView(); } }); }
 const RES = {pass:["Pass","green"], fail:["Fail","red"], na:["N/A",""], yes:["Yes","red"], no:["No",""]};
