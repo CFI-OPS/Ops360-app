@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202611301420";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202611301429";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -440,14 +440,18 @@ setTimeout(async function(){
   }
   $("logo").append(icon("logo"));
   setInterval(tick,1000); setInterval(pump,20000); netUI();
-  // Back from Google's full-page sign-in (phones): the sign-in pass or the reason it failed comes after "#".
-  const gm=location.hash.match(/[#&](gtok|gerr)=([^&]*)/);
-  if(gm){
+  // Back from Google's full-page sign-in (phones): Google returns straight here with the sign-in after "#".
+  const hp=new URLSearchParams(location.hash.slice(1));
+  if(hp.has("id_token") || hp.has("error") && hp.has("state") || hp.has("gtok") || hp.has("gerr")){
     history.replaceState(null, "", location.pathname+location.search);
-    const val=decodeURIComponent(gm[2]);
+    let nonce=""; try{ nonce=localStorage.getItem("kv-gnonce")||""; localStorage.removeItem("kv-gnonce"); }catch(e){}
     try{
-      if(gm[1]==="gerr") throw new Error(val);
-      const auth={tok:val}, r=await call("login", auth);
+      if(hp.has("gerr")) throw new Error(hp.get("gerr"));
+      if(hp.has("error")) throw new Error(hp.get("error")==="access_denied"? "Google sign-in was cancelled." : "Google sign-in failed. Please try again.");
+      if(hp.has("id_token") && (!nonce || hp.get("state")!==nonce)) throw new Error("Google sign-in expired. Please try again.");
+      let auth, r;
+      if(hp.has("id_token")){ r=await call("googleSignIn", hp.get("id_token"), nonce); auth={tok:r.tok}; }
+      else { auth={tok:hp.get("gtok")}; r=await call("login", auth); }
       auth.role=r.role; auth.name=r.name;
       await finishLogin(auth, r, r.stack||""); pump(); return;
     }catch(e){
@@ -660,20 +664,29 @@ function googleBox(){
     box.append(h("p",{class:"small muted", style:"text-align:center"}, "Sign in with Google works in the Ops360 app. ", h("a",{href:HOSTED_URL, target:"_blank", rel:"noopener"},"Open it")));
     return box;
   }
+  // Phones: Google's full page, which returns straight to this app (a pop-up gets lost when 2-step verification opens the Gmail app).
+  const phone=matchMedia("(pointer:coarse)").matches || matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+  if(phone){
+    const b=h("button",{class:"btn block", style:"display:flex; align-items:center; justify-content:center; gap:10px; background:#fff; color:#1f1f1f; border:1px solid #dadce0; border-radius:999px; min-height:44px; font-weight:500", onclick:googleRedirect});
+    b.innerHTML='<svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.6 13.3l7.9 6.1C12.4 13.7 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.7c4.3-4 6.9-9.9 6.9-17.1z"/><path fill="#FBBC05" d="M10.5 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.1C.9 16.6 0 20.2 0 24s.9 7.4 2.6 10.7l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.7c-2.1 1.4-4.8 2.3-8.5 2.3-6.3 0-11.6-4.2-13.5-9.9l-7.9 6.1C6.6 42.6 14.6 48 24 48z"/></svg><span>Sign in with Google</span>';
+    box.append(b);
+    return box;
+  }
   const slot=h("div",{style:"display:flex; justify-content:center; min-height:44px"}, h("p",{class:"small muted", text:"Loading Google sign-in…"}));
   box.append(slot);
   loadGsi().then(()=>{
-    if(!gsiReady){
-      // Phones: Google's full page, then back here (a pop-up gets lost when 2-step verification opens the Gmail app).
-      const phone=matchMedia("(pointer:coarse)").matches || matchMedia("(display-mode: standalone)").matches || navigator.standalone;
-      google.accounts.id.initialize(Object.assign({client_id:GOOGLE_CLIENT_ID, callback:r=>googleLogin(r.credential), auto_select:false, cancel_on_tap_outside:true},
-        phone? {ux_mode:"redirect", login_uri:API_URL} : {ux_mode:"popup"}));
-      gsiReady=true;
-    }
+    if(!gsiReady){ google.accounts.id.initialize({client_id:GOOGLE_CLIENT_ID, callback:r=>googleLogin(r.credential), auto_select:false, cancel_on_tap_outside:true, ux_mode:"popup"}); gsiReady=true; }
     slot.replaceChildren();
     google.accounts.id.renderButton(slot, {theme:"outline", size:"large", text:"signin_with", shape:"pill", logo_alignment:"left", width:Math.min(380, Math.max(220, slot.clientWidth||300))});
   }).catch(e=>slot.replaceChildren(h("p",{class:"err", text:e.message})));
   return box;
+}
+/** Opens Google's sign-in page; Google sends the person straight back to this app (HOSTED_URL) with the sign-in after "#". */
+function googleRedirect(){
+  const n=Array.from(crypto.getRandomValues(new Uint8Array(16)), x=>x.toString(16).padStart(2,"0")).join("");
+  try{ localStorage.setItem("kv-gnonce", n); }catch(e){}
+  const p=new URLSearchParams({client_id:GOOGLE_CLIENT_ID, redirect_uri:HOSTED_URL, response_type:"id_token", scope:"openid email profile", nonce:n, state:n, prompt:"select_account"});
+  location.href="https://accounts.google.com/o/oauth2/v2/auth?"+p.toString();
 }
 async function googleLogin(cred){
   if(!lg||lg.working) return;
