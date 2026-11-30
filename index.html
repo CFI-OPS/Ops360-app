@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202611301319";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202611301420";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -306,7 +306,7 @@ let ITEMS = (SECTIONS||[]).flatMap(s => s.items.map(i => Object.assign({sec:s.id
 let STEPS = (SECTIONS||[]).map(s => s.id).concat(["finish"]);
 const API_URL = window.OPS_API || "";   // set only on the GitHub-hosted page
 const SIGNED_OUT = /PIN|sign in again/i;   // server messages that mean "this sign-in is no longer valid"
-const GOOGLE_CLIENT_ID = "800445495866-sc69d2vdlqjnd7h1atujon2febb8lo1f.apps.googleusercontent.com";
+const GOOGLE_CLIENT_ID = "390486474973-ve9tgf61ilkda9ttjni26l5kd5apsp3u.apps.googleusercontent.com";
 function setBoot(b){ KITCHENS=b.kitchens; AMS=b.ams; SECTIONS=b.sections; BRANDS=b.brands;
   ITEMS=SECTIONS.flatMap(s => s.items.map(i => Object.assign({sec:s.id}, i))); STEPS=SECTIONS.map(s => s.id).concat(["finish"]); }
 // Hosted page: use this phone's saved copy at once (so it opens offline and fast) and refresh it in the background
@@ -440,6 +440,22 @@ setTimeout(async function(){
   }
   $("logo").append(icon("logo"));
   setInterval(tick,1000); setInterval(pump,20000); netUI();
+  // Back from Google's full-page sign-in (phones): the sign-in pass or the reason it failed comes after "#".
+  const gm=location.hash.match(/[#&](gtok|gerr)=([^&]*)/);
+  if(gm){
+    history.replaceState(null, "", location.pathname+location.search);
+    const val=decodeURIComponent(gm[2]);
+    try{
+      if(gm[1]==="gerr") throw new Error(val);
+      const auth={tok:val}, r=await call("login", auth);
+      auth.role=r.role; auth.name=r.name;
+      await finishLogin(auth, r, r.stack||""); pump(); return;
+    }catch(e){
+      S.auth=null; save(); render();
+      if(lg){ lg.role="frontend"; lg.msg= navigator.onLine? e.message : "You're offline. Sign in when you have signal."; renderLogin(); }
+      pump(); return;
+    }
+  }
   // Re-checks the sign-in with the server and picks up an audit that is open on the server.
   async function checkSignIn(){
     const r=await call("login", S.auth);
@@ -647,7 +663,13 @@ function googleBox(){
   const slot=h("div",{style:"display:flex; justify-content:center; min-height:44px"}, h("p",{class:"small muted", text:"Loading Google sign-in…"}));
   box.append(slot);
   loadGsi().then(()=>{
-    if(!gsiReady){ google.accounts.id.initialize({client_id:GOOGLE_CLIENT_ID, callback:r=>googleLogin(r.credential), auto_select:false, cancel_on_tap_outside:true}); gsiReady=true; }
+    if(!gsiReady){
+      // Phones: Google's full page, then back here (a pop-up gets lost when 2-step verification opens the Gmail app).
+      const phone=matchMedia("(pointer:coarse)").matches || matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+      google.accounts.id.initialize(Object.assign({client_id:GOOGLE_CLIENT_ID, callback:r=>googleLogin(r.credential), auto_select:false, cancel_on_tap_outside:true},
+        phone? {ux_mode:"redirect", login_uri:API_URL} : {ux_mode:"popup"}));
+      gsiReady=true;
+    }
     slot.replaceChildren();
     google.accounts.id.renderButton(slot, {theme:"outline", size:"large", text:"signin_with", shape:"pill", logo_alignment:"left", width:Math.min(380, Math.max(220, slot.clientWidth||300))});
   }).catch(e=>slot.replaceChildren(h("p",{class:"err", text:e.message})));
