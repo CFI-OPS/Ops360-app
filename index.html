@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202611301649";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202611301655";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -423,7 +423,21 @@ async function keepAwake(on){
     else if(!on && wl){ const x=wl; wl=null; await x.release(); }
   }catch(e){}
 }
-document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible"){ keepAwake(!!(S.visit&&S.auth)); pump(); } });
+document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible"){ keepAwake(!!(S.visit&&S.auth)); pump(); checkUpdate(); } });
+// GitHub app: phones keep the app open for days. When it comes back on screen, look for a newer version (at most every
+// 2 minutes) and reload into it, but only when nothing is in progress: no open audit, ticket form or half-done check.
+let verAt=0;
+async function checkUpdate(){
+  if(!window.OPS_VERSION || !navigator.onLine || Date.now()-verAt<120000) return;
+  verAt=Date.now();
+  try{
+    const m=(await fetch("sw.js",{cache:"no-store"}).then(r=>r.text())).match(/ops360-(\d+)/);
+    if(!m || m[1]===String(window.OPS_VERSION)) return;
+    const busy= S.visit || page==="raise" || page==="visit" || (av && av.ans && Object.keys(av.ans).length) || (lg && (lg.working || lg.pin));
+    if(busy){ toast("A new version of Ops360 is ready. It loads the next time you open the app."); return; }
+    location.reload();
+  }catch(e){}
+}
 function netUI(){ const n=$("net"); if(n) n.classList.toggle("on", !navigator.onLine); updateStatus(); }
 addEventListener("online",()=>{ netUI(); toast("Back online"); pump(); });
 addEventListener("offline", netUI);
@@ -445,7 +459,7 @@ setTimeout(async function(){
       h("p",{class:"err", text:"Couldn't start Ops360. "+e.message}), h("button",{class:"btn go", onclick:()=>location.reload()},"Try again"))); return; }
   }
   $("logo").append(icon("logo"));
-  setInterval(tick,1000); setInterval(pump,20000); netUI();
+  setInterval(tick,1000); setInterval(pump,20000); netUI(); setTimeout(checkUpdate, 4000);
   // Back from Google's full-page sign-in (phones): Google returns straight here with the sign-in after "#".
   const hp=new URLSearchParams(location.hash.slice(1));
   if(hp.has("id_token") || hp.has("error") && hp.has("state") || hp.has("gtok") || hp.has("gerr")){
