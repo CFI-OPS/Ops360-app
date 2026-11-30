@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202611301914";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202611302022";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -300,15 +300,21 @@ select.field[disabled]{opacity:.75}
 // from the server (or this phone's saved copy) before anything is shown: see bootHosted().
 let KITCHENS = null;
 let AMS = null;
-let SECTIONS = null;
+let ALL_SECTIONS = null;   // every question from the "Audit Questions" tab (some tagged with a brand)
+let SECTIONS = ALL_SECTIONS;                 // the ones for this AM's brand: see applyQuestions()
 let BRANDS = null;
 let ITEMS = (SECTIONS||[]).flatMap(s => s.items.map(i => Object.assign({sec:s.id}, i)));
 let STEPS = (SECTIONS||[]).map(s => s.id).concat(["finish"]);
+// Questions for the signed-in AM's brand: untagged questions plus those tagged with their brand.
+function applyQuestions(){
+  const b=(typeof S!=="undefined" && S && S.brand)||"";
+  SECTIONS=(ALL_SECTIONS||[]).map(s=>Object.assign({}, s, {items:s.items.filter(i=>!i.brand || !b || sameBrand(i.brand,b))})).filter(s=>s.items.length);
+  ITEMS=SECTIONS.flatMap(s => s.items.map(i => Object.assign({sec:s.id}, i))); STEPS=SECTIONS.map(s => s.id).concat(["finish"]);
+}
 const API_URL = window.OPS_API || "";   // set only on the GitHub-hosted page
 const SIGNED_OUT = /PIN|sign in again/i;   // server messages that mean "this sign-in is no longer valid"
 const GOOGLE_CLIENT_ID = "390486474973-ve9tgf61ilkda9ttjni26l5kd5apsp3u.apps.googleusercontent.com";
-function setBoot(b){ KITCHENS=b.kitchens; AMS=b.ams; SECTIONS=b.sections; BRANDS=b.brands;
-  ITEMS=SECTIONS.flatMap(s => s.items.map(i => Object.assign({sec:s.id}, i))); STEPS=SECTIONS.map(s => s.id).concat(["finish"]); }
+function setBoot(b){ KITCHENS=b.kitchens; AMS=b.ams; ALL_SECTIONS=b.sections; BRANDS=b.brands; applyQuestions(); }
 // Hosted page: use this phone's saved copy at once (so it opens offline and fast) and refresh it in the background
 // for the next open. The copy is never swapped mid-session, so an open audit's questions never change under it.
 async function bootHosted(){
@@ -458,6 +464,7 @@ setTimeout(async function(){
     catch(e){ $("app").replaceChildren(h("div",{class:"wrap", style:"padding-top:40px; text-align:center"},
       h("p",{class:"err", text:"Couldn't start Ops360. "+e.message}), h("button",{class:"btn go", onclick:()=>location.reload()},"Try again"))); return; }
   }
+  applyQuestions();   // this AM's brand questions
   $("logo").append(icon("logo"));
   setInterval(tick,1000); setInterval(pump,20000); netUI(); setTimeout(checkUpdate, 4000);
   // Back from Google's full-page sign-in (phones): Google returns straight here with the sign-in after "#".
@@ -759,6 +766,7 @@ async function finishLogin(auth, r, brand){
     } else {
       if(auth.role==="lead"){ S.team=r.team||[]; dash={data:null, loading:false, err:null, period:"week", stack:brand||"Olio++", at:0}; }
       S.auth=auth; S.me=r.name; S.brand=brand; S.remember=Object.assign({}, S.remember, auth.tok? {brand, role:auth.role||"am"} : {name:auth.name, emp:auth.pin, brand, city, role:auth.role||"am"});
+      if(!S.visit) applyQuestions();   // the questions for this brand
       if(!S.visit && S.parked && r.active && S.parked.id===r.active.visitId) S.visit=S.parked;
       delete S.parked;
       if(S.visit && !(r.active && S.visit.id===r.active.visitId)) await resendIfNeeded(S.visit);   // save answers that may have missed the sheet
@@ -1873,7 +1881,7 @@ function renderProfile(){
     : isPoc()? h("section",{class:"card"}, h("h3",{text:"Your access"}),
       h("p",{class:"small muted", style:"margin:6px 0 0", text: isFrontend()? "You can see every area manager's Reporting and Audit, the scorecard and all tickets, and update any ticket. Your name is recorded on each update." : "You can see every ticket raised by area managers and update or resolve any of them. Your name is recorded on each update."}))
     : h("section",{class:"card"}, h("label",{class:"lab", for:"pfBrand"},"Brand"),
-      brandSelect("pfBrand", S.brand, e=>{ if(!e.target.value) return; S.brand=e.target.value; S.remember=Object.assign({}, S.remember, {brand:S.brand}); st=null; save(); tick(); toast("Brand changed to "+S.brand); }),
+      brandSelect("pfBrand", S.brand, e=>{ if(!e.target.value) return; S.brand=e.target.value; if(!S.visit) applyQuestions(); S.remember=Object.assign({}, S.remember, {brand:S.brand}); st=null; save(); tick(); toast("Brand changed to "+S.brand); }),
       h("p",{class:"tiny muted", style:"margin:8px 0 0", text:"Reporting and Audit shows this brand's kitchens first. An audit already in progress keeps its kitchen."})),
     h("section",{class:"card"}, h("h3",{text:"Add to your home screen"}),
       h("p",{class:"small muted", style:"margin:6px 0 0", text:"Android (Chrome): tap ⋮ then “Add to Home screen”. iPhone (Safari): tap Share then “Add to Home Screen”. The app then opens from its own icon."})),
