@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202611301641";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202611301649";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -1707,7 +1707,7 @@ function loadAvail(){
   if(av.loading) return;
   av.loading=true; av.err=null;
   call("availabilityData", S.auth).then(d=>{
-    if(av.slot!==d.slot){ av.ans={}; av.slot=d.slot; }   // a new check: start fresh
+    if(av.slot!==d.slot){ av.ans={}; av.again=false; av.slot=d.slot; }   // a new check: start fresh
     av.data=d; cacheSet("av", d);
   }).catch(e=>{ av.err= navigator.onLine? e.message : "You're offline. The list shows when you have signal."; })
     .finally(()=>{ av.loading=false; if(page==="avail") keepScroll(renderAvail); else if(page==="home" && S.auth && !S.visit) keepScroll(renderHome); });
@@ -1770,10 +1770,10 @@ function renderAvail(){
 }
 function renderAvailRm(w, d){
   const o=d.outlets[0]||{outlet:S.outlet, items:[], sub:null, stillOff:[]};
-  if(o.sub){
-    const live=o.items.filter(i=>o.sub.answers[i.item]==="live"), off=o.items.filter(i=>o.sub.answers[i.item]!=="live");
-    w.append(h("section",{class:"card", style:"text-align:center"}, h("div",{class:"tile-ic", style:"margin:0 auto 8px"}, icon("check")),
-      h("h2",{text:"Check submitted"}), h("p",{class:"small muted", style:"margin:4px 0 0", text:"By "+o.sub.by+" at "+avTime(o.sub.at)+". Next check: "+d.next+"."})));
+  if(o.sub && !av.again){
+    w.append(h("section",{class:"card", style:"text-align:center"}, h("div",{class:"done-check", style:"margin:4px auto 10px"}, icon("check")),
+      h("h2",{text:"Report submitted"}), h("p",{class:"small muted", style:"margin:4px 0 14px", text:"By "+o.sub.by+" at "+avTime(o.sub.at)+". Next check: "+d.next+"."}),
+      h("button",{class:"btn block", onclick:()=>{ av.again=true; av.ans={}; av.msg=null; renderAvail(); window.scrollTo(0,0); }}, "Submit another report")));
     const answered=Object.keys(o.sub.answers);
     if(answered.length) w.append(h("section",{class:"card"}, h("h3",{text:"Your answers"}),
       ...answered.map(it=>h("div",{class:"ans"}, h("div",{class:"ans-top"}, h("span",{text:it}),
@@ -1782,6 +1782,9 @@ function renderAvailRm(w, d){
     return;
   }
   const items=o.items, done=items.filter(i=>i.item in av.ans).length, all=done===items.length;
+  if(av.again) w.append(h("div",{class:"row", style:"justify-content:space-between; align-items:center; margin-top:10px"},
+    h("p",{class:"small", style:"margin:0"}, h("b",{text:"New report"}), " · replaces the one at "+avTime(o.sub.at)),
+    h("button",{class:"btn small ghost", onclick:()=>{ av.again=false; av.ans={}; renderAvail(); }}, "Cancel")));
   if(!items.length){
     w.append(h("section",{class:"card", style:"text-align:center"}, h("h2",{text:"All items are live"}), h("p",{class:"small muted", style:"margin:4px 0 12px", text:"Nothing is switched off at "+o.outlet+" right now. Confirm to complete the "+d.slotLabel.replace(/ ·.*/,"")+"."})));
   } else {
@@ -1799,14 +1802,14 @@ function renderAvailRm(w, d){
   }
   if(av.msg) w.append(h("p",{class:"err", text:av.msg}));
   w.append(h("button",{class:"btn go block", style:"margin:16px 0 8px", disabled:(!all||av.working)||null, onclick:submitAvail},
-    av.working? "Submitting…" : !items.length? "Confirm check" : all? "Submit check" : "Check every item to submit ("+done+"/"+items.length+")"));
+    av.working? "Submitting…" : !items.length? "Submit report" : all? "Submit report" : "Check every item to submit ("+done+"/"+items.length+")"));
 }
 async function submitAvail(){
   const d=av&&av.data, o=d&&d.outlets[0]; if(!o||av.working) return;
   av.working=true; av.msg=null; keepScroll(renderAvail);
   try{
     const nd=await call("submitAvailability", S.auth, {slot:d.slot, answers:o.items.map(i=>({item:i.item, live:!!av.ans[i.item]}))});
-    av.data=nd; cacheSet("av", nd); buzz(); toast("Availability check submitted");
+    av.data=nd; av.again=false; av.ans={}; cacheSet("av", nd); buzz(); toast("Report submitted"); window.scrollTo(0,0);
   }catch(e){ av.msg= navigator.onLine? e.message : "You're offline. Submit when you have signal."; if(/opened the list|new check/.test(e.message)) loadAvail(); }
   av.working=false; keepScroll(renderAvail);
 }
