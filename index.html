@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202611301826";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202611301835";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -671,8 +671,8 @@ function renderLogin(){
   const pin=h("input",{class:"field", id:"lgPin", type:"password", inputmode:"numeric", autocomplete:"current-password", placeholder:"••••", value:lg.pin, oninput:e=>{ lg.pin=e.target.value; }, onkeydown:e=>{ if(e.key==="Enter") doLogin(); }});
   const card=h("section",{class:"card"}, h("label",{class:"lab", for:"lgBrand", style:"margin-top:0"},"Brand"), brand,
     h("p",{class:"lab"},"Designation"), roles, h("p",{class:"small muted", style:"margin:10px 2px 0", text:ROLE_HINT[lg.role]}));
-  // Sign in with Google: Frontend POCs only for now (everyone else uses their PIN until approved).
-  if(lg.role==="frontend") card.append(googleBox(), h("p",{class:"small muted", style:"text-align:center; margin:14px 0 0", text:"or choose your name and use your PIN"}));
+  // Sign in with Google: Frontend POCs and AM Leads (everyone else uses their PIN until approved).
+  if(lg.role==="frontend" || lg.role==="lead") card.append(googleBox(), h("p",{class:"small muted", style:"text-align:center; margin:14px 0 0", text:"or choose your name and use your PIN"}));
   // Names come only from the AMs tab: this designation (Role column) and, for AMs and Restaurant Managers, this brand (Stack column).
   const names=peopleOf(lg.brand, lg.role), pocRole=lg.role==="frontend"||lg.role==="backend";
   card.append(h("label",{class:"lab", for:"lgName"},"Name"),
