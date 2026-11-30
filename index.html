@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202611301429";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202611301634";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -464,6 +464,9 @@ setTimeout(async function(){
   async function checkSignIn(){
     const r=await call("login", S.auth);
     S.me=r.name;
+    if(r.role==="rm"){ S.outlet=r.outlet||""; if(r.stack) S.brand=r.stack; }   // picks up outlet changes made in the AMs tab
+    if(r.role==="frontend" && r.stack) S.brand=r.stack;   // the brand this Frontend POC covers
+    if(r.access) S.access=r.access;
     // The visit on this phone is no longer open on the server: it was submitted (maybe without its answers
     // reaching the sheet) or cancelled. Send the answers once more; the server only fills in what's missing.
     if(S.visit && !(r.active && S.visit.id===r.active.visitId)) await resendIfNeeded(S.visit);
@@ -488,9 +491,11 @@ setTimeout(async function(){
 
 /* ---------- app frame: app bar, bottom tabs ---------- */
 // Designations: "am" (Area Manager), "frontend" (Frontend POC: ops heads, see everything), "backend" (Backend POC: tickets only).
-const ROLE_LABEL = {am:"Area Manager", frontend:"Frontend POC", backend:"Backend POC"};
+// "rm" (Restaurant Manager): one outlet of one brand (e.g. Megabite). Frontend POCs cover every brand.
+const ROLE_LABEL = {am:"Area Manager", rm:"Restaurant Manager", frontend:"Frontend POC", backend:"Backend POC"};
 function role(){ const r=S.auth&&S.auth.role; return r==="central"? "backend" : (r||"am"); }
-function isPoc(){ return !!S.auth && role()!=="am"; }
+function isPoc(){ return !!S.auth && (role()==="frontend" || role()==="backend"); }
+function isOutletRole(){ return !!S.auth && role()==="rm"; }   // Restaurant Manager
 function isFrontend(){ return !!S.auth && role()==="frontend"; }
 function isBackend(){ return !!S.auth && role()==="backend"; }
 function go(p){ page=p; render(); window.scrollTo(0,0); }
@@ -498,11 +503,12 @@ function nav(){
   const tb=$("tabbar"), av=$("avatar");
   if(!S.auth){ tb.hidden=true; av.hidden=true; return; }
   tb.hidden=false; av.hidden=false; av.textContent=initials(S.me||S.auth.name); av.onclick=()=>go("profile");
-  const section={history:"history", profile:"profile", issues:"issues", issue:"issues", raise:"issues", audits:"audits", auditv:"audits", dashboard:"dashboard"}[page]||"home";
+  const section={history:"history", profile:"profile", issues:"issues", issue:"issues", raise:"issues", audits:"audits", auditv:"audits", dashboard:"dashboard", avail: isOutletRole()? "avail" : "home"}[page]||"home";
   const cur= (role()==="am" && section==="issues")? "home" : (page==="auditv" && role()==="am")? "history" : section;
   const t=(id,label,ic)=>h("button",{class:"tab", "aria-current":cur===id?"page":null, onclick:()=>go(id)}, icon(ic), label);
   const tabs= isFrontend()? [t("home","Home","home"), t("dashboard","Dashboard","scorecard"), t("audits","Audits","visit"), t("issues","Tickets","ticket"), t("profile","Profile","user")]
     : isBackend()? [t("home","Home","home"), t("issues","Tickets","ticket"), t("profile","Profile","user")]
+    : isOutletRole()? [t("home","Home","home"), t("avail","Availability","check"), t("profile","Profile","user")]
     : [t("home","Home","home"), t("history","History","history"), t("profile","Profile","user")];
   $("tabbarIn").style.gridTemplateColumns="repeat("+tabs.length+",1fr)";
   $("tabbarIn").replaceChildren(...tabs);
@@ -512,12 +518,14 @@ function render(){
   const bar=document.querySelector(".appbar"); if(bar) document.documentElement.style.setProperty("--barH", bar.offsetHeight+"px");
   keepAwake(!!(S.visit&&S.auth));
   if(!S.auth) return renderLogin();
+  if(isOutletRole()){ if(page==="avail") return renderAvail(); if(page==="profile") return renderProfile(); page="home"; return renderOutletHome(); }   // Availability only (for now)
+  if(page==="avail") return isFrontend() && can("availability")? renderAvail() : (page="home", renderHome());   // their brand's availability: Frontend POCs
   if(isPoc() && ["visit","history","done"].includes(page)) page="home";        // Reporting and Audit is done by AMs only
   if(isBackend() && ["audits","auditv","scorecard","dashboard"].includes(page)) page="home"; // Backend POCs work on tickets only
   if(role()==="am" && page==="audits") page="history";
   if(page==="dashboard") return isFrontend()? renderDashboard() : renderHome();
-  if(page==="payscore") return isFrontend()? renderPayScore() : renderHome();   // Scorecard: Frontend POCs only
-  if(page==="payam") return isFrontend()? renderPayAm() : renderHome();
+  if(page==="payscore") return isFrontend() && can("scorecard")? renderPayScore() : renderHome();   // Scorecard: Olio++ Frontend POCs only
+  if(page==="payam") return isFrontend() && can("scorecard")? renderPayAm() : renderHome();
   if(page==="history") return renderHistory();
   if(page==="profile") return renderProfile();
   if(page==="done") return renderDone();
@@ -536,7 +544,7 @@ const cacheKey=k=> "kv-c:"+(S.auth? role()+":"+(S.auth.name||"") : "-")+":"+k;
 function cacheGet(k){ try{ const x=JSON.parse(localStorage.getItem(cacheKey(k))||"null"); return x? x.v : null; }catch(e){ return null; } }
 function cacheSet(k,v){ try{ localStorage.setItem(cacheKey(k), JSON.stringify({v:v, at:Date.now()})); }catch(e){} }
 function cacheClear(){ try{ Object.keys(localStorage).filter(k=>k.indexOf("kv-c:")===0).forEach(k=>localStorage.removeItem(k)); }catch(e){} }
-function logout(){ if(S.visit && !confirm("You have a visit open. Sign out anyway? You can sign back in and continue.")) return; cacheClear(); const keep=S.remember, open=S.visit, parked=S.parked; S={remember:keep, visit:open, parked:parked}; /* the open visit stays on the phone until the same AM signs back in */ st=null; lg=null; save(); page="home"; render(); }
+function logout(){ if(S.visit && !confirm("You have a visit open. Sign out anyway? You can sign back in and continue.")) return; cacheClear(); av=null; const keep=S.remember, open=S.visit, parked=S.parked; S={remember:keep, visit:open, parked:parked}; /* the open visit stays on the phone until the same AM signs back in */ st=null; lg=null; save(); page="home"; render(); }
 const EXPIRE_MS=4*3600000;   // the server closes audits open longer than 4 hours; the phone follows the same rule
 const onSiteNow=v=> v.status==="in_progress" && v.checkInAt && Date.now()-v.checkInAt<=EXPIRE_MS;   // older ones are being auto-closed
 function expireLocalVisit(){
@@ -552,7 +560,8 @@ function tick(){
     const s=Math.max(0,Math.floor((Date.now()-v.checkInAt)/1000));
     el.textContent=v.kitchen.c+" · "+Math.floor(s/3600)+":"+pad(Math.floor(s/60)%60)+":"+pad(s%60); el.classList.add("live");
   } else {
-    el.textContent= !S.auth? "Curefoods" : isPoc()? ROLE_LABEL[role()]+" · "+(S.me||S.auth.name) : (S.brand? S.brand+" · " : "")+(S.me||S.auth.name); el.classList.remove("live");
+    el.textContent= !S.auth? "Curefoods" : isPoc()? (isFrontend() && S.brand && S.brand!=="All"? S.brand+" · " : "")+ROLE_LABEL[role()]+" · "+(S.me||S.auth.name)
+      : isOutletRole()? (S.brand||"")+" · "+(role()==="rm" && S.outlet? S.outlet : ROLE_LABEL[role()])+" · "+(S.me||S.auth.name) : (S.brand? S.brand+" · " : "")+(S.me||S.auth.name); el.classList.remove("live");
   }
 }function greeting(){ const hr=new Date().getHours(); return hr<12? "Good morning" : hr<17? "Good afternoon" : "Good evening"; }
 /* ---------- install the app (GitHub-hosted page) / move over from Google's page ---------- */
@@ -593,45 +602,58 @@ function sameBrand(a,b){ return brandKey(a)===brandKey(b); }
 // BRANDS is a list of stacks: {name:"Olio++", brands:["Olio","Crusto's",…]}
 function stackOf(name){ return BRANDS.find(s=>sameBrand(s.name,name))||null; }
 function inStack(kitchen, name){ const s=stackOf(name); return !!s && kitchen.b.some(b=>s.brands.some(x=>sameBrand(x,b))); }
-function amsOf(stack){ return AMS.map(a=>typeof a==="string"? {name:a} : a).filter(a=>sameBrand(a.stack||"Olio++",stack)).map(a=>a.name); }   // no stack = Olio++
+// People who pick their name at sign-in (AMs tab): {name, stack, role}. No stack = Olio++, no role = Area Manager.
+// Each brand has its own Frontend POCs (Stack "All" = every brand). Backend POCs cover every brand.
+function peopleOf(stack, r){ return AMS.map(a=>typeof a==="string"? {name:a} : a).filter(a=>(r==="backend" || (r==="frontend" && a.stack==="All") || sameBrand(a.stack||"Olio++",stack)) && (a.role||"am")===r).map(a=>a.name); }
+// What this person may open (from the server at sign-in). Older sign-ins without it: Frontend POCs keep what they had.
+function can(k){ const x=S.access; return x? !!x[k] : (k==="scorecard"? isFrontend() : false); }
+function amsOf(stack){ return peopleOf(stack,"am"); }
+// Designations offered for a brand: the roles that brand has people for, then the POCs (they cover every brand).
+function rolesFor(stack){
+  const own=["am","rm"].filter(r=>peopleOf(stack,r).length);
+  if(!own.includes("am") && !own.length) own.unshift("am");   // a brand with nobody yet still shows Area Manager, as before
+  return own.concat(["frontend","backend"]);
+}
 function brandSelect(id, value, onchange){
   return h("select",{class:"field", id, onchange},
     h("option",{value:""},"Choose brand"), ...BRANDS.map(s=>h("option",{value:s.name, selected:sameBrand(s.name,value)||null},s.name)));
 }
 
-/* ---------- login: Area Manager (brand, name, PIN) or a POC (name, shared PIN) ---------- */
+/* ---------- login: Brand, then Designation, then Name, then PIN ---------- */
 const ROLE_HINT = {
   am: "Run Reporting and Audit at your kitchens and raise tickets.",
-  frontend: "Ops heads: see every area manager's audits, scores and tickets.",
+  rm: "Your outlet: check which items are not live, twice a day.",
+  frontend: "Ops heads for this brand: audits, scores, tickets and availability.",
   backend: "Maintenance, pest control and vendors: see and resolve every ticket."
 };
+const ROLE_ICON = {am:["visit",""], rm:["home",""], frontend:["scorecard","mint"], backend:["ticket","amber"]};
+const STACK_ROLE = r=> !!r;   // every designation picks its name from the AMs tab list and uses its own PIN
 let lg=null;   // login form state
 function renderLogin(){
   const r=S.remember||{};
   const lastRole= r.role==="central"? "backend" : (r.role||"am");
   if(!lg) lg={role:lastRole, brand:stackOf(r.brand)? r.brand : (BRANDS[0]? BRANDS[0].name : ""), name:r.name||"", cname:r.cname||"", pin:"", working:false, msg:null};   // Olio++ is first, so new AMs start there
+  const offered=rolesFor(lg.brand);
+  if(!offered.includes(lg.role)) lg.role=offered[0];
   const w=h("div",{class:"wrap slide"});
   w.append(h("div",{class:"done-hero", style:"padding-top:22px"}, h("div",{class:"logo", style:"width:64px; height:64px; border-radius:18px; margin:0 auto 12px"}, icon("logo")),
     h("h1",{text:"Welcome"}), h("p",{class:"muted", text:"Sign in to Curefoods Ops360."})));
-  // Designation as three tappable cards.
-  const roles=h("div",{class:"roles", role:"radiogroup", "aria-label":"Designation"}, ...[["am","Area Manager","visit"],["frontend","Frontend POC","scorecard"],["backend","Backend POC","ticket"]].map(([k,l,ic])=>
-    h("button",{class:"role-card", role:"radio", "aria-checked":String(lg.role===k), onclick:()=>{ if(lg.role!==k){ lg.role=k; lg.msg=null; lg.pin=""; renderLogin(); } }}, h("span",{class:"tile-ic"+(k==="frontend"?" mint":k==="backend"?" amber":"")}, icon(ic)), h("b",{text:l}))));
+  // 1. Brand. 2. Designation (only the ones this brand has). 3. Name. 4. PIN.
+  const brand=brandSelect("lgBrand", lg.brand, e=>{ lg.brand=e.target.value; lg.msg=null; if(STACK_ROLE(lg.role) && !peopleOf(lg.brand,lg.role).includes(lg.name)) lg.name=""; renderLogin(); });
+  const roles=h("div",{class:"roles", role:"radiogroup", "aria-label":"Designation"}, ...offered.map(k=>
+    h("button",{class:"role-card", role:"radio", "aria-checked":String(lg.role===k), onclick:()=>{ if(lg.role!==k){ lg.role=k; lg.msg=null; lg.pin=""; if(STACK_ROLE(k) && !peopleOf(lg.brand,k).includes(lg.name)) lg.name=""; renderLogin(); } }},
+      h("span",{class:"tile-ic"+(ROLE_ICON[k][1]?" "+ROLE_ICON[k][1]:"")}, icon(ROLE_ICON[k][0])), h("b",{text:ROLE_LABEL[k]}))));
   const pin=h("input",{class:"field", id:"lgPin", type:"password", inputmode:"numeric", autocomplete:"current-password", placeholder:"••••", value:lg.pin, oninput:e=>{ lg.pin=e.target.value; }, onkeydown:e=>{ if(e.key==="Enter") doLogin(); }});
-  const card=h("section",{class:"card"}, h("p",{class:"lab"},"Designation"), roles, h("p",{class:"small muted", style:"margin:10px 2px 0", text:ROLE_HINT[lg.role]}));
-  if(lg.role==="am"){
-    // Names are filtered to the AMs of the chosen stack (AMs tab "Stack" column; blank = Olio++).
-    const brand=brandSelect("lgBrand", lg.brand, e=>{ lg.brand=e.target.value; if(!amsOf(lg.brand).includes(lg.name)) lg.name=""; renderLogin(); });
-    const names=amsOf(lg.brand);
-    card.append(h("label",{class:"lab", for:"lgBrand"},"Brand"), brand, h("label",{class:"lab", for:"lgName"},"Name"),
-      h("select",{class:"field", id:"lgName", disabled:!lg.brand||null, onchange:e=>{ lg.name=e.target.value; }},
-        h("option",{value:""}, !lg.brand? "Choose your brand first" : names.length? "Choose your name" : "No area managers for "+lg.brand+" yet"),
-        ...names.map(n=>h("option",{value:n, selected:n===lg.name||null},n))));
-  } else {
-    // Sign in with Google: Frontend POCs only for now (Area Managers and Backend POCs keep their PIN until approved).
-    if(lg.role==="frontend") card.append(googleBox(), h("p",{class:"small muted", style:"text-align:center; margin:14px 0 0", text:"or use your name and PIN"}));
-    card.append(h("label",{class:"lab", for:"lgCName"},"Name"),
-      h("input",{class:"field", id:"lgCName", value:lg.cname, autocomplete:"name", placeholder:"Your full name", oninput:e=>{ lg.cname=e.target.value; }}));
-  }
+  const card=h("section",{class:"card"}, h("label",{class:"lab", for:"lgBrand", style:"margin-top:0"},"Brand"), brand,
+    h("p",{class:"lab"},"Designation"), roles, h("p",{class:"small muted", style:"margin:10px 2px 0", text:ROLE_HINT[lg.role]}));
+  // Sign in with Google: Frontend POCs only for now (everyone else uses their PIN until approved).
+  if(lg.role==="frontend") card.append(googleBox(), h("p",{class:"small muted", style:"text-align:center; margin:14px 0 0", text:"or choose your name and use your PIN"}));
+  // Names come only from the AMs tab: this designation (Role column) and, for AMs and Restaurant Managers, this brand (Stack column).
+  const names=peopleOf(lg.brand, lg.role), pocRole=lg.role==="frontend"||lg.role==="backend";
+  card.append(h("label",{class:"lab", for:"lgName"},"Name"),
+    h("select",{class:"field", id:"lgName", disabled:!lg.brand||null, onchange:e=>{ lg.name=e.target.value; }},
+      h("option",{value:""}, !lg.brand? "Choose your brand first" : names.length? "Choose your name" : "No "+ROLE_LABEL[lg.role]+"s"+(pocRole? "" : " for "+lg.brand)+" yet"),
+      ...names.map(n=>h("option",{value:n, selected:n===lg.name||null},n))));
   card.append(...[h("label",{class:"lab", for:"lgPin"},"PIN"), pin,
     lg.msg? h("p",{class:"err", style:"margin:14px 0 0", text:lg.msg}) : null,
     h("button",{class:"btn go block", style:"margin-top:18px", disabled:lg.working||null, onclick:doLogin}, lg.working? "Signing in…" : "Sign in")].filter(Boolean));
@@ -640,11 +662,10 @@ function renderLogin(){
   $("app").replaceChildren(w);
 }
 async function doLogin(){
-  const poc=lg.role!=="am";
-  if(poc? (!lg.cname.trim()||!lg.pin.trim()) : (!lg.brand||!lg.name||!lg.pin.trim())){
-    lg.msg= poc? "Enter your name and the PIN." : "Choose your brand and name, and enter your PIN."; return renderLogin(); }
+  if(!lg.brand||!lg.name||!lg.pin.trim()){ lg.msg="Choose your brand and name, and enter your PIN."; return renderLogin(); }
   lg.working=true; lg.msg=null; renderLogin();
-  const auth= poc? {role:lg.role, name:lg.cname.trim().replace(/\s+/g," "), pin:lg.pin.trim()} : {name:lg.name, pin:lg.pin.trim()};
+  // Everyone picks their name from the AMs tab list and uses their own PIN.
+  const auth= lg.role==="am"? {name:lg.name, pin:lg.pin.trim()} : {role:lg.role, name:lg.name, pin:lg.pin.trim()};
   try{ await finishLogin(auth, await call("login", auth), lg.brand); }
   catch(e){ lg.working=false; lg.msg= navigator.onLine? e.message : "You're offline. Sign in when you have signal."; renderLogin(); }
 }
@@ -705,7 +726,10 @@ async function finishLogin(auth, r, brand){
     if(poc){
       // An AM's open visit on this phone is parked, not lost, while a POC uses it.
       if(S.visit){ S.parked=S.visit; S.visit=null; }
-      S.auth=auth; S.me=r.name; S.brand=""; S.remember=Object.assign({}, S.remember, auth.tok? {role:auth.role} : {role:auth.role, cname:auth.name});
+      const own=auth.role==="rm";   // a Restaurant Manager belongs to one brand and one outlet
+      S.auth=auth; S.me=r.name; S.brand= own || auth.role==="frontend"? (r.stack||brand) : ""; S.outlet= own? (r.outlet||"") : ""; S.access=r.access||null;
+      S.remember=Object.assign({}, S.remember, auth.tok? {role:auth.role} : {role:auth.role, brand:own? S.brand : brand, name:auth.name});
+      av=null;
     } else {
       S.auth=auth; S.me=r.name; S.brand=brand; S.remember=Object.assign({}, S.remember, auth.tok? {brand, role:"am"} : {name:auth.name, emp:auth.pin, brand, city, role:"am"});
       if(!S.visit && S.parked && r.active && S.parked.id===r.active.visitId) S.visit=S.parked;
@@ -747,7 +771,8 @@ function renderPocHome(){
   const hero=h("section",{class:"wk"},
     h("div",{class:"tiny", text:new Date().toLocaleDateString("en-IN",{weekday:"long", day:"numeric", month:"long"})}),
     h("h1",{text:greeting()+(first?", "+first:"")}),
-    h("p",{class:"small muted", style:"margin:0"}, h("span",{class:"pill mint", text:ROLE_LABEL[role()]}), fe? " Everything across your area managers" : " Every ticket raised by area managers"));
+    h("p",{class:"small muted", style:"margin:0"}, h("span",{class:"pill mint", text:ROLE_LABEL[role()]}),
+      fe? (S.brand && S.brand!=="All"? " Everything in "+S.brand : " Everything across every brand") : " Every ticket raised by area managers"));
   if(fe){
     const vl=aud.list, since=Date.now()-7*86400000, wkv=(vl||[]).filter(v=>v.status==="submitted"&&v.checkInAt>=since);
     const sc=wkv.filter(v=>v.score!==""&&v.score!=null), avg=sc.length? Math.round(sc.reduce((s,v)=>s+(+v.score),0)/sc.length)+"%" : "—";
@@ -766,7 +791,9 @@ function renderPocHome(){
       tile("visit","Reporting and Audit", vl? plural(vl.length,"audit")+" from all area managers" : "All area managers' audits", ()=>go("audits"), true),
       tile("ticket","Tickets", iss.list? plural(open.length,"open ticket")+(late.length? ", "+late.length+" overdue" : "") : "Every ticket raised", ()=>{ iss.filter="open"; iss.type=""; iss.late=false; go("issues"); }, false, "amber"),
       tile("scorecard","Dashboard","Who needs attention, targets and trends", ()=>go("dashboard"), false, "mint"),
-      tile("star","Scorecard","Area manager pay in 10-day cycles", ()=>go("payscore"), false, "amber")));
+      can("scorecard")? tile("star","Scorecard","Area manager pay in 10-day cycles", ()=>go("payscore"), false, "amber") : null,
+      can("availability")? tile("check","Availability", availSummary(), ()=>go("avail"), false, "mint") : null));
+    if(can("availability") && (!av || (!av.loading && !av.data && !av.err))) loadAvail();
   } else {
     hero.append(h("div",{class:"wk-stats", style:"grid-template-columns:repeat(3,1fr)"},
       statBox(n(iss.list,open),"open"), statBox(n(iss.list,late),"overdue", late.length?"late-txt":""), statBox(n(iss.list,high),"high priority")));
@@ -784,6 +811,7 @@ function renderPocHome(){
   if(navigator.onLine && !iss.list) loadIssues(false);
   if(fe && navigator.onLine && !aud.list) loadAudits(false);
 }function renderHome(){
+  if(isOutletRole()) return renderOutletHome();
   if(isPoc()) return renderPocHome();
   if(!wk){ const c=cacheGet("wk"); if(c) wk=Object.assign({}, c, {at:0}); }   // last numbers at once; at:0 = refresh now
   const first=(S.me||"").split(" ")[0];
@@ -826,13 +854,16 @@ function loadDash(force){
 }
 function setDash(k,v){ if(dash[k]===v) return; dash[k]=v; dash.data=null; loadDash(true); renderDashboard(); }
 function renderDashboard(){
+  if(S.brand && S.brand!=="All" && dash.stack!==S.brand){ dash.stack=S.brand; dash.data=null; }   // a brand's Frontend POC: their brand only
   loadDash(false);
   const d=dash.data, w=h("div",{class:"wrap slide"});
   w.append(h("div",{class:"sec-title", style:"margin-top:6px"}, h("h1",{text:"Dashboard"}),
     h("button",{class:"btn small ghost", "aria-label":"Refresh", onclick:()=>{ dash.data=null; loadDash(true); renderDashboard(); }}, icon("refresh"))));
   w.append(h("div",{class:"seg", role:"tablist"}, ...[["week","This week"],["lastweek","Last week"],["month","This month"]].map(([k,l])=>
     h("button",{role:"tab", "aria-selected":String(dash.period===k), onclick:()=>setDash("period",k)}, l))));
-  const stacks=["All stacks"].concat(d? d.stacks : BRANDS.map(s=>s.name));
+  // A brand's Frontend POC sees only their brand (the server enforces it too); "All" POCs can switch brands.
+  const mine=S.brand && S.brand!=="All"? S.brand : "";
+  const stacks= mine? [mine] : ["All stacks"].concat(d? d.stacks : BRANDS.map(s=>s.name));
   w.append(h("div",{class:"chips scroll", style:"margin-top:10px", role:"radiogroup", "aria-label":"Stack"}, ...stacks.map(s=>
     h("button",{class:"chip", role:"radio", "aria-checked":String(dash.stack===s), onclick:()=>setDash("stack",s)}, s))));
   if(dash.err){ w.append(h("p",{class:"err", style:"margin-top:12px", text:dash.err})); $("app").replaceChildren(w); return; }
@@ -1661,13 +1692,147 @@ function renderAuditView(){
   $("app").replaceChildren(w);
 }
 
+/* ---------- Availability (Restaurant Manager / Frontend POC) ----------
+   Items not live on the ordering platforms, from Karan's availability sheet. Restaurant Managers check their outlet
+   twice a day (11 AM and 6 PM): every item gets "Live now" or "Still off", then Submit. Frontend POCs see every outlet. */
+let av=null;   // {data, loading, err, ans:{item:true|false}, slot, working, msg}
+function loadAvail(){
+  if(!av){ av={data:cacheGet("av"), loading:false, err:null, ans:{}, slot:null, working:false, msg:null}; }
+  if(av.loading) return;
+  av.loading=true; av.err=null;
+  call("availabilityData", S.auth).then(d=>{
+    if(av.slot!==d.slot){ av.ans={}; av.slot=d.slot; }   // a new check: start fresh
+    av.data=d; cacheSet("av", d);
+  }).catch(e=>{ av.err= navigator.onLine? e.message : "You're offline. The list shows when you have signal."; })
+    .finally(()=>{ av.loading=false; if(page==="avail") keepScroll(renderAvail); else if(page==="home" && S.auth && !S.visit) keepScroll(renderHome); });
+}
+const avTime=ms=> ms? new Date(ms).toLocaleTimeString("en-IN",{hour:"numeric", minute:"2-digit"}) : "";
+// One line for the Frontend POC home tile: outlets checked and items not live (Megabite and any brand added later).
+function availSummary(){
+  const d=av&&av.data; if(!d) return "Items not live, checked by Restaurant Managers";
+  const outs=d.outlets||[], off=outs.reduce((s,o)=>s+o.items.length,0), done=outs.filter(o=>o.sub).length, bad=outs.reduce((s,o)=>s+o.stillOff.length,0);
+  return done+"/"+outs.length+" outlets checked · "+plural(off,"item")+" not live"+(bad? " · "+bad+" said live, still off" : "");
+}
+function avGroups(items){   // by brand, in the order they come
+  const g=[]; items.forEach(i=>{ let x=g.find(y=>y.brand===i.brand); if(!x) g.push(x={brand:i.brand, items:[]}); x.items.push(i); }); return g;
+}
+function renderOutletHome(){
+  if(!av || (!av.loading && !av.data && !av.err)) loadAvail();
+  const d=av&&av.data, first=(S.me||"").split(" ")[0], rm=role()==="rm";
+  const w=h("div",{class:"wrap slide"});
+  const hero=h("section",{class:"wk"},
+    h("div",{class:"tiny", text:new Date().toLocaleDateString("en-IN",{weekday:"long", day:"numeric", month:"long"})}),
+    h("h1",{text:greeting()+(first?", "+first:"")}),
+    h("p",{class:"small muted", style:"margin:0"}, h("span",{class:"pill mint", text:ROLE_LABEL[role()]}), " "+(S.brand||"")+(rm && S.outlet? " · "+S.outlet : rm? "" : " · every outlet")));
+  if(d){
+    const outs=d.outlets||[], notLive=outs.reduce((s,o)=>s+o.items.length,0), checked=outs.filter(o=>o.sub).length, flagged=outs.reduce((s,o)=>s+o.stillOff.length,0);
+    if(rm){
+      const o=outs[0]||{items:[], stillOff:[]};
+      hero.append(h("div",{class:"wk-stats", style:"grid-template-columns:repeat(2,1fr)"},
+        statBox(String(o.items.length),"items not live", o.items.length?"late-txt":"teal"), statBox(o.sub? "Done" : "Due", d.slotLabel.replace(/ ·.*/,""), o.sub?"teal":"late-txt")));
+    } else {
+      hero.append(h("div",{class:"wk-stats", style:"grid-template-columns:repeat(3,1fr)"},
+        statBox(checked+"/"+outs.length,"outlets checked", checked<outs.length?"late-txt":"teal"), statBox(String(notLive),"items not live", notLive?"late-txt":"teal"),
+        statBox(String(flagged),"marked live, still off", flagged?"late-txt":"")));
+    }
+  }
+  w.append(hero); { const ic=installCard(renderHome); if(ic) w.append(ic); }
+  if(av && av.err && !d) w.append(h("section",{class:"card"}, h("p",{class:"err", style:"margin:0", text:av.err}), h("button",{class:"btn small", style:"margin-top:10px", onclick:()=>{ av.err=null; loadAvail(); renderOutletHome(); }},"Try again")));
+  const o=d&&rm? d.outlets[0] : null;
+  const sub= !d? "Loading…" : rm? (o&&o.sub? "Checked at "+avTime(o.sub.at)+" · next check "+d.next : d.slotLabel+" is due now · "+plural(o?o.items.length:0,"item")+" to check")
+    : plural(d.outlets.filter(x=>!x.sub).length,"outlet")+" still to check · "+d.slotLabel;
+  w.append(h("div",{class:"tiles"}, tile("check", rm? "Availability check" : "Availability", sub, ()=>go("avail"), true)));
+  if(d && !rm){
+    const todo=d.outlets.filter(x=>!x.sub || x.stillOff.length);
+    if(todo.length) w.append(h("section",{class:"card"}, h("div",{class:"card-h"}, h("span",{class:"tile-ic amber", style:"width:34px;height:34px;border-radius:10px"}, icon("alert")), h("h2",{text:"Needs attention"})),
+      ...todo.slice(0,8).map(x=>h("button",{class:"mini", onclick:()=>go("avail")}, h("b",{text:x.outlet+(x.rms.length? " · "+x.rms.join(", ") : "")}),
+        h("span",{class:"late-txt", text: !x.sub? "Not checked yet · "+plural(x.items.length,"item")+" not live" : plural(x.stillOff.length,"item")+" marked live, still off"})))));
+  }
+  $("app").replaceChildren(w);
+}
+function renderAvail(){
+  if(!av || (!av.loading && !av.data && !av.err)) loadAvail();
+  const d=av&&av.data, rm=role()==="rm";
+  const w=h("div",{class:"wrap slide"});
+  w.append(h("div",{class:"sec-title", style:"margin-top:12px"}, h("h1",{text:"Availability"}),
+    h("button",{class:"btn small ghost", disabled:(av&&av.loading)||null, onclick:()=>{ loadAvail(); renderAvail(); }}, av&&av.loading? "Updating…" : "Refresh")));
+  if(!d){ w.append(av&&av.err? h("p",{class:"err", text:av.err}) : h("p",{class:"muted", text:"Loading the list…"})); return $("app").replaceChildren(w); }
+  w.append(h("p",{class:"small muted", style:"margin:4px 2px 0", text:d.slotLabel+" · items not live as of "+(d.reportLabel||"—")}));
+  if(av.err) w.append(h("p",{class:"err", text:av.err}));
+  if(rm) renderAvailRm(w, d); else renderAvailOps(w, d);
+  $("app").replaceChildren(w);
+}
+function renderAvailRm(w, d){
+  const o=d.outlets[0]||{outlet:S.outlet, items:[], sub:null, stillOff:[]};
+  if(o.sub){
+    const live=o.items.filter(i=>o.sub.answers[i.item]==="live"), off=o.items.filter(i=>o.sub.answers[i.item]!=="live");
+    w.append(h("section",{class:"card", style:"text-align:center"}, h("div",{class:"tile-ic", style:"margin:0 auto 8px"}, icon("check")),
+      h("h2",{text:"Check submitted"}), h("p",{class:"small muted", style:"margin:4px 0 0", text:"By "+o.sub.by+" at "+avTime(o.sub.at)+". Next check: "+d.next+"."})));
+    const answered=Object.keys(o.sub.answers);
+    if(answered.length) w.append(h("section",{class:"card"}, h("h3",{text:"Your answers"}),
+      ...answered.map(it=>h("div",{class:"ans"}, h("div",{class:"ans-top"}, h("span",{text:it}),
+        h("span",{class:"pill "+(o.sub.answers[it]==="live"?"green":"amber"), text:o.sub.answers[it]==="live"? "Live now" : "Still off"}))))));
+    if(o.items.length) w.append(h("p",{class:"tiny muted", style:"margin:10px 2px", text:"Remember: also switch items on in the UrbanPiper / uEngage panel. The next report shows whether they are really live."}));
+    return;
+  }
+  const items=o.items, done=items.filter(i=>i.item in av.ans).length, all=done===items.length;
+  if(!items.length){
+    w.append(h("section",{class:"card", style:"text-align:center"}, h("h2",{text:"All items are live"}), h("p",{class:"small muted", style:"margin:4px 0 12px", text:"Nothing is switched off at "+o.outlet+" right now. Confirm to complete the "+d.slotLabel.replace(/ ·.*/,"")+"."})));
+  } else {
+    w.append(h("p",{class:"small", style:"margin:12px 2px 0"}, h("b",{text:done+" of "+items.length+" checked"}), " · tap Live now or Still off for every item"));
+    avGroups(items).forEach(g=>{
+      w.append(h("p",{class:"lab", style:"margin:16px 2px 0", text:(g.brand||"Other")+" · "+g.items.length}));
+      g.items.forEach(i=>{
+        const v=av.ans[i.item];
+        const b=(val,label,ic,dv)=>h("button",{class:"vbtn", "data-v":dv, "aria-pressed":String(v===val), onclick:()=>{ av.ans[i.item]=val; av.msg=null; keepScroll(renderAvail); }}, icon(ic), label);
+        w.append(h("section",{class:"qcard"+(v===undefined?"":" done")}, h("p",{class:"qtext", style:"margin-bottom:4px", text:i.item}),
+          h("p",{class:"tiny muted", style:"margin:0 0 10px", text:i.category}),
+          h("div",{class:"verdict yn"}, b(true,"Live now","check","pass"), b(false,"Still off","x","fail"))));
+      });
+    });
+  }
+  if(av.msg) w.append(h("p",{class:"err", text:av.msg}));
+  w.append(h("button",{class:"btn go block", style:"margin:16px 0 8px", disabled:(!all||av.working)||null, onclick:submitAvail},
+    av.working? "Submitting…" : !items.length? "Confirm check" : all? "Submit check" : "Check every item to submit ("+done+"/"+items.length+")"));
+}
+async function submitAvail(){
+  const d=av&&av.data, o=d&&d.outlets[0]; if(!o||av.working) return;
+  av.working=true; av.msg=null; keepScroll(renderAvail);
+  try{
+    const nd=await call("submitAvailability", S.auth, {slot:d.slot, answers:o.items.map(i=>({item:i.item, live:!!av.ans[i.item]}))});
+    av.data=nd; cacheSet("av", nd); buzz(); toast("Availability check submitted");
+  }catch(e){ av.msg= navigator.onLine? e.message : "You're offline. Submit when you have signal."; if(/opened the list|new check/.test(e.message)) loadAvail(); }
+  av.working=false; keepScroll(renderAvail);
+}
+function renderAvailOps(w, d){
+  const outs=d.outlets||[];
+  if(!outs.length) w.append(h("p",{class:"muted", text:"No outlets yet. Add Restaurant Managers with their Outlet in the AMs tab."}));
+  let lastStack=null;
+  outs.forEach(o=>{
+    if(o.stack!==lastStack){ lastStack=o.stack; const n=outs.filter(x=>x.stack===o.stack);
+      w.append(h("p",{class:"lab", style:"margin:16px 2px 0", text:(o.stack||"")+" · "+n.filter(x=>x.sub).length+"/"+n.length+" outlets checked"})); }
+    const st= o.sub? ["Checked "+avTime(o.sub.at), "green"] : ["Not checked yet", "amber"];
+    const card=h("section",{class:"card"}, h("div",{class:"icard-top"}, h("b",{text:o.outlet}), h("span",{class:"pill "+st[1], text:st[0]})),
+      h("p",{class:"tiny muted", style:"margin:4px 0 0", text:(o.sub? "By "+o.sub.by : o.rms.length? "RM: "+o.rms.join(", ") : "No Restaurant Manager set")+" · "+plural(o.items.length,"item")+" not live"}));
+    if(o.stillOff.length) card.append(h("p",{class:"small late-txt", style:"margin:8px 0 0", text:plural(o.stillOff.length,"item")+" marked live, but still off in the latest report"}));
+    o.items.forEach(i=>{
+      const a=o.sub&&o.sub.answers[i.item], flag=o.stillOff.includes(i.item);
+      card.append(h("div",{class:"ans"}, h("div",{class:"ans-top"}, h("span",null, h("b",{text:i.item}), h("span",{class:"tiny muted", text:" · "+i.brand})),
+        h("span",{class:"pill "+(flag?"red": a==="live"?"green" : a? "" : "amber"), text: flag? "Said live, still off" : a==="live"? "Said live" : a? "Still off" : "Not checked"}))));
+    });
+    w.append(card);
+  });
+}
+
 function renderProfile(){
   const name=S.me||(S.auth&&S.auth.name)||"";
   $("app").replaceChildren(h("div",{class:"wrap slide"},
     h("section",{class:"card profile"}, h("div",{class:"avatar", text:initials(name)}), h("h2",{text:name}),
       h("p",{class:"small muted", style:"margin:4px 0 0", text: ROLE_LABEL[role()]+" · signed in on this phone"})),
     S.visit? h("button",{class:"btn go block", onclick:()=>go("visit")}, "Back to the audit at "+S.visit.kitchen.c) : null,
-    isPoc()? h("section",{class:"card"}, h("h3",{text:"Your access"}),
+    isOutletRole()? h("section",{class:"card"}, h("h3",{text:"Your access"}),
+      h("p",{class:"small muted", style:"margin:6px 0 0", text: role()==="rm"? (S.brand||"")+" · "+(S.outlet||"your outlet")+". You check which items are not live, twice a day (11 AM and 6 PM)." : "Every "+(S.brand||"")+" outlet: availability checks and items not live."}))
+    : isPoc()? h("section",{class:"card"}, h("h3",{text:"Your access"}),
       h("p",{class:"small muted", style:"margin:6px 0 0", text: isFrontend()? "You can see every area manager's Reporting and Audit, the scorecard and all tickets, and update any ticket. Your name is recorded on each update." : "You can see every ticket raised by area managers and update or resolve any of them. Your name is recorded on each update."}))
     : h("section",{class:"card"}, h("label",{class:"lab", for:"pfBrand"},"Brand"),
       brandSelect("pfBrand", S.brand, e=>{ if(!e.target.value) return; S.brand=e.target.value; S.remember=Object.assign({}, S.remember, {brand:S.brand}); st=null; save(); tick(); toast("Brand changed to "+S.brand); }),
