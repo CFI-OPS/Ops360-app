@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612031931";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612031951";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -239,6 +239,7 @@ body{background:linear-gradient(180deg,#E8F4F2 0,var(--bg) 280px) no-repeat, var
 .tile-ic.mint{background:linear-gradient(145deg,#ECF8F5,#D7F0EA)}
 .tile-ic.amber{background:linear-gradient(145deg,#FFF8E8,#FDEBC6)}
 .tile-ic.violet{background:linear-gradient(145deg,#F4F1FE,#E5DEFC); color:#6941C6}
+.tile-ic.red{background:linear-gradient(145deg,#FDEFEE,#FAD9D6); color:#C0392B}
 .tile.accent .tile-ic{background:rgba(255,255,255,.18)}
 .hero{position:relative; overflow:hidden; border-radius:22px; padding:18px 18px 20px; margin-top:4px; color:#fff;
   background:radial-gradient(120% 140% at 100% 0%, rgba(255,255,255,.18) 0, transparent 55%), linear-gradient(135deg,#1B4FA8 0%,#2F6FDE 45%,#0F8A6C 100%);
@@ -296,6 +297,30 @@ body{background:linear-gradient(180deg,#E8F4F2 0,var(--bg) 280px) no-repeat, var
 .icard-foot span{display:inline-flex; align-items:center; gap:5px}
 .icard-foot .ico{width:14px; height:14px; color:var(--ink-3)}
 .sumgrid{display:flex; flex-direction:column; gap:0}
+/* Audits screen (3 Dec 2026): actions, bell, filters, layers, notifications */
+.phead-acts{display:flex; gap:6px; flex:none; margin-top:2px}
+.bell{position:relative}
+.bell.on{background:var(--mint); color:var(--teal-deep)}
+.badge{position:absolute; top:-6px; right:-6px; min-width:18px; height:18px; padding:0 5px; border-radius:9px; background:var(--fail); color:#fff; font-size:11px; font-weight:750; display:grid; place-items:center; line-height:1; box-shadow:0 0 0 2px var(--panel)}
+.tile-ic{position:relative}
+.tab{position:relative}
+.tab-dot{position:absolute; top:6px; left:calc(50% + 8px); width:8px; height:8px; border-radius:50%; background:var(--fail); box-shadow:0 0 0 2px var(--panel)}
+.fbar{display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:12px}
+.fbar.three{grid-template-columns:1fr 1fr 1fr}
+.fbar > .pick:only-child{grid-column:1 / -1}
+.pick{display:flex; flex-direction:column; gap:4px; min-width:0}
+.pick > span{font-size:12px; font-weight:650; color:var(--ink-2); padding-left:2px}
+.pick .field{min-height:44px; padding:8px 34px 8px 12px; font-size:14.5px; background-color:var(--panel)}
+.seg-ic button{display:flex; flex-direction:column; align-items:center; gap:3px; font-size:12.5px; padding:8px 2px}
+.seg-ic button .ico svg{width:19px; height:19px}
+.ntf{border:1.5px solid var(--mint)}
+.ntf-t{display:flex; align-items:center; gap:8px; font-weight:700; font-size:13.5px; margin:12px 0 4px}
+.ntf-t .tile-ic{width:26px; height:26px; border-radius:8px}
+.ntf-t .tile-ic svg{width:15px; height:15px}
+.secbar{display:grid; grid-template-columns:72px 1fr 44px; align-items:center; gap:10px; margin-top:10px; font-size:14px}
+.secbar b{text-align:right}
+.listhead{display:flex; align-items:center; justify-content:space-between; margin:12px 2px 0; min-height:32px}
+@media (max-width:360px){ .fbar.three{grid-template-columns:1fr 1fr} }
 .sumgrid .sumrow + .sumrow{margin-top:10px}
 .icard.pri-ok{border-left-color:var(--pass)}
 .icard-foot:first-child{margin-top:0}
@@ -440,6 +465,7 @@ const ICONS = {
   plus:'<path d="M12 5v14M5 12h14"/>',
   star:'<path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/>',
   refresh:'<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>',
+  bell:'<path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/>',
   team:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.74"/>'
 };
 function icon(name){ const s=document.createElement("span"); s.className="ico"; s.setAttribute("aria-hidden","true"); s.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+ICONS[name]+'</svg>'; return s; }
@@ -621,13 +647,14 @@ function nav(){
   const tb=$("tabbar"), av=$("avatar");
   if(!S.auth){ tb.hidden=true; av.hidden=true; return; }
   tb.hidden=false; av.hidden=false; av.textContent=initials(S.me||S.auth.name); av.onclick=()=>go("profile");
-  const section={history:"history", profile:"profile", issues:"issues", issue:"issues", raise:"issues", audits:"audits", auditv:"audits", dashboard:"dashboard", avail: isOutletRole()? "avail" : "home"}[page]||"home";
+  const section={history:"history", profile:"profile", issues:"issues", issue:"issues", raise:"issues", audits:"dashboard", auditv:"dashboard", dashboard:"dashboard", avail: isOutletRole()? "avail" : "home"}[page]||"home";
   const cur= (role()==="am" && section==="issues")? "home" : (page==="auditv" && role()==="am")? "history" : section;
-  const t=(id,label,ic)=>h("button",{class:"tab", "aria-current":cur===id?"page":null, onclick:()=>go(id)}, icon(ic), label);
-  const tabs= isFrontend()? [t("home","Home","home"), t("dashboard","Dashboard","scorecard"), t("audits","Audits","visit"), t("issues","Tickets","ticket"), t("profile","Profile","user")]
+  const dot=(isFrontend()||isLead()) && aud.list && audAlerts().news.length;   // new audits since last looked
+  const t=(id,label,ic)=>h("button",{class:"tab", "aria-current":cur===id?"page":null, onclick:()=>go(id)}, icon(ic), label, id==="dashboard"&&dot? h("span",{class:"tab-dot", "aria-label":"new audits"}) : null);
+  const tabs= isFrontend()? [t("home","Home","home"), t("dashboard","Audits","visit"), t("issues","Tickets","ticket"), t("profile","Profile","user")]
     : isBackend()? [t("home","Home","home"), t("issues","Tickets","ticket"), t("profile","Profile","user")]
     : isOutletRole()? [t("home","Home","home"), t("avail","Availability","check"), t("profile","Profile","user")]
-    : isLead()? [t("home","Home","home"), t("dashboard","Team","scorecard"), t("audits","Audits","visit"), t("issues","Tickets","ticket"), t("profile","Profile","user")]
+    : isLead()? [t("home","Home","home"), t("dashboard","Team audits","visit"), t("issues","Tickets","ticket"), t("profile","Profile","user")]
     : [t("home","Home","home"), t("history","History","history"), t("profile","Profile","user")];
   $("tabbarIn").style.gridTemplateColumns="repeat("+tabs.length+",1fr)";
   $("tabbarIn").replaceChildren(...tabs);
@@ -928,6 +955,15 @@ function loadWeek(){
 }
 // POC home. Frontend POCs: every AM's audits and tickets at a glance. Backend POCs: the ticket queue.
 function statBox(value, label, cls){ return h("div",null, h("b",{class:cls||"", text:value}), h("span",{text:label})); }
+/** The one Audits tile (Frontend POCs, AM Leads): new audits and people on site show on it. */
+function audTile(primary){
+  const al=aud.list? audAlerts() : null, bits=[];
+  if(al && al.news.length) bits.push(plural(al.news.length,"new audit"));
+  if(al && al.live.length) bits.push(al.live.length+" on site now");
+  const el=tile("visit", isLead()? "Team audits" : "Audits", bits.length? bits.join(" · ") : "Numbers, area managers and every report", ()=>{ dash.tab="overview"; go("dashboard"); }, primary, primary? null : "mint");
+  if(al && al.news.length) el.querySelector(".tile-ic").append(h("span",{class:"badge", text:al.news.length>9?"9+":String(al.news.length)}));
+  return el;
+}
 function renderPocHome(){
   const first=(S.me||"").split(" ")[0], fe=isFrontend();
   const w=h("div",{class:"wrap slide"});
@@ -937,13 +973,11 @@ function renderPocHome(){
     h("span",{class:"hp soft", text: fe? (S.brand && S.brand!=="All"? S.brand : "All brands") : "Every ticket"})]);
   if(fe){
     if(can("scorecard")) loadPay(false);   // fetch the Scorecard now, so it's ready when the tile is tapped
-    const vl=aud.list;
     // Audit numbers, "On site now" and "Needs attention" are in the Audit dashboard, not on Home (3 Dec 2026).
     w.append(hero); { const ic=installCard(renderHome); if(ic) w.append(ic); }
     w.append(h("p",{class:"sec-t", text:"What do you want to do?"}), h("div",{class:"tiles grid2"},
-      tile("visit","Reporting and Audit", vl? plural(vl.length,"audit")+" from all area managers" : "All area managers' audits", ()=>go("audits"), true),
+      audTile(true),
       tile("ticket","Tickets", iss.list? plural(open.length,"open ticket")+(late.length? ", "+late.length+" overdue" : "") : "Every ticket raised", ()=>{ iss.filter="open"; iss.type=""; iss.late=false; go("issues"); }, false, "amber"),
-      tile("scorecard","Audit dashboard","Audits, scores, who needs attention and trends", ()=>go("dashboard"), false, "mint"),
       can("scorecard")? tile("trophy","Scorecard","Area manager pay in 10-day cycles", ()=>go("payscore"), false, "amber") : soonTile(),
       can("availability")? tile("store","Availability", availSummary(), ()=>go("avail"), false, "mint") : null,
       can("roster")? tile("team","Manpower", rosterSummary(), ()=>go("staff"), false, "violet") : null));
@@ -984,15 +1018,15 @@ function renderPocHome(){
     const team=(S.team||[]).filter(n=>n!==S.me);
     w.append(h("p",{class:"sec-t", text:"My team"+(team.length? " · "+team.join(", ") : "")}),
       h("div",{class:"tiles grid2"},
-        tile("scorecard","Team audit dashboard","Audits vs target, scores and overdue tickets", ()=>go("dashboard"), false, "mint"),
-        tile("visit","Team audits","Every audit by your team, with photos", ()=>{ aud.q=""; aud.filter="all"; go("audits"); }, false),
+        audTile(false),
         tile("ticket","Team tickets","Tickets raised by your team", ()=>{ iss.filter="open"; iss.type=""; iss.late=false; go("issues"); }, false, "amber")));
   }
   $("app").replaceChildren(w);
   if(navigator.onLine && !iss.list) loadIssues(false);
+  if(isLead() && navigator.onLine && !aud.list && !aud.loading) loadAudits(false);
 }
 /* ---------- Dashboard (Frontend POCs): problems first, then numbers ---------- */
-let dash={data:null, loading:false, err:null, period:"week", stack:"All stacks", at:0};
+let dash={data:null, loading:false, err:null, period:"week", stack:"All stacks", at:0, tab:"overview", ntf:false};
 const bandCls=s=> s==null? "" : s>=85? "sc-g" : s>=70? "sc-a" : "sc-r";
 const bandPill=s=> s==null? "" : s>=85? "green" : s>=70? "amber" : "red";
 function loadDash(force){
@@ -1006,58 +1040,118 @@ function loadDash(force){
     .catch(e=>{ dash.err= navigator.onLine? e.message : "You're offline. The dashboard shows when you have signal."; })
     .finally(()=>{ dash.loading=false; if(page==="dashboard") keepScroll(renderDashboard); });
 }
-function setDash(k,v){ if(dash[k]===v) return; dash[k]=v; dash.data=null; loadDash(true); renderDashboard(); }
+function setDash(k,v){ if(dash[k]===v) return; dash[k]=v; dash.data=null; loadDash(true); keepScroll(renderDashboard); }
+/* One Audits screen for Frontend POCs and AM Leads (3 Dec 2026): Overview, Area managers and All audits in one place,
+   with drop-down filters and a bell for new audits, people on site now and low scores. */
+const AUD_SEEN="kv-aud-seen";
+function audSeen(){ let v=0; try{ v=+localStorage.getItem(AUD_SEEN)||0; if(!v){ v=Date.now(); localStorage.setItem(AUD_SEEN,String(v)); } }catch(e){ v=Date.now(); } return v; }
+function markAudSeen(){ try{ localStorage.setItem(AUD_SEEN,String(Date.now())); }catch(e){} }
+const audAt=v=> v.checkOutAt||v.checkInAt||0;
+function audScope(){ const mine=S.brand && S.brand!=="All"? S.brand : "", st=dash.stack!=="All stacks"? dash.stack : "";
+  return (aud.list||[]).filter(v=>(!mine || !v.stack || sameBrand(v.stack, mine)) && (!st || !v.stack || sameBrand(v.stack, st))); }
+function audAlerts(){ const seen=audSeen(), list=audScope(), news=list.filter(v=>v.status==="submitted" && audAt(v)>seen);
+  return {news, live:list.filter(onSiteNow), low:news.filter(v=>v.score!==""&&+v.score<70)}; }
+function periodRange(p){
+  const now=new Date(), d0=new Date(now.getFullYear(),now.getMonth(),now.getDate()), mon=new Date(d0.getFullYear(),d0.getMonth(),d0.getDate()-((d0.getDay()+6)%7));
+  if(p==="month") return [new Date(now.getFullYear(),now.getMonth(),1).getTime(), new Date(now.getFullYear(),now.getMonth()+1,1).getTime()];
+  const f= p==="lastweek"? new Date(mon.getFullYear(),mon.getMonth(),mon.getDate()-7).getTime() : mon.getTime();
+  return [f, new Date(new Date(f).getFullYear(),new Date(f).getMonth(),new Date(f).getDate()+7).getTime()];
+}
+function dashTab(t){ if(t==="audits" && dash.tab!=="audits"){ dash.prevSeen=audSeen(); markAudSeen(); } dash.tab=t; }
+function pick(label, value, options, onchange){
+  return h("label",{class:"pick"}, h("span",{text:label}),
+    h("select",{class:"field", onchange:e=>onchange(e.target.value)}, ...options.map(([v,l])=>h("option",{value:v, selected:v===value||null}, l))));
+}
+function audCard(v, isNew){
+  const sc=v.status==="submitted"&&v.score!==""? +v.score : null, band= sc==null? (onSiteNow(v)? "high" : "low") : sc>=85? "ok" : sc>=70? "medium" : "high";
+  return h("button",{class:"icard pri-"+band, onclick:()=>openAudit(v,"dashboard")},
+    h("div",{class:"icard-top"}, h("b",{text:v.kitchen+" · "+v.city}),
+      v.status==="submitted"? h("span",{class:"pill "+scoreClass(v.score), text:v.score===""?"—":v.score+"%"}) : h("span",{class:"pill "+(onSiteNow(v)?"blue":""), text:onSiteNow(v)?"On site": v.status==="in_progress"? "Closing (4 h+)" : v.status==="expired"? "Expired (4 h)" : String(v.status).replace("_"," ")})),
+    (isNew||v.fails||v.flags)? h("div",{class:"icard-meta", style:"margin-top:8px"}, isNew? h("span",{class:"pill blue", text:"New"}) : null, v.fails? h("span",{class:"pill red", text:plural(+v.fails,"fail")}) : null, v.flags? h("span",{class:"pill amber", text:v.flags}) : null) : null,
+    h("div",{class:"icard-foot"}, h("span",null, icon("user"), v.am+(v.stack? " · "+v.stack : "")),
+      h("span",null, icon("history"), fmtDT(v.checkInAt)+(v.minutes!==""&&v.minutes!=null? " · "+v.minutes+" min" : ""))));
+}
+function ntfPanel(al){
+  const p=h("section",{class:"card ntf"}, h("div",{class:"card-h", style:"justify-content:space-between"}, h("h2",{text:"Notifications"}),
+    al.news.length? h("button",{class:"btn small ghost", onclick:()=>{ markAudSeen(); dash.ntf=false; keepScroll(renderDashboard); }}, "Mark all read") : null));
+  const sec=(title, ic, cls, list, sub)=>{ if(!list.length) return;
+    p.append(h("p",{class:"ntf-t"}, h("span",{class:"tile-ic "+cls}, icon(ic)), title+" · "+list.length));
+    list.slice(0,6).forEach(v=>p.append(h("button",{class:"mini", onclick:()=>openAudit(v,"dashboard")}, h("b",{text:v.am}), h("span",{text:sub(v)})))); };
+  sec("New audits", "visit", "mint", al.news.filter(v=>!(v.score!==""&&+v.score<70)), v=>v.kitchen+" · "+(v.score===""?"—":v.score+"%")+" · "+fmtDT(audAt(v)));
+  sec("Low scores (under 70%)", "alert", "red", al.low, v=>v.kitchen+" · "+v.score+"% · "+fmtDT(audAt(v)));
+  sec("On site now", "pin", "", al.live, v=>v.kitchen+" · since "+fmtT(v.checkInAt));
+  if(!al.news.length && !al.live.length) p.append(h("p",{class:"small muted", style:"margin:6px 0 0", text:"Nothing new. New audits, low scores and people on site show here."}));
+  return p;
+}
 function renderDashboard(){
   if(S.brand && S.brand!=="All" && dash.stack!==S.brand){ dash.stack=S.brand; dash.data=null; }   // a brand's Frontend POC: their brand only
+  if(!dash.tab) dash.tab="overview";
   loadDash(false);
-  const d=dash.data, w=h("div",{class:"wrap slide"});
-  w.append(pageHead(isLead()? "Team audit dashboard" : "Audit dashboard", "Audits done vs target, scores, and who needs attention.",
-    h("button",{class:"btn small ghost", "aria-label":"Refresh", onclick:()=>{ dash.data=null; loadDash(true); renderDashboard(); }}, icon("refresh"))));
-  w.append(h("div",{class:"seg", role:"tablist"}, ...[["week","This week"],["lastweek","Last week"],["month","This month"]].map(([k,l])=>
-    h("button",{role:"tab", "aria-selected":String(dash.period===k), onclick:()=>setDash("period",k)}, l))));
-  // A brand's Frontend POC sees only their brand (the server enforces it too); "All" POCs can switch brands.
+  if(!aud.list && navigator.onLine && !aud.loading) loadAudits(false);
+  const d=dash.data, w=h("div",{class:"wrap slide"}), al=audAlerts(), nb=al.news.length+al.live.length;
+  const acts=h("div",{class:"phead-acts"},
+    h("button",{class:"btn small ghost bell"+(dash.ntf?" on":""), "aria-label":"Notifications"+(nb?" ("+nb+")":""), "aria-expanded":String(!!dash.ntf), onclick:()=>{ dash.ntf=!dash.ntf; keepScroll(renderDashboard); }}, icon("bell"), nb? h("span",{class:"badge", text:nb>9?"9+":String(nb)}) : null),
+    h("button",{class:"btn small ghost", "aria-label":"Refresh", onclick:()=>{ dash.data=null; loadDash(true); loadAudits(true); renderDashboard(); }}, icon("refresh")));
+  w.append(pageHead(isLead()? "Team audits" : "Audits", "Audit numbers, area managers and every report in one place.", acts));
+  if(dash.ntf) w.append(ntfPanel(al));
+  // Filters: period and brand
   const mine=S.brand && S.brand!=="All"? S.brand : "";
   const stacks= mine? [mine] : ["All stacks"].concat(d? d.stacks : BRANDS.map(s=>s.name));
-  if(stacks.length>1) w.append(h("div",{class:"chips scroll", style:"margin-top:10px", role:"radiogroup", "aria-label":"Stack"}, ...stacks.map(s=>
-    h("button",{class:"chip", role:"radio", "aria-checked":String(dash.stack===s), onclick:()=>setDash("stack",s)}, s))));
+  w.append(h("div",{class:"fbar"},
+    pick("Period", dash.period, [["week","This week"],["lastweek","Last week"],["month","This month"]], v=>setDash("period",v)),
+    stacks.length>1? pick("Brand", dash.stack, stacks.map(s=>[s, s==="All stacks"? "All brands" : s]), v=>setDash("stack",v)) : null));
+  // Layers
+  const [p0,p1]=periodRange(dash.period), inPer=v=>{ const t=v.checkInAt||0; return t>=p0 && t<p1; };
+  const plist=audScope().filter(inPer);
+  w.append(h("div",{class:"seg seg-ic", role:"tablist"}, ...[["overview","Overview","scorecard"],["ams","Area managers","team"],["audits","Audits","visit"]].map(([k,l,ic])=>
+    h("button",{role:"tab", "aria-selected":String(dash.tab===k), onclick:()=>{ dashTab(k); renderDashboard(); window.scrollTo(0,0); }}, icon(ic), h("span",{text:l+(k==="audits"&&aud.list? " · "+plist.length : "")})))));
+  if(dash.tab==="audits"){ dashAudits(w, plist); $("app").replaceChildren(w); return; }
   if(dash.err){ w.append(h("p",{class:"err", style:"margin-top:12px", text:dash.err})); $("app").replaceChildren(w); return; }
   if(!d){ w.append(h("p",{class:"empty", text:"Loading…"})); $("app").replaceChildren(w); return; }
-  const k=d.kpi;
-  // 0. On site now (moved here from Home): audits open right now, from the audits list
-  if(!aud.list && navigator.onLine && !aud.loading) loadAudits(false);
-  const live=(aud.list||[]).filter(onSiteNow).filter(v=>!mine || !v.stack || sameBrand(v.stack, mine));
-  if(live.length) w.append(h("section",{class:"card"}, h("div",{class:"card-h"}, h("span",{class:"dot-live"}), h("h2",{text:"On site now · "+live.length})),
-    ...live.slice(0,8).map(v=>h("button",{class:"mini", onclick:()=>openAudit(v)}, h("b",{text:v.am}), h("span",{text:v.kitchen+" · since "+fmtT(v.checkInAt)})))));
-  // 1. Needs attention
-  const openAm=name=>{ aud.q=name; aud.filter="all"; go("audits"); };
-  const att=h("section",{class:"card"}, h("div",{class:"card-h", style:"margin-bottom:4px"}, h("span",{class:"tile-ic"+(d.attention.length?" amber":" mint"), style:"width:34px;height:34px;border-radius:10px"}, icon(d.attention.length?"alert":"check")),
-    h("h2",{text: d.attention.length? "Needs attention" : "All good"})));
-  // Tickets live in the Tickets tab only (3 Dec 2026): ticket items are left out here.
-  const attn=d.attention.filter(a=>!a.ticket && !a.late && a.kind!=="overdue");
-  att.replaceChildren(h("div",{class:"card-h", style:"margin-bottom:4px"}, h("span",{class:"tile-ic"+(attn.length?" amber":" mint"), style:"width:34px;height:34px;border-radius:10px"}, icon(attn.length?"alert":"check")),
-    h("h2",{text: attn.length? "Needs attention" : "All good"})));
-  if(!attn.length) att.append(h("p",{class:"small muted", style:"margin:6px 0 0", text:"No low scores or missed audits."}));
-  attn.forEach(a=>{
-    const red= a.kind==="overdue"||a.kind==="low";
-    const tap= a.ticket? ()=>{ curIssue=a.ticket; rv=null; go("issue"); }
-      : a.am? ()=>openAm(a.am)
-      : a.late? ()=>{ iss.filter="open"; iss.type=""; iss.late=true; go("issues"); }
-      : ()=>{ const el=$("dashAms"); if(el) el.scrollIntoView({behavior:"smooth", block:"start"}); };
-    att.append(h("button",{class:"att"+(red?" red":""), onclick:tap}, h("div",null, h("b",{text:a.title}), h("span",{text:a.sub})), icon("chev")));
-  });
-  // 2. Numbers (shown before "Needs attention"; everything that used to be on Home is here)
-  const pct= k.targetTotal? Math.round(100*k.audits/k.targetTotal) : null;
-  const box=(val,label,note,cls,onclick)=>h(onclick?"button":"div",{onclick},h("b",{class:cls||""}, ...[].concat(val)), h("span",{text:label}), note? h("em",{class:note.cls||"", text:note.t}) : null);
+  const openAm=name=>{ aud.am=name; aud.filter="all"; aud.q=""; dashTab("audits"); renderDashboard(); window.scrollTo(0,0); };
+  if(dash.tab==="ams"){ dashAms(w, d, openAm); $("app").replaceChildren(w); return; }
+  // Overview
+  const k=d.kpi, pct= k.targetTotal? Math.round(100*k.audits/k.targetTotal) : null;
+  const toAud=f=>()=>{ aud.filter=f; aud.am=""; aud.city=""; dashTab("audits"); renderDashboard(); window.scrollTo(0,0); };
   w.append(h("div",{class:"sumgrid"},
-    sumRow([[k.audits+" / "+k.targetTotal, "audits"+(pct!=null? " · "+pct+"% of target" : ""), pct!=null&&pct>=100? "green" : "blue"],
+    sumRow([[k.audits+" / "+k.targetTotal, "audits"+(pct!=null? " · "+pct+"% of target" : ""), pct!=null&&pct>=100? "green" : "blue", toAud("submitted")],
       [k.avg==null?"—":k.avg+"%", "average score", k.avg==null? "" : k.avg>=85? "green" : k.avg>=70? "amber" : "red"]]),
-    sumRow([[String(k.flagged), "flagged audits", k.flagged?"amber":""], [String(k.onSite), "on site now", k.onSite?"green":""]])));
+    sumRow([[String(k.flagged), "flagged audits", k.flagged?"amber":"", toAud("flagged")], [String(k.onSite), "on site now", k.onSite?"green":"", toAud("live")]])));
+  if(al.live.length) w.append(h("section",{class:"card"}, h("div",{class:"card-h"}, h("span",{class:"dot-live"}), h("h2",{text:"On site now · "+al.live.length})),
+    ...al.live.slice(0,8).map(v=>h("button",{class:"mini", onclick:()=>openAudit(v,"dashboard")}, h("b",{text:v.am}), h("span",{text:v.kitchen+" · since "+fmtT(v.checkInAt)})))));
+  // Needs attention (tickets are in the Tickets tab)
+  const attn=d.attention.filter(a=>!a.ticket && !a.late && a.kind!=="overdue");
+  const att=h("section",{class:"card"}, h("div",{class:"card-h", style:"margin-bottom:4px"}, h("span",{class:"tile-ic"+(attn.length?" amber":" mint"), style:"width:34px;height:34px;border-radius:10px"}, icon(attn.length?"alert":"check")),
+    h("h2",{text: attn.length? "Needs attention · "+attn.length : "All good"})));
+  if(!attn.length) att.append(h("p",{class:"small muted", style:"margin:6px 0 0", text:"No low scores or missed audits."}));
+  attn.forEach(a=>att.append(h("button",{class:"att"+(a.kind==="low"?" red":""), onclick: a.am? ()=>openAm(a.am) : ()=>{ dashTab("ams"); renderDashboard(); window.scrollTo(0,0); }},
+    h("div",null, h("b",{text:a.title}), h("span",{text:a.sub})), icon("chev"))));
   w.append(att);
-  // 3. Area managers: fewest audits first
-  const am=h("section",{class:"card", id:"dashAms"}, h("div",{class:"card-h", style:"margin-bottom:4px; justify-content:space-between"}, h("h2",{text:"Area managers"}),
-    h("span",{class:"tiny muted", text:"target "+d.target+" · "+d.expected+" by now"})));
-  if(!d.ams.length) am.append(h("p",{class:"small muted", text:"No active area managers for this stack."}));
-  (dash.allAms? d.ams : d.ams.slice(0,8)).forEach(x=>{
+  // Section scores for the period (from the audits themselves)
+  const done=plist.filter(v=>v.status==="submitted");
+  const avgOf=f=>{ const x=done.map(v=>v[f]).filter(s=>s!==""&&s!=null&&!isNaN(+s)); return x.length? Math.round(x.reduce((s,y)=>s+ +y,0)/x.length) : null; };
+  const secs=[["Hygiene","H"],["Product","P"],["People","O"]].map(([l,f])=>[l,avgOf(f)]);
+  if(done.length) w.append(h("section",{class:"card"}, h("h3",{text:"Average score by section"}),
+    ...secs.map(([l,s])=>h("div",{class:"secbar"}, h("span",{text:l}), h("div",{class:"robar-track"}, h("i",{class:(s==null?"":s>=85?"green":s>=70?"amber":"red"), style:"width:"+(s||0)+"%"})), h("b",{class:bandCls(s), text:s==null?"—":s+"%"}))),
+    h("p",{class:"tiny muted", style:"margin:6px 0 0", text:"From "+plural(done.length,"audit")+" in this period."})));
+  // Trend
+  const tr=h("div",{class:"trend"}, ...d.trend.map(t=>h("div",null, h("b",{class:bandCls(t.avg), style:"font-size:12px", text:t.avg==null?"—":t.avg+"%"}),
+    h("i",{style:"height:"+(t.avg==null?2:Math.max(6,t.avg))+"%; background:"+(t.avg==null?"var(--line)": t.avg>=85?"var(--pass)": t.avg>=70?"#E0A100":"var(--fail)")}),
+    h("span",{text:new Date(t.from).toLocaleDateString("en-IN",{day:"numeric", month:"short"})}))));
+  w.append(h("section",{class:"card"}, h("h3",{text:"Average score · last 4 weeks"}), tr, h("p",{class:"tiny muted", style:"margin:6px 0 0", text:"Each bar is a week starting Monday. Green 85+, amber 70–84, red under 70."})));
+  w.append(h("p",{class:"tiny muted", style:"text-align:center", text:"Updated "+fmtT(dash.at)+" · target "+d.perWeek+" audits per area manager per week"}));
+  $("app").replaceChildren(w);
+}
+function dashAms(w, d, openAm){
+  const sort=dash.amSort||"fewest";
+  const list=d.ams.slice().sort(sort==="score"? (a,b)=>(a.score==null?999:a.score)-(b.score==null?999:b.score) : sort==="name"? (a,b)=>a.name.localeCompare(b.name) : (a,b)=>a.audits-b.audits);
+  w.append(h("div",{class:"fbar"}, pick("Sort by", sort, [["fewest","Fewest audits first"],["score","Lowest score first"],["name","Name A–Z"]], v=>{ dash.amSort=v; keepScroll(renderDashboard); })));
+  const behind=d.ams.filter(x=>x.audits<d.expected).length;
+  w.append(sumRow([[String(d.ams.length), "area managers", "blue"], [String(behind), "behind target", behind?"amber":"green"], [String(d.target), "target each", ""]]));
+  const am=h("section",{class:"card"}, h("div",{class:"card-h", style:"margin-bottom:4px; justify-content:space-between"}, h("h2",{text:"Area managers"}),
+    h("span",{class:"tiny muted", text:d.expected+" due by now"})));
+  if(!list.length) am.append(h("p",{class:"small muted", text:"No active area managers for this brand."}));
+  list.forEach(x=>{
     const f=Math.min(1, d.target? x.audits/d.target : 0), col= x.audits>=d.expected? "var(--pass)" : x.audits>0? "#E0A100" : "var(--fail)";
     const idle=!x.last || x.last < Date.now()-7*86400000;
     am.append(h("button",{class:"amrow", onclick:()=>openAm(x.name)},
@@ -1065,16 +1159,26 @@ function renderDashboard(){
       h("div",null, h("div",{class:"meter"}, h("i",{style:"width:"+Math.round(f*100)+"%; background:"+col})), h("small",{style:"text-align:right; margin-top:3px", text:x.audits+" / "+d.target})),
       h("span",{class:"pill "+bandPill(x.score), style:"justify-self:end", text:x.score==null?"—":x.score+"%"})));
   });
-  if(d.ams.length>8) am.append(h("button",{class:"btn small ghost block", style:"margin-top:8px", onclick:()=>{ dash.allAms=!dash.allAms; keepScroll(renderDashboard); }},
-    dash.allAms? "Show fewer" : "Show all "+d.ams.length+" area managers"));
+  am.append(h("p",{class:"tiny muted", style:"margin:8px 0 0", text:"Tap a name to see their audits."}));
   w.append(am);
-  // 4. Score trend (last 4 weeks) and open tickets by type
-  const tr=h("div",{class:"trend"}, ...d.trend.map(t=>h("div",null, h("b",{class:bandCls(t.avg), style:"font-size:12px", text:t.avg==null?"—":t.avg+"%"}),
-    h("i",{style:"height:"+(t.avg==null?2:Math.max(6,t.avg))+"%; background:"+(t.avg==null?"var(--line)": t.avg>=85?"var(--pass)": t.avg>=70?"#E0A100":"var(--fail)")}),
-    h("span",{text:new Date(t.from).toLocaleDateString("en-IN",{day:"numeric", month:"short"})}))));
-  w.append(h("section",{class:"card"}, h("h3",{text:"Average score · last 4 weeks"}), tr, h("p",{class:"tiny muted", style:"margin:6px 0 0", text:"Each bar is a week starting Monday. Green 85+, amber 70–84, red under 70."})));
-  w.append(h("p",{class:"tiny muted", style:"text-align:center", text:"Updated "+fmtT(dash.at)+" · target "+d.perWeek+" audits per area manager per week"}));
-  $("app").replaceChildren(w);
+}
+function dashAudits(w, plist){
+  if(aud.err){ w.append(h("p",{class:"err", style:"margin-top:12px", text:aud.err})); return; }
+  if(!aud.list){ w.append(h("p",{class:"empty", text:"Loading…"})); return; }
+  const q=aud.q.trim().toLowerCase(), seen=dash.prevSeen||audSeen();
+  const groups={all:x=>true, submitted:x=>x.status==="submitted", live:onSiteNow, flagged:x=>x.status==="submitted"&&(x.flags||(x.score!==""&&+x.score<80))};
+  const ams=[...new Set(plist.map(v=>v.am))].sort(), cities=[...new Set(plist.map(v=>v.city).filter(Boolean))].sort();
+  w.append(h("input",{class:"field", type:"search", style:"margin-top:12px", value:aud.q, placeholder:"Search kitchen, area manager or city", oninput:e=>{ aud.q=e.target.value; keepScroll(renderDashboard); const f=document.querySelector('input[type=search]'); if(f){ f.focus(); f.setSelectionRange(f.value.length,f.value.length); } }}));
+  w.append(h("div",{class:"fbar three"},
+    pick("Status", aud.filter, [["all","All"],["submitted","Done"],["live","On site now"],["flagged","Needs attention"]], v=>{ aud.filter=v; keepScroll(renderDashboard); }),
+    pick("Area manager", aud.am||"", [["","Everyone"]].concat(ams.map(n=>[n,n])), v=>{ aud.am=v; keepScroll(renderDashboard); }),
+    pick("City", aud.city||"", [["","All cities"]].concat(cities.map(c=>[c,c])), v=>{ aud.city=v; keepScroll(renderDashboard); })));
+  const rows=plist.filter(groups[aud.filter]).filter(v=>(!aud.am || v.am===aud.am) && (!aud.city || v.city===aud.city) && (!q || (v.am+" "+v.kitchen+" "+v.city+" "+(v.stack||"")).toLowerCase().includes(q)));
+  const any=aud.filter!=="all"||aud.am||aud.city||q;
+  w.append(h("div",{class:"listhead"}, h("span",{class:"small muted", text:plural(rows.length,"audit")+(any? " match" : " in this period")}),
+    any? h("button",{class:"btn small ghost", onclick:()=>{ aud.filter="all"; aud.am=""; aud.city=""; aud.q=""; keepScroll(renderDashboard); }}, "Clear filters") : null));
+  if(!rows.length) w.append(h("p",{class:"empty", text:"No audits match. Try another period or clear the filters."}));
+  else w.append(h("div",{class:"hlist"}, ...rows.slice(0,150).map(v=>audCard(v, v.status==="submitted" && audAt(v)>seen))));
 }
 
 /* ---------- Scorecard (Frontend POCs only): area manager pay in 10-day cycles ---------- */
@@ -1166,6 +1270,13 @@ function renderPayAm(){
       return h("tr",null, h("td",null, k.label, h("br"), h("span",{class:"tiny muted", text:wt? "weight "+Math.round(wt*1000)/10+"%" : "paused (0%)"})),
         h("td",{text: withV.length? hit+" of "+withV.length : "—"}),
         h("td",null, av===""||av==null? "—" : h("span",{class:"pill "+impCls(av), text:pctS(av)})));
+    });
+    // The AM's own KPIs (Audits: done vs 5 a week), not per outlet
+    (d.amKpis||[]).forEach(k=>{
+      const wt=d.weights[k.id], av=c.avg? c.avg[k.id] : "", au=c.audits;
+      rows.push(h("tr",null, h("td",null, k.label, h("br"), h("span",{class:"tiny muted", text:"weight "+Math.round(wt*1000)/10+"%"})),
+        h("td",{text: au? au.done+" of "+au.target+" done" : "—"}),
+        h("td",null, av===""||av==null? "—" : h("span",{class:"pill "+impCls(av), text:pctS(av)}))));
     });
     kp.append(h("table",{class:"ktab"}, h("tr",null, h("th",{text:"KPI"}), h("th",{text:"Outlets at target"}), h("th",{text:"Avg impact"})), ...rows),
       h("p",{class:"small", style:"margin:10px 0 0"}, "Cycle impact ", h("b",{text:pctS(c.impact)}), c.raw!=null&&Math.abs(c.raw-c.impact)>1e-9? " (capped from "+pctS(c.raw)+")" : "", " · cycle Ops360 variable ", h("b",{text:dInr(cycChange(a,c))})));
@@ -1805,47 +1916,20 @@ async function renderHistory(){
   }catch(e){ w.lastChild.textContent= navigator.onLine? e.message : "You're offline. Your visit history shows when you have signal."; }
 }
 /* ---------- Reporting and Audit for Frontend POCs: every AM's audits, and any audit in full ---------- */
-let aud = {list:null, loading:false, err:null, filter:"all", q:""};
+let aud = {list:null, loading:false, err:null, filter:"all", q:"", am:"", city:""};
 let curAud = null, audBack = "audits";   // audit being viewed, and where Back goes
 function loadAudits(force){
   if(aud.loading || (aud.list && !force)) return;
   if(!aud.list) aud.list=cacheGet("aud");
   aud.loading=true; aud.err=null;
-  call("allVisits", S.auth).then(l=>{ aud.list=l; cacheSet("aud", l); }).catch(e=>{ aud.err= navigator.onLine? e.message : "You're offline. Audits show when you have signal."; })
-    .finally(()=>{ aud.loading=false; if(page==="audits") renderAudits(); else if(page==="dashboard") keepScroll(renderDashboard); else if(page==="home" && isFrontend()) keepScroll(renderHome); });
+  const before=aud.list? new Set(aud.list.filter(v=>v.status==="submitted").map(v=>v.id)) : null;
+  call("allVisits", S.auth).then(l=>{ aud.list=l; cacheSet("aud", l);
+    if(before){ const n=l.filter(v=>v.status==="submitted" && !before.has(v.id)).length; if(n) toast(plural(n,"new audit")+" just came in. See the bell on Audits."); } }).catch(e=>{ aud.err= navigator.onLine? e.message : "You're offline. Audits show when you have signal."; })
+    .finally(()=>{ aud.loading=false; if(page==="dashboard") keepScroll(renderDashboard); else if(page==="home" && (isFrontend()||isLead())) keepScroll(renderHome); nav(); });
 }
 const scoreClass=s=> s===""||s==null? "" : +s<70? "red" : +s>=90? "green" : "blue";
-function renderAudits(){
-  loadAudits(false);
-  const w=h("div",{class:"wrap slide"});
-  w.append(pageHead(isLead()? "Team audits" : "All audits", "Every audit with its score and photos. Tap one to see the full report.",
-    h("button",{class:"btn small ghost", "aria-label":"Refresh", onclick:()=>{ aud.list=null; loadAudits(true); renderAudits(); }}, icon("refresh"))));
-  const all=aud.list||[];
-  const q=aud.q.trim().toLowerCase();
-  const match=v=>!q || (v.am+" "+v.kitchen+" "+v.city+" "+(v.stack||"")).toLowerCase().includes(q);
-  const groups={all:x=>true, submitted:x=>x.status==="submitted", live:onSiteNow, flagged:x=>x.status==="submitted"&&(x.flags||(x.score!==""&&+x.score<80))};
-  const cnt=k=>all.filter(groups[k]).filter(match).length;
-  w.append(h("input",{class:"field", type:"search", style:"margin-top:12px", value:aud.q, placeholder:"Search area manager, kitchen or city", oninput:e=>{ aud.q=e.target.value; keepScroll(renderAudits); const f=document.querySelector('input[type=search]'); if(f){ f.focus(); f.setSelectionRange(f.value.length,f.value.length); } }}));
-  w.append(h("div",{class:"seg", style:"grid-template-columns:repeat(4,1fr)", role:"tablist"}, ...[["all","All"],["submitted","Done"],["live","On site"],["flagged","Attention"]].map(([k,l])=>
-    h("button",{role:"tab", "aria-selected":String(aud.filter===k), onclick:()=>{ aud.filter=k; renderAudits(); }}, l+(aud.list? " · "+cnt(k) : "")))));
-  if(aud.err) w.append(h("p",{class:"err", style:"margin-top:12px", text:aud.err}));
-  else if(!aud.list) w.append(h("p",{class:"empty", text:"Loading…"}));
-  else {
-    const rows=all.filter(groups[aud.filter]).filter(match);
-    if(!rows.length) w.append(h("p",{class:"empty", text:"No audits match."}));
-    else w.append(h("div",{class:"hlist"}, ...rows.slice(0,150).map(v=>{
-      const sc=v.status==="submitted"&&v.score!==""? +v.score : null, band= sc==null? (onSiteNow(v)? "high" : "low") : sc>=85? "ok" : sc>=70? "medium" : "high";
-      return h("button",{class:"icard pri-"+band, onclick:()=>openAudit(v,"audits")},
-      h("div",{class:"icard-top"}, h("b",{text:v.kitchen+" · "+v.city}),
-        v.status==="submitted"? h("span",{class:"pill "+scoreClass(v.score), text:v.score===""?"—":v.score+"%"}) : h("span",{class:"pill "+(onSiteNow(v)?"blue":""), text:onSiteNow(v)?"On site": v.status==="in_progress"? "Closing (4 h+)" : v.status==="expired"? "Expired (4 h)" : String(v.status).replace("_"," ")})),
-      (v.fails||v.flags)? h("div",{class:"icard-meta", style:"margin-top:8px"}, v.fails? h("span",{class:"pill red", text:plural(+v.fails,"fail")}) : null, v.flags? h("span",{class:"pill amber", text:v.flags}) : null) : null,
-      h("div",{class:"icard-foot"}, h("span",null, icon("user"), v.am+(v.stack? " · "+v.stack : "")),
-        h("span",null, icon("history"), fmtDT(v.checkInAt)+(v.minutes!==""&&v.minutes!=null? " · "+v.minutes+" min" : ""))));
-    })));
-  }
-  $("app").replaceChildren(w);
-}
-function openAudit(v, back){ curAud={summary:v, detail:null, err:null}; audBack=back||(isFrontend()||isLead()?"audits":"history"); go("auditv");
+function renderAudits(){ page="dashboard"; dashTab("audits"); return renderDashboard(); }   // the audits list is the Audits layer of the dashboard (3 Dec 2026)
+function openAudit(v, back){ curAud={summary:v, detail:null, err:null}; audBack=back||(isFrontend()||isLead()?"dashboard":"history"); go("auditv");
   call("visitDetail", S.auth, v.id).then(d=>{ if(curAud && curAud.summary.id===v.id){ curAud.detail=d; if(page==="auditv") renderAuditView(); } })
     .catch(e=>{ if(curAud){ curAud.err= navigator.onLine? e.message : "You're offline. Open it again when you have signal."; if(page==="auditv") renderAuditView(); } }); }
 const RES = {pass:["Pass","green"], fail:["Fail","red"], na:["N/A",""], yes:["Yes","red"], no:["No",""]};
@@ -2178,7 +2262,7 @@ function renderProfile(){
     isOutletRole()? h("section",{class:"card"}, h("h3",{text:"Your access"}),
       h("p",{class:"small muted", style:"margin:6px 0 0", text: role()==="rm"? (S.brand||"")+" · "+(S.outlet||"your outlet")+". You check which items are not live, twice a day (11 AM and 6 PM)." : "Every "+(S.brand||"")+" outlet: availability checks and items not live."}))
     : isPoc()? h("section",{class:"card"}, h("h3",{text:"Your access"}),
-      h("p",{class:"small muted", style:"margin:6px 0 0", text: isFrontend()? "You can see every area manager's Reporting and Audit, the scorecard and all tickets, and update any ticket. Your name is recorded on each update." : "You can see every ticket raised by area managers and update or resolve any of them. Your name is recorded on each update."}))
+      h("p",{class:"small muted", style:"margin:6px 0 0", text: isFrontend()? "You can see every area manager's audits (numbers, people and reports in Audits), the Scorecard and all tickets, and update any ticket. Your name is recorded on each update." : "You can see every ticket raised by area managers and update or resolve any of them. Your name is recorded on each update."}))
     : h("section",{class:"card"}, h("label",{class:"lab", for:"pfBrand"},"Brand"),
       brandSelect("pfBrand", S.brand, e=>{ if(!e.target.value) return; S.brand=e.target.value; if(!S.visit) applyQuestions(); S.remember=Object.assign({}, S.remember, {brand:S.brand}); st=null; save(); tick(); toast("Brand changed to "+S.brand); }),
       h("p",{class:"tiny muted", style:"margin:8px 0 0", text:"Reporting and Audit shows this brand's kitchens first. An audit already in progress keeps its kitchen."})),
