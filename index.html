@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612031951";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612032027";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -903,7 +903,7 @@ async function finishLogin(auth, r, brand){
       S.remember=Object.assign({}, S.remember, auth.tok? {role:auth.role} : {role:auth.role, brand:own? S.brand : brand, name:auth.name});
       av=null;
     } else {
-      if(auth.role==="lead"){ S.team=r.team||[]; dash={data:null, loading:false, err:null, period:"week", stack:brand||"Olio++", at:0}; }
+      if(auth.role==="lead"){ S.team=r.team||[]; dash={data:null, loading:false, err:null, period:"cycle", stack:brand||"Olio++", at:0}; }
       S.auth=auth; S.me=r.name; S.brand=brand; S.remember=Object.assign({}, S.remember, auth.tok? {brand, role:auth.role||"am"} : {name:auth.name, emp:auth.pin, brand, city, role:auth.role||"am"});
       if(!S.visit) applyQuestions();   // the questions for this brand
       if(!S.visit && S.parked && r.active && S.parked.id===r.active.visitId) S.visit=S.parked;
@@ -936,17 +936,17 @@ function soonTile(){
 function tile(ic, title, sub, onclick, accent, tint){
   return h("button",{class:"tile"+(accent?" accent":""), onclick}, h("span",{class:"tile-ic"+(tint?" "+tint:"")}, icon(ic)), h("span",{class:"tile-txt"}, h("b",{text:title}), h("span",{text:sub})), icon("chev"));
 }
-// "This week" numbers for the landing page: submitted visits in the last 7 days and their average score.
+// The AM's own numbers: submitted audits in this pay cycle (26–5, 6–15, 16–25; target 7) and their average score.
 let wk=null;   // {at, visits, avg} kept for 5 minutes
 let wkP=null;   // the request in flight, shared so a redraw doesn't ask the server again
 function loadWeek(){
   if(wk && Date.now()-wk.at<300000) return Promise.resolve(wk);
   if(wkP) return wkP;
   return wkP=call("myVisits", S.auth).finally(()=>{ wkP=null; }).then(rows=>{
-    const since=Date.now()-7*86400000;
+    const since=periodRange("cycle")[0];
     const done=rows.filter(r=>r.status==="submitted" && r.checkInAt>=since);
     const scored=done.filter(r=>r.score!=="" && r.score!=null);
-    wk={at:Date.now(), visits:done.length, avg: scored.length? Math.round(scored.reduce((s,r)=>s+(+r.score),0)/scored.length) : null,
+    wk={at:Date.now(), since:since, visits:done.length, avg: scored.length? Math.round(scored.reduce((s,r)=>s+(+r.score),0)/scored.length) : null,
       flagged: done.filter(r=>r.flags || (r.score!==""&&r.score!=null&&+r.score<80)).length,
       recent: rows.filter(r=>r.status==="submitted").sort((a,b)=>b.checkInAt-a.checkInAt).slice(0,6)};   // for the Audit dashboard
     cacheSet("wk", wk);
@@ -1026,7 +1026,7 @@ function renderPocHome(){
   if(isLead() && navigator.onLine && !aud.list && !aud.loading) loadAudits(false);
 }
 /* ---------- Dashboard (Frontend POCs): problems first, then numbers ---------- */
-let dash={data:null, loading:false, err:null, period:"week", stack:"All stacks", at:0, tab:"overview", ntf:false};
+let dash={data:null, loading:false, err:null, period:"cycle", stack:"All stacks", at:0, tab:"overview", ntf:false};
 const bandCls=s=> s==null? "" : s>=85? "sc-g" : s>=70? "sc-a" : "sc-r";
 const bandPill=s=> s==null? "" : s>=85? "green" : s>=70? "amber" : "red";
 function loadDash(force){
@@ -1051,11 +1051,16 @@ function audScope(){ const mine=S.brand && S.brand!=="All"? S.brand : "", st=das
   return (aud.list||[]).filter(v=>(!mine || !v.stack || sameBrand(v.stack, mine)) && (!st || !v.stack || sameBrand(v.stack, st))); }
 function audAlerts(){ const seen=audSeen(), list=audScope(), news=list.filter(v=>v.status==="submitted" && audAt(v)>seen);
   return {news, live:list.filter(onSiteNow), low:news.filter(v=>v.score!==""&&+v.score<70)}; }
-function periodRange(p){
-  const now=new Date(), d0=new Date(now.getFullYear(),now.getMonth(),now.getDate()), mon=new Date(d0.getFullYear(),d0.getMonth(),d0.getDate()-((d0.getDay()+6)%7));
-  if(p==="month") return [new Date(now.getFullYear(),now.getMonth(),1).getTime(), new Date(now.getFullYear(),now.getMonth()+1,1).getTime()];
-  const f= p==="lastweek"? new Date(mon.getFullYear(),mon.getMonth(),mon.getDate()-7).getTime() : mon.getTime();
-  return [f, new Date(new Date(f).getFullYear(),new Date(f).getMonth(),new Date(f).getDate()+7).getTime()];
+// Pay cycles, the same everywhere (Scorecard too): 26th–5th, 6th–15th, 16th–25th. 7 audits per AM per cycle.
+function cycleOf(d){
+  const y=d.getFullYear(), m=d.getMonth(), x=d.getDate();
+  return x>=26? [new Date(y,m,26), new Date(y,m+1,6)] : x<=5? [new Date(y,m-1,26), new Date(y,m,6)] : x<=15? [new Date(y,m,6), new Date(y,m,16)] : [new Date(y,m,16), new Date(y,m,26)];
+}
+function periodRange(p){   // [from, to) in ms
+  const now=new Date(), d0=new Date(now.getFullYear(),now.getMonth(),now.getDate()), cur=cycleOf(d0);
+  if(p==="month"){ const y=d0.getFullYear(), m=d0.getMonth()+(d0.getDate()>=26?1:0); return [new Date(y,m-1,26).getTime(), new Date(y,m,26).getTime()]; }
+  if(p==="lastcycle"||p==="lastweek"){ const c=cycleOf(new Date(cur[0].getTime()-86400000)); return [c[0].getTime(), c[1].getTime()]; }
+  return [cur[0].getTime(), cur[1].getTime()];
 }
 function dashTab(t){ if(t==="audits" && dash.tab!=="audits"){ dash.prevSeen=audSeen(); markAudSeen(); } dash.tab=t; }
 function pick(label, value, options, onchange){
@@ -1098,7 +1103,7 @@ function renderDashboard(){
   const mine=S.brand && S.brand!=="All"? S.brand : "";
   const stacks= mine? [mine] : ["All stacks"].concat(d? d.stacks : BRANDS.map(s=>s.name));
   w.append(h("div",{class:"fbar"},
-    pick("Period", dash.period, [["week","This week"],["lastweek","Last week"],["month","This month"]], v=>setDash("period",v)),
+    pick("Period", dash.period, [["cycle","This cycle"],["lastcycle","Last cycle"],["month","This pay month"]], v=>setDash("period",v)),
     stacks.length>1? pick("Brand", dash.stack, stacks.map(s=>[s, s==="All stacks"? "All brands" : s]), v=>setDash("stack",v)) : null));
   // Layers
   const [p0,p1]=periodRange(dash.period), inPer=v=>{ const t=v.checkInAt||0; return t>=p0 && t<p1; };
@@ -1137,9 +1142,9 @@ function renderDashboard(){
   // Trend
   const tr=h("div",{class:"trend"}, ...d.trend.map(t=>h("div",null, h("b",{class:bandCls(t.avg), style:"font-size:12px", text:t.avg==null?"—":t.avg+"%"}),
     h("i",{style:"height:"+(t.avg==null?2:Math.max(6,t.avg))+"%; background:"+(t.avg==null?"var(--line)": t.avg>=85?"var(--pass)": t.avg>=70?"#E0A100":"var(--fail)")}),
-    h("span",{text:new Date(t.from).toLocaleDateString("en-IN",{day:"numeric", month:"short"})}))));
-  w.append(h("section",{class:"card"}, h("h3",{text:"Average score · last 4 weeks"}), tr, h("p",{class:"tiny muted", style:"margin:6px 0 0", text:"Each bar is a week starting Monday. Green 85+, amber 70–84, red under 70."})));
-  w.append(h("p",{class:"tiny muted", style:"text-align:center", text:"Updated "+fmtT(dash.at)+" · target "+d.perWeek+" audits per area manager per week"}));
+    h("span",{text:(t.label? t.label+" · " : "")+new Date(t.from).toLocaleDateString("en-IN",{day:"numeric", month:"short"})}))));
+  w.append(h("section",{class:"card"}, h("h3",{text:"Average score · last 4 cycles"}), tr, h("p",{class:"tiny muted", style:"margin:6px 0 0", text:"Each bar is a pay cycle (26–5, 6–15, 16–25). Green 85+, amber 70–84, red under 70."})));
+  w.append(h("p",{class:"tiny muted", style:"text-align:center", text:"Updated "+fmtT(dash.at)+" · target "+(d.perCycle||7)+" audits per area manager per cycle"}));
   $("app").replaceChildren(w);
 }
 function dashAms(w, d, openAm){
@@ -1153,7 +1158,7 @@ function dashAms(w, d, openAm){
   if(!list.length) am.append(h("p",{class:"small muted", text:"No active area managers for this brand."}));
   list.forEach(x=>{
     const f=Math.min(1, d.target? x.audits/d.target : 0), col= x.audits>=d.expected? "var(--pass)" : x.audits>0? "#E0A100" : "var(--fail)";
-    const idle=!x.last || x.last < Date.now()-7*86400000;
+    const idle=!x.last || x.last < Date.now()-10*86400000;
     am.append(h("button",{class:"amrow", onclick:()=>openAm(x.name)},
       h("div",null, h("b",{text:x.name}), h("small",{class:idle?"late-txt":"", text: x.last? "last audit "+fmtDay(x.last) : "no audits yet"})),
       h("div",null, h("div",{class:"meter"}, h("i",{style:"width:"+Math.round(f*100)+"%; background:"+col})), h("small",{style:"text-align:right; margin-top:3px", text:x.audits+" / "+d.target})),
@@ -1271,13 +1276,15 @@ function renderPayAm(){
         h("td",{text: withV.length? hit+" of "+withV.length : "—"}),
         h("td",null, av===""||av==null? "—" : h("span",{class:"pill "+impCls(av), text:pctS(av)})));
     });
-    // The AM's own KPIs (Audits: done vs 5 a week), not per outlet
+    // The AM's own KPIs (Audits: done vs 7 a cycle), not per outlet
     (d.amKpis||[]).forEach(k=>{
       const wt=d.weights[k.id], av=c.avg? c.avg[k.id] : "", au=c.audits;
       rows.push(h("tr",null, h("td",null, k.label, h("br"), h("span",{class:"tiny muted", text:"weight "+Math.round(wt*1000)/10+"%"})),
         h("td",{text: au? au.done+" of "+au.target+" done" : "—"}),
         h("td",null, av===""||av==null? "—" : h("span",{class:"pill "+impCls(av), text:pctS(av)}))));
     });
+    if(c.transfer && c.transfer.back) rows.push(h("tr",null, h("td",{colspan:"3", class:"tiny late-txt"}, "Manpower set to the penalty band ", h("b",{text:pctS(d.mpPenalty)}), ": "+roPeople(c.transfer.back)+" transferred earlier came back within 30 days")));
+    else if(c.transfer && c.transfer.count) rows.push(h("tr",null, h("td",{colspan:"3", class:"tiny"}, "Manpower set to the transfer band ", h("b",{text:pctS(d.mpTransfer)}), ": gave "+roPeople(c.transfer.people)+" to another AM this cycle")));
     kp.append(h("table",{class:"ktab"}, h("tr",null, h("th",{text:"KPI"}), h("th",{text:"Outlets at target"}), h("th",{text:"Avg impact"})), ...rows),
       h("p",{class:"small", style:"margin:10px 0 0"}, "Cycle impact ", h("b",{text:pctS(c.impact)}), c.raw!=null&&Math.abs(c.raw-c.impact)>1e-9? " (capped from "+pctS(c.raw)+")" : "", " · cycle Ops360 variable ", h("b",{text:dInr(cycChange(a,c))})));
   }
@@ -1508,12 +1515,12 @@ async function submitIssue(){
 }
 
 /* ---------- live scorecard (content to come) ---------- */
-// Audit dashboard (AMs and AM Leads, their own audits): visits this week and average score (moved here from Home).
+// Audit dashboard (AMs and AM Leads, their own audits): audits this pay cycle vs 7, and average score.
 function renderScorecard(){
   if(!wk){ const c=cacheGet("wk"); if(c) wk=Object.assign({}, c, {at:0}); }   // last numbers at once; at:0 = refresh now
-  const w=h("div",{class:"wrap slide"}, pageHead("Audit dashboard", "Your audits in the last 7 days and their scores."));
+  const w=h("div",{class:"wrap slide"}, pageHead("Audit dashboard", "Your audits this pay cycle ("+(()=>{ const [a,b]=periodRange("cycle"); return dShort(a)+"–"+dShort(b-86400000); })()+") and their scores. Target: 7 a cycle."));
   const n=x=> wk? x : "…", av=wk&&wk.avg;
-  w.append(sumRow([[n(String(wk&&wk.visits)), "audits", "blue"],
+  w.append(sumRow([[n(String(wk&&wk.visits)+" / 7"), "audits this cycle", wk&&wk.visits>=7? "green" : "blue"],
     [n(av!=null? av+"%" : "—"), "average score", av==null? "" : av>=85? "green" : av>=70? "amber" : "red"],
     [n(String(wk&&wk.flagged||0)), "below 80% or flagged", wk&&wk.flagged? "red" : ""]]));
   const rec=(wk&&wk.recent)||[];
@@ -2116,10 +2123,12 @@ const roShort=r=> r.live && r.gap!=="" && r.gap<0, roExtra=r=> r.live && r.gap!=
 function roStats(rows){
   const live=rows.filter(r=>r.live), short=live.filter(roShort), extra=live.filter(roExtra);
   return {kitchens:live.length, short:short.length, missing:-short.reduce((s,r)=>s+r.gap,0), extraK:extra.length, extra:extra.reduce((s,r)=>s+r.gap,0),
-    long7:short.filter(r=>r.shortDays>=7 && r.shortDays<15).length, long15:short.filter(r=>r.shortDays>=15).length, overdue:rows.filter(r=>r.overdue).length};
+    long7:short.filter(r=>r.shortDays>=RO_CYC && r.shortDays<2*RO_CYC).length, long15:short.filter(r=>r.shortDays>=2*RO_CYC).length, overdue:rows.filter(r=>r.overdue).length};
 }
 // Filters on the Manpower screen: [key, label, test]
-const RO_FILTERS=[["all","All",r=>true], ["short","Short",roShort], ["short7","Short 7+ days",r=>roShort(r)&&r.shortDays>=7], ["short15","Short 15+ days",r=>roShort(r)&&r.shortDays>=15],
+// How long short, in pay cycles (10 days), like every other rule in Ops360: 1+ cycle = 10+ days, 2+ cycles = 20+ days.
+const RO_CYC=10, roCycTxt=d=> d>=2*RO_CYC? "2+ cycles" : d>=RO_CYC? "1+ cycle" : "under a cycle";
+const RO_FILTERS=[["all","All",r=>true], ["short","Short",roShort], ["short7","Short 1+ cycle",r=>roShort(r)&&r.shortDays>=RO_CYC], ["short15","Short 2+ cycles",r=>roShort(r)&&r.shortDays>=2*RO_CYC],
   ["extra","Extra",roExtra], ["late","Not updated",r=>r.overdue]];
 // One line for the Home tile.
 function rosterSummary(){
@@ -2129,10 +2138,15 @@ function rosterSummary(){
 }
 // Reminder card for Home: own kitchens (AM / AM Lead) not updated for more than 3 days.
 function rosterReminder(){
-  const d=ro&&ro.data; if(!d || isFrontend()) return null;
+  const d=ro&&ro.data; if(!d) return null;
+  const wait=roWaiting(d);
+  if(wait.length) return h("section",{class:"card", style:"border:2px solid #F2C46D"}, h("div",{class:"card-h"}, h("span",{class:"tile-ic amber", style:"width:34px;height:34px;border-radius:10px"}, icon("team")), h("h2",{text:"Confirm "+plural(wait.length,"staff transfer")})),
+    h("p",{class:"small muted", style:"margin:4px 0 10px", text:wait.slice(0,3).map(x=>x.fromAm+": "+plural(x.people,"person").replace("persons","people")+" to "+x.to).join(" · ")+(wait.length>3? " and "+(wait.length-3)+" more" : "")}),
+    h("button",{class:"btn small go", onclick:()=>go("staff")}, "Open manpower"));
+  if(isFrontend()) return null;
   const late=d.rows.filter(r=>r.overdue && roMine(r)); if(!late.length) return null;
   return h("section",{class:"card", style:"border:2px solid #F2C46D"}, h("div",{class:"card-h"}, h("span",{class:"tile-ic amber", style:"width:34px;height:34px;border-radius:10px"}, icon("alert")), h("h2",{text:"Update your manpower"})),
-    h("p",{class:"small muted", style:"margin:4px 0 10px", text:plural(late.length,"kitchen")+" not updated for more than "+d.staleDays+" days: "+late.slice(0,4).map(r=>r.kitchen).join(", ")+(late.length>4? " and "+(late.length-4)+" more" : "")+". If nothing changed, confirm in one tap."}),
+    h("p",{class:"small muted", style:"margin:4px 0 10px", text:plural(late.length,"kitchen")+" not updated for more than "+d.staleDays+" days: "+late.slice(0,4).map(r=>r.kitchen).join(", ")+(late.length>4? " and "+(late.length-4)+" more" : "")+". Tap a kitchen to update its numbers."}),
     h("button",{class:"btn small go", onclick:()=>go("staff")}, "Open manpower"));
 }
 function renderStaff(){
@@ -2154,24 +2168,13 @@ function renderStaff(){
   const setF=k=>()=>{ ro.filter= ro.filter===k? "all" : k; renderStaff(); };
   w.append(h("div",{class:"sumgrid"}, sumRow([[String(s.missing), "people short · "+plural(s.short,"kitchen"), s.missing?"red":"", setF("short"), ro.filter==="short"],
       [String(s.extra), "extra · "+plural(s.extraK,"kitchen"), s.extra?"blue":"", setF("extra"), ro.filter==="extra"]]),
-    sumRow([[String(s.long15), "short 15+ days", s.long15?"red":"", setF("short15"), ro.filter==="short15"],
+    sumRow([[String(s.long15), "short 2+ cycles", s.long15?"red":"", setF("short15"), ro.filter==="short15"],
       [String(s.overdue), "not updated "+d.staleDays+"+ days", s.overdue?"amber":"", setF("late"), ro.filter==="late"]])));
-  // Internal transfers: extra staff → short kitchens in the same city (worked out on the server, same AM first)
-  const tr=(d.transfers||[]).filter(t=>!ro.am || t.fromAm===ro.am || t.toAm===ro.am);
-  if(tr.length){
-    const card=h("section",{class:"card"}, h("div",{class:"card-h"}, h("span",{class:"tile-ic mint", style:"width:34px;height:34px;border-radius:10px"}, icon("team")), h("h2",{text:"Suggested transfers"})),
-      h("p",{class:"tiny muted", style:"margin:2px 0 4px", text:"Same AM, same city: move extra staff to short kitchens. Longest-short kitchens first."}));
-    (ro.allTr? tr : tr.slice(0,5)).forEach(t=>card.append(h("div",{class:"mini"},
-      h("b",{text:t.from+" → "+t.to+" · move "+plural(t.people,"person").replace("persons","people")}),
-      h("span",{class:"tiny muted", text:t.from+" has "+t.fromGap+" extra · "+t.to+" is "+Math.abs(t.toGap)+" short"}),
-      h("span",{class:t.shortDays>=15?"late-txt":"", text:t.city+" · "+(t.fromAm===t.toAm? t.fromAm : t.fromAm+" → "+t.toAm)+(t.shortDays? " · "+t.to+" short "+t.shortDays+(t.shortPlus?"+":"")+" days" : "")}))));
-    if(tr.length>5) card.append(h("button",{class:"btn small ghost block", style:"margin-top:8px", onclick:()=>{ ro.allTr=!ro.allTr; keepScroll(renderStaff); }}, ro.allTr? "Show fewer" : "Show all "+tr.length));
-    w.append(card);
-  }
-  // "Nothing changed": stamps every own kitchen as checked today.
-  const mineLive=d.rows.filter(r=>r.live && roMine(r)), mineLate=mineLive.filter(r=>r.overdue);
-  if(!fe && mineLive.length) w.append(h("button",{class:"btn block"+(mineLate.length?" go":""), style:"margin:10px 0 2px", disabled:ro.saving||null, onclick:()=>roConfirm(mineLive)},
-    icon("check"), ro.saving==="confirm"? "Saving…" : "Nothing changed · confirm all "+plural(mineLive.length,"kitchen")));
+  // Suggested moves: within the AM's own kitchens (no pay effect) next to moves to other AMs (the giver earns the band)
+  roSuggest(w, d);
+  // Transfers to other AMs: waiting for me, record one, recent ones
+  roTransfers(w, d);
+  // (The "Nothing changed · confirm all" button was removed on 3 Dec 2026: AMs update each kitchen's numbers.)
   if(fe && !ro.am){
     const late=d.ams.filter(a=>a.overdue);
     if(late.length) w.append(h("section",{class:"card"}, h("div",{class:"card-h"}, h("span",{class:"tile-ic amber", style:"width:34px;height:34px;border-radius:10px"}, icon("alert")), h("h2",{text:"Not updated for "+d.staleDays+"+ days"})),
@@ -2181,7 +2184,7 @@ function renderStaff(){
   w.append(h("div",{class:"chips scroll", style:"margin-top:12px", role:"radiogroup", "aria-label":"Filter"}, ...RO_FILTERS.map(([k,l,f])=>{ const n=base.filter(f).length;
     return h("button",{class:"chip"+(k==="short15"&&n? " late" : ""), role:"radio", "aria-checked":String(ro.filter===k), onclick:()=>{ ro.filter=k; renderStaff(); }}, l+(k==="all"? "" : " · "+n)); })));
   if(fe) w.append(h("p",{class:"tiny", style:"margin:8px 2px 0"}, h("a",{href:d.sheetUrl, target:"_blank", rel:"noopener", text:"Open the sheet"})));
-  if(ro.msg) w.append(h("p",{class:"err", text:ro.msg}));
+  if(ro.msg && !ro.xf) w.append(h("p",{class:"err", text:ro.msg}));
   const flt=(RO_FILTERS.find(x=>x[0]===ro.filter)||RO_FILTERS[0])[2];
   let rows=base.filter(flt);
   // own kitchens first, then by AM; longest-short, then most short, then extra at the top of each group
@@ -2207,14 +2210,14 @@ function roCard(r, d){
   const dd=(n,plus)=> n? " · "+n+(plus?"+":"")+" day"+(n===1&&!plus?"":"s") : "";
   const gp= !r.live? ["Not live",""] : r.gap===""? ["No count","amber"] : r.gap<0? [r.gap+" short"+dd(r.shortDays,r.shortPlus),"red"] : r.gap>0? ["+"+r.gap+" extra"+dd(r.extraDays,r.extraPlus),"blue"] : ["Full","green"];
   const open=ro.open===r.row;
-  // short 15+ days: red frame; 7–14 days: amber frame; extra staff: blue frame
-  const frame= roShort(r)&&r.shortDays>=15? "border:2px solid var(--fail)" : roShort(r)&&r.shortDays>=7? "border:2px solid #F2C46D" : roExtra(r)? "border:2px solid var(--blue-soft)" : null;
+  // short 2+ cycles: red frame; 1+ cycle: amber frame; extra staff: blue frame
+  const frame= roShort(r)&&r.shortDays>=2*RO_CYC? "border:2px solid var(--fail)" : roShort(r)&&r.shortDays>=RO_CYC? "border:2px solid #F2C46D" : roExtra(r)? "border:2px solid var(--blue-soft)" : null;
   const card=h("section",{class:"card", style:frame},
     h("button",{class:"icard-top", style:"width:100%; background:none; border:0; padding:0; text-align:left; color:inherit", "aria-expanded":String(open), onclick:()=>{ ro.open=open? null : r.row; ro.form={actual:r.actual, ideal:r.ideal, remarks:r.remarks}; ro.msg=null; keepScroll(renderStaff); }},
       h("span",null, h("b",{text:r.kitchen}), h("span",{class:"tiny muted", text:" · "+r.city})), h("span",{class:"pill "+gp[1], text:gp[0]})),
     roBar(r),
     r.remarks? h("p",{class:"small muted", style:"margin:4px 0 0", text:r.remarks}) : null,
-    roShort(r)&&r.shortDays>=7? h("p",{class:"tiny late-txt", style:"margin:4px 0 0", text:"Short for "+(r.shortDays>=15? "over 15 days" : "over a week")+" ("+r.shortDays+(r.shortPlus?"+":"")+" days)"}) : null,
+    roShort(r)&&r.shortDays>=RO_CYC? h("p",{class:"tiny late-txt", style:"margin:4px 0 0", text:"Short for "+roCycTxt(r.shortDays)+" ("+r.shortDays+(r.shortPlus?"+":"")+" days)"}) : null,
     h("p",{class:"tiny "+(r.overdue?"late-txt":"muted"), style:"margin:6px 0 0", text:"Updated "+roAge(r.updatedAt)+(r.updatedBy? " · "+r.updatedBy.replace(/ · Ops360$/," (app)") : "")}));
   if(open){
     const f=ro.form;
@@ -2241,6 +2244,125 @@ async function roSave(r){
   try{ const d=await call("rosterSave", S.auth, p); ro.data=d; cacheSet("ro", d); ro.open=null; buzz(); toast("Saved to the roster sheet"); }
   catch(e){ ro.msg= navigator.onLine? e.message : "You're offline. Save when you have signal."; if(/changed in the sheet/.test(e.message)) loadRoster(); }
   ro.saving=false; keepScroll(renderStaff);
+}
+/* ---- Staff transfers to another AM: the giver records, the receiver confirms; headcounts move on confirm ---- */
+const XF_ST={pending:["Waiting","amber"], confirmed:["Confirmed","green"], rejected:["Rejected","red"], cancelled:["Cancelled",""]};
+const roWaiting=d=> (d&&d.moves||[]).filter(x=>x.canConfirm);
+const roPeople=n=> plural(n,"person").replace("persons","people");
+const roPct=v=> v==null? "—" : Math.round(v*1000)/10+"%";
+// The 95% rule: may this AM give staff to another AM? {ok, txt}
+function roAch(d, am){
+  const a=d.ach, x=a&&a.ams&&a.ams[am];
+  if(!x) return {ok:true, txt:""};
+  const low=[[a.prevLabel,x.prev],[a.curLabel,x.cur]].filter(([,v])=>v!=null && v<a.min);
+  return {ok:!low.length, txt:"Staff "+a.prevLabel+" "+roPct(x.prev)+" · "+a.curLabel+" "+roPct(x.cur)+(low.length? " · needs "+Math.round(a.min*100)+"%+ in both to give staff" : "")};
+}
+// What a transfer earns: ₹ for the AM themself (from the Scorecard), else the band
+function roEarn(d){
+  const g=d.gain;
+  if(g && g.already) return "Bonus already earned in "+g.cycle;
+  if(g && g.gain>0) return "Earn about ₹"+g.gain.toLocaleString("en-IN")+" more in "+g.cycle;
+  return d.xferBand? "Manpower "+d.xferBand+" for the cycle" : "Manpower bonus for the cycle";
+}
+function roSuggest(w, d){
+  const tr=(d.transfers||[]).filter(t=>!ro.am || t.fromAm===ro.am || t.toAm===ro.am);
+  if(!tr.length) return;
+  const ins=tr.filter(t=>t.kind!=="external"), ext=tr.filter(t=>t.kind==="external");
+  const item=t=>{
+    const canRec= t.kind==="external" && d.rows.some(r=>r.row===t.fromRow) && (isFrontend() || d.role==="lead" || roMine({am:t.fromAm})) && roAch(d,t.fromAm).ok;
+    return h("div",{class:"mini", style:"padding:8px 0"},
+      h("b",{class:"small", text:t.from+" → "+t.to}),
+      h("span",{class:"tiny", text:"Move "+roPeople(t.people)+(t.kind==="external"? " · to "+t.toAm : "")}),
+      h("span",{class:"tiny "+(t.shortDays>=2*RO_CYC?"late-txt":"muted"), text:t.from+" +"+t.fromGap+" · "+t.to+" "+t.toGap+(t.shortDays? " for "+t.shortDays+(t.shortPlus?"+":"")+"d" : "")}),
+      canRec? h("button",{class:"btn small go", style:"margin-top:6px; width:100%", onclick:()=>{ ro.xf={from:String(t.fromRow), to:String(t.toRow), people:t.people, note:"", names:[]}; ro.msg=null; keepScroll(renderStaff); setTimeout(()=>{ const e=$("xfFrom"); if(e) e.scrollIntoView({block:"center"}); },50); }}, "Record") : null);
+  };
+  const col=(title, sub, list, cls, key)=>h("section",{class:"card", style:"margin:0; padding:12px; min-width:0"+(cls? "; "+cls : "")},
+    h("b",{style:"display:block", text:title}), h("span",{class:"tiny muted", style:"display:block; margin:2px 0 4px", text:sub}),
+    ...(list.length? (ro[key]? list : list.slice(0,3)).map(item) : [h("p",{class:"tiny muted", style:"margin:6px 0 0", text:"Nothing to suggest"})]),
+    list.length>3? h("button",{class:"btn small ghost block", style:"margin-top:6px", onclick:()=>{ ro[key]=!ro[key]; keepScroll(renderStaff); }}, ro[key]? "Fewer" : "All "+list.length) : null);
+  w.append(h("h3",{style:"margin:16px 2px 6px", text:"Suggested transfers"}),
+    h("div",{style:"display:grid; grid-template-columns:1fr 1fr; gap:10px; align-items:start"},
+      col("Within team", "Same AM, same city · no pay change", ins, "", "allTr"),
+      col("To other AMs", roEarn(d), ext, "border:2px solid var(--pass)", "allTrX")));
+}
+function roTransfers(w, d){
+  const moves=(d.moves||[]).filter(x=>!ro.am || x.fromAm===ro.am || x.toAm===ro.am);
+  const wait=moves.filter(x=>x.canConfirm), mineGive=d.rows.filter(r=>r.live && (isFrontend() || d.role==="lead" || roMine(r)));
+  const line=x=> roPeople(x.people)+" · "+x.from+" ("+x.fromAm+") → "+x.to+" ("+x.toAm+")";
+  const who=x=> (x.names&&x.names.length)? h("span",{class:"tiny", text:"👤 "+x.names.join(", ")}) : null;
+  if(wait.length) w.append(h("section",{class:"card", style:"border:2px solid #F2C46D"},
+    h("div",{class:"card-h"}, h("span",{class:"tile-ic amber", style:"width:34px;height:34px;border-radius:10px"}, icon("team")), h("h2",{text:"Confirm "+plural(wait.length,"transfer")})),
+    h("p",{class:"tiny muted", style:"margin:2px 0 4px", text:"Confirm only once the people have joined your kitchen. Both kitchens' headcounts change when you confirm."}),
+    ...wait.map(x=>h("div",{class:"mini"}, h("b",{text:line(x)}), who(x),
+      h("span",{class:"tiny muted", text:"Recorded "+dShort(x.recordedAt||Date.now())+" by "+x.recordedBy+(x.note? " · "+x.note : "")}),
+      h("div",{class:"row", style:"gap:8px; margin-top:8px"},
+        h("button",{class:"btn small go", disabled:ro.saving||null, onclick:()=>roXAnswer(x,true)}, icon("check"), ro.saving===x.id+"y"? "Saving…" : "Confirm"),
+        h("button",{class:"btn small ghost", disabled:ro.saving||null, onclick:()=>roXAnswer(x,false)}, ro.saving===x.id+"n"? "Saving…" : "Reject"))))));
+  const f=ro.xf;
+  if(!f){
+    if(mineGive.length && (d.sendTo||[]).length) w.append(h("button",{class:"btn block ghost", style:"margin:10px 0 2px", onclick:()=>{ ro.xf={from:"", to:"", people:1, note:"", names:[]}; ro.msg=null; keepScroll(renderStaff); }},
+      icon("team"), "Give staff to another AM"));
+  } else {
+    const from=mineGive.find(r=>String(r.row)===String(f.from)), city=from&&from.city;
+    // receiving kitchens: same city first, then the most short; never the giver's own AM
+    const opts=(d.sendTo||[]).filter(t=>!from || (t.row!==from.row && t.am!==from.am))
+      .sort((a,b)=> ((b.city===city)-(a.city===city)) || ((a.gap===""?0:a.gap)-(b.gap===""?0:b.gap)) || a.kitchen.localeCompare(b.kitchen));
+    const gapTxt=g=> g===""? "" : g<0? " · "+(-g)+" short" : g>0? " · "+g+" extra" : " · full";
+    const card=h("section",{class:"card"}, h("div",{class:"card-h"}, h("span",{class:"tile-ic mint", style:"width:34px;height:34px;border-radius:10px"}, icon("team")), h("h2",{text:"Give staff to another AM"})),
+      h("p",{class:"tiny muted", style:"margin:2px 0 6px", text:"The receiving AM confirms; then both headcounts change. It counts on the day it's confirmed: "+roEarn(d)+"."}),
+      h("p",{class:"tiny", style:"margin:0 0 8px; padding:8px; border-radius:8px; background:var(--soft,#F4F6F8)", text:"Rules: give staff only at 95%+ staffing last cycle and this cycle. If a person comes back to the giver within 30 days, the bonus is lost and Manpower drops to "+(d.xferPenalty||"the worst band")+". No bonus for swaps between two AMs, or for the same person twice in 30 days."}),
+      h("label",{class:"lab", for:"xfFrom", text:"From my kitchen"}),
+      h("select",{class:"field", id:"xfFrom", onchange:e=>{ f.from=e.target.value; f.to=""; keepScroll(renderStaff); }},
+        h("option",{value:""}, "Choose a kitchen"), ...mineGive.map(r=>h("option",{value:r.row, selected:String(f.from)===String(r.row)||null}, r.kitchen+" · "+r.city+" · "+(r.actual===""?"—":r.actual)+" staff"+gapTxt(r.gap)))),
+      from? (ac=>h("p",{class:"tiny "+(ac.ok?"muted":"late-txt"), style:"margin:4px 2px 0", text:(isFrontend()||d.role==="lead"? from.am+": " : "")+(ac.txt||"No staffing figures yet")}))(roAch(d, from.am)) : null,
+      h("label",{class:"lab", for:"xfTo", style:"margin-top:10px", text:"To kitchen"}),
+      h("select",{class:"field", id:"xfTo", disabled:!from||null, onchange:e=>{ f.to=e.target.value; }},
+        h("option",{value:""}, from? "Choose a kitchen" : "Pick your kitchen first"), ...opts.map(t=>h("option",{value:t.row, selected:String(f.to)===String(t.row)||null}, t.kitchen+" · "+t.city+" · "+t.am+gapTxt(t.gap)))),
+      h("div",{style:"display:flex; align-items:center; justify-content:space-between; margin:12px 0 0"}, h("span",{class:"small", text:"People"}),
+        h("div",{style:"display:flex; align-items:center; gap:10px"},
+          h("button",{class:"btn small ghost", "aria-label":"One less", onclick:()=>{ f.people=Math.max(1,f.people-1); keepScroll(renderStaff); }}, icon("minus")),
+          h("b",{style:"min-width:28px; text-align:center; font-size:20px", text:String(f.people)}),
+          h("button",{class:"btn small ghost", "aria-label":"One more", onclick:()=>{ f.people=Math.min(20,f.people+1); keepScroll(renderStaff); }}, icon("plus")))),
+      h("label",{class:"lab", style:"display:block; margin:12px 0 4px", text:"Who is moving (one name each)"}),
+      ...Array.from({length:f.people}, (_,i)=>h("input",{type:"text", style:"width:100%; box-sizing:border-box; margin-bottom:6px", value:(f.names||[])[i]||"", maxlength:"60", placeholder:"Person "+(i+1)+" full name",
+        oninput:e=>{ (f.names=f.names||[])[i]=e.target.value; }})),
+      h("label",{class:"lab", style:"display:block; margin:8px 0 4px", text:"Note (optional)"}),
+      h("input",{type:"text", style:"width:100%; box-sizing:border-box", value:f.note, maxlength:"200", placeholder:"e.g. 2 cooks from Monday", oninput:e=>{ f.note=e.target.value; }}),
+      h("div",{class:"row", style:"gap:8px; margin-top:12px"},
+        h("button",{class:"btn go", style:"flex:1", disabled:ro.saving||(from&&!roAch(d,from.am).ok)||null, onclick:()=>roXRecord()}, ro.saving==="xf"? "Sending…" : "Send for confirmation"),
+        h("button",{class:"btn ghost", onclick:()=>{ ro.xf=null; ro.msg=null; keepScroll(renderStaff); }}, "Cancel")));
+    if(ro.msg) card.append(h("p",{class:"err", text:ro.msg}));
+    w.append(card);
+  }
+  const rest=moves.filter(x=>!x.canConfirm);
+  if(rest.length) w.append(h("section",{class:"card"}, h("h3",{text:"Transfer log · last 30 days"}),
+    ...(ro.allXf? rest : rest.slice(0,4)).map(x=>{ const st=XF_ST[x.status]||[x.status,""];
+      const v=x.status==="confirmed"&&x.verdict;
+      return h("div",{class:"mini"}, h("span",{style:"display:flex; justify-content:space-between; gap:8px"}, h("b",{text:line(x)}), h("span",{class:"pill "+st[1], text:st[0]})), who(x),
+        v? h("span",{class:"tiny "+(v.ok?"":"late-txt"), text: v.ok? "✓ Counts for "+x.fromAm+"'s Manpower bonus" : "✗ No bonus: "+v.why}) : null,
+        h("span",{class:"tiny muted", text:dShort(x.recordedAt||Date.now())+(x.status==="pending"? " · waiting for "+x.toAm : x.answeredBy? " · "+x.answeredBy : "")+(x.note? " · "+x.note : "")}),
+        x.canCancel? h("button",{class:"btn small ghost", style:"margin-top:6px", disabled:ro.saving||null, onclick:()=>roXAnswer(x,false)}, ro.saving===x.id+"n"? "Saving…" : "Cancel transfer") : null); }),
+    rest.length>4? h("button",{class:"btn small ghost block", style:"margin-top:8px", onclick:()=>{ ro.allXf=!ro.allXf; keepScroll(renderStaff); }}, ro.allXf? "Show fewer" : "Show all "+rest.length) : null));
+}
+async function roXRecord(){
+  const f=ro.xf, d=ro.data; if(ro.saving || !f) return;
+  const from=d.rows.find(r=>String(r.row)===String(f.from)), to=(d.sendTo||[]).find(t=>String(t.row)===String(f.to));
+  if(!from || !to){ ro.msg="Pick both kitchens."; return keepScroll(renderStaff); }
+  const names=(f.names||[]).slice(0,f.people).map(x=>String(x||"").trim()).filter(Boolean);
+  if(names.length!==f.people){ ro.msg="Write the name of each person moving."; return keepScroll(renderStaff); }
+  ro.saving="xf"; ro.msg=null; keepScroll(renderStaff);
+  try{ const nd=await call("transferRecord", S.auth, {fromRow:from.row, from:from.kitchen, toRow:to.row, to:to.kitchen, people:f.people, names:names, note:(f.note||"").trim()});
+    ro.data=nd; cacheSet("ro", nd); ro.xf=null; buzz(); toast("Sent to "+to.am+" to confirm"); }
+  catch(e){ ro.msg= navigator.onLine? e.message : "You're offline. Send when you have signal."; if(/changed in the sheet/.test(e.message)) loadRoster(); }
+  ro.saving=false; keepScroll(renderStaff);
+}
+async function roXAnswer(x, ok){
+  if(ro.saving) return;
+  if(ok && !confirm("Confirm "+plural(x.people,"person").replace("persons","people")+" from "+x.from+" joined "+x.to+"? Both headcounts will change.")) return;
+  ro.saving=x.id+(ok?"y":"n"); ro.msg=null; keepScroll(renderStaff);
+  try{ const d=await call("transferAnswer", S.auth, {id:x.id, ok:!!ok}); ro.data=d; cacheSet("ro", d); buzz(); toast(ok? "Confirmed · headcounts updated" : x.canConfirm? "Rejected" : "Cancelled"); }
+  catch(e){ ro.msg= navigator.onLine? e.message : "You're offline. Try again when you have signal."; }
+  ro.saving=false; if(page==="staff") keepScroll(renderStaff); else if(page==="home") keepScroll(renderHome);
 }
 async function roConfirm(rows){
   if(ro.saving) return;
