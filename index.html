@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612031851";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612031857";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -472,19 +472,19 @@ setTimeout(async function(){
   const hp=new URLSearchParams(location.hash.slice(1));
   if(hp.has("id_token") || hp.has("error") && hp.has("state") || hp.has("gtok") || hp.has("gerr")){
     history.replaceState(null, "", location.pathname+location.search);
-    let nonce=""; try{ nonce=localStorage.getItem("kv-gnonce")||""; localStorage.removeItem("kv-gnonce"); }catch(e){}
+    let nonce="", grole=""; try{ nonce=localStorage.getItem("kv-gnonce")||""; grole=localStorage.getItem("kv-grole")||""; localStorage.removeItem("kv-gnonce"); localStorage.removeItem("kv-grole"); }catch(e){}
     try{
       if(hp.has("gerr")) throw new Error(hp.get("gerr"));
       if(hp.has("error")) throw new Error(hp.get("error")==="access_denied"? "Google sign-in was cancelled." : "Google sign-in failed. Please try again.");
       if(hp.has("id_token") && (!nonce || hp.get("state")!==nonce)) throw new Error("Google sign-in expired. Please try again.");
       let auth, r;
-      if(hp.has("id_token")){ r=await call("googleSignIn", hp.get("id_token"), nonce); auth={tok:r.tok}; }
+      if(hp.has("id_token")){ r=await call("googleSignIn", hp.get("id_token"), nonce, grole); auth={tok:r.tok}; }
       else { auth={tok:hp.get("gtok")}; r=await call("login", auth); }
       auth.role=r.role; auth.name=r.name;
       await finishLogin(auth, r, r.stack||""); pump(); return;
     }catch(e){
       S.auth=null; save(); render();
-      if(lg){ lg.role="frontend"; lg.msg= navigator.onLine? e.message : "You're offline. Sign in when you have signal."; renderLogin(); }
+      if(lg){ lg.role=grole||lg.role||"am"; lg.msg= navigator.onLine? e.message : "You're offline. Sign in when you have signal."; renderLogin(); }
       pump(); return;
     }
   }
@@ -692,12 +692,16 @@ function renderLogin(){
   // Names come only from the AMs tab: this designation (Role column) and, for AMs and Restaurant Managers, this brand (Stack column).
   const names=peopleOf(lg.brand, lg.role), pocRole=lg.role==="frontend"||lg.role==="backend";
   card.append(h("label",{class:"lab", for:"lgName"},"Name"),
-    h("select",{class:"field", id:"lgName", disabled:!lg.brand||null, onchange:e=>{ lg.name=e.target.value; }},
+    h("select",{class:"field", id:"lgName", disabled:!lg.brand||null, onchange:e=>{ lg.name=e.target.value; lg.msg=null; renderLogin(); }},
       h("option",{value:""}, !lg.brand? "Choose your brand first" : names.length? "Choose your name" : "No "+ROLE_LABEL[lg.role]+"s"+(pocRole? "" : " for "+lg.brand)+" yet"),
       ...names.map(n=>h("option",{value:n, selected:n===lg.name||null},n))));
-  card.append(...[h("label",{class:"lab", for:"lgPin"},"PIN"), pin,
+  // Anyone with an email in the Logins tab signs in with Google only: no PIN box for them.
+  const gOnly=lg.name && AMS.some(a=>a && typeof a==="object" && a.g && a.name===lg.name && (a.role||"am")===lg.role);
+  card.append(...(gOnly? [h("p",{class:"small", style:"margin:14px 2px 0", text:"Your email is set up: please use “Sign in with Google” above. PIN sign-in is off for you."}),
+      lg.msg? h("p",{class:"err", style:"margin:14px 0 0", text:lg.msg}) : null]
+    : [h("label",{class:"lab", for:"lgPin"},"PIN"), pin,
     lg.msg? h("p",{class:"err", style:"margin:14px 0 0", text:lg.msg}) : null,
-    h("button",{class:"btn go block", style:"margin-top:18px", disabled:lg.working||null, onclick:doLogin}, lg.working? "Signing in…" : "Sign in")].filter(Boolean));
+    h("button",{class:"btn go block", style:"margin-top:18px", disabled:lg.working||null, onclick:doLogin}, lg.working? "Signing in…" : "Sign in")]).filter(Boolean));
   w.append(card, h("p",{class:"small muted", style:"text-align:center", text:"You stay signed in on this phone until you sign out."}));
   const ic=installCard(renderLogin); if(ic) w.append(ic);
   $("app").replaceChildren(w);
@@ -746,7 +750,7 @@ function googleBox(){
 /** Opens Google's sign-in page; Google sends the person straight back to this app (HOSTED_URL) with the sign-in after "#". */
 function googleRedirect(){
   const n=Array.from(crypto.getRandomValues(new Uint8Array(16)), x=>x.toString(16).padStart(2,"0")).join("");
-  try{ localStorage.setItem("kv-gnonce", n); }catch(e){}
+  try{ localStorage.setItem("kv-gnonce", n); localStorage.setItem("kv-grole", (lg&&lg.role)||""); }catch(e){}
   const p=new URLSearchParams({client_id:GOOGLE_CLIENT_ID, redirect_uri:HOSTED_URL, response_type:"id_token", scope:"openid email profile", nonce:n, state:n, prompt:"select_account"});
   location.href="https://accounts.google.com/o/oauth2/v2/auth?"+p.toString();
 }
@@ -754,7 +758,7 @@ async function googleLogin(cred){
   if(!lg||lg.working) return;
   lg.working=true; lg.msg=null; renderLogin();
   try{
-    const r=await call("googleSignIn", cred);
+    const r=await call("googleSignIn", cred, "", lg.role||"");
     await finishLogin({tok:r.tok, role:r.role, name:r.name}, r, r.stack||"");
   }catch(e){ if(!lg) return; lg.working=false; lg.msg= navigator.onLine? e.message : "You're offline. Sign in when you have signal."; renderLogin(); }
 }
