@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612031237";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612031240";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -640,7 +640,13 @@ function inStack(kitchen, name){ const s=stackOf(name); return !!s && kitchen.b.
 // Everyone belongs to a brand (Stack column). Frontend and Backend POCs with Stack "All" are listed under every brand.
 function peopleOf(stack, r){ return AMS.map(a=>typeof a==="string"? {name:a} : a).filter(a=>(((r==="frontend"||r==="backend") && a.stack==="All") || sameBrand(a.stack||"Olio++",stack)) && (a.role||"am")===r).map(a=>a.name); }
 // What this person may open (from the server at sign-in). Older sign-ins without it: Frontend POCs keep what they had.
-function can(k){ const x=S.access; return x? !!x[k] : (k==="scorecard"? isFrontend() : false); }
+function can(k){
+  const x=S.access;
+  if(x && k in x) return !!x[k];
+  // Older sign-ins saved before a feature existed: work it out here (the server still checks every request).
+  if(k==="roster") return ["am","lead","frontend"].includes(role()) && (!S.brand || S.brand==="All" || sameBrand(S.brand,"Olio++"));   // Manpower: Olio++
+  return k==="scorecard"? isFrontend() : false;
+}
 function amsOf(stack){ return peopleOf(stack,"am"); }
 // Designations offered for a brand: the roles that brand has people for, then the POCs (they cover every brand).
 function rolesFor(stack){
