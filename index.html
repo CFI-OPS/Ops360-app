@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612031302";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612031304";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -1954,7 +1954,7 @@ function renderStaff(){
   const tr=(d.transfers||[]).filter(t=>!ro.am || t.fromAm===ro.am || t.toAm===ro.am);
   if(tr.length){
     const card=h("section",{class:"card"}, h("div",{class:"card-h"}, h("span",{class:"tile-ic mint", style:"width:34px;height:34px;border-radius:10px"}, icon("team")), h("h2",{text:"Suggested transfers"})),
-      h("p",{class:"tiny muted", style:"margin:2px 0 4px", text:"Same city: move extra staff to short kitchens. Longest-short kitchens first."}));
+      h("p",{class:"tiny muted", style:"margin:2px 0 4px", text:"Same AM, same city: move extra staff to short kitchens. Longest-short kitchens first."}));
     (ro.allTr? tr : tr.slice(0,5)).forEach(t=>card.append(h("div",{class:"mini"},
       h("b",{text:"Move "+t.people+" · "+t.from+" (+"+t.fromGap+") → "+t.to+" ("+t.toGap+")"}),
       h("span",{class:t.shortDays>=15?"late-txt":"", text:t.city+" · "+(t.fromAm===t.toAm? t.fromAm : t.fromAm+" → "+t.toAm)+(t.shortDays? " · "+t.to+" short "+t.shortDays+(t.shortPlus?"+":"")+" days" : "")}))));
