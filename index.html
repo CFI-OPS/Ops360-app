@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612031233";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612031237";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -794,7 +794,9 @@ function loadWeek(){
     const since=Date.now()-7*86400000;
     const done=rows.filter(r=>r.status==="submitted" && r.checkInAt>=since);
     const scored=done.filter(r=>r.score!=="" && r.score!=null);
-    wk={at:Date.now(), visits:done.length, avg: scored.length? Math.round(scored.reduce((s,r)=>s+(+r.score),0)/scored.length) : null};
+    wk={at:Date.now(), visits:done.length, avg: scored.length? Math.round(scored.reduce((s,r)=>s+(+r.score),0)/scored.length) : null,
+      flagged: done.filter(r=>r.flags || (r.score!==""&&r.score!=null&&+r.score<80)).length,
+      recent: rows.filter(r=>r.status==="submitted").sort((a,b)=>b.checkInAt-a.checkInAt).slice(0,6)};   // for the Audit dashboard
     cacheSet("wk", wk);
     return wk;
   });
@@ -812,16 +814,9 @@ function renderPocHome(){
     h("p",{class:"small muted", style:"margin:0"}, h("span",{class:"pill mint", text:ROLE_LABEL[role()]}),
       fe? (S.brand && S.brand!=="All"? " Everything in "+S.brand : " Everything across every brand") : " Every ticket raised by area managers"));
   if(fe){
-    const vl=aud.list, since=Date.now()-7*86400000, wkv=(vl||[]).filter(v=>v.status==="submitted"&&v.checkInAt>=since);
-    const sc=wkv.filter(v=>v.score!==""&&v.score!=null), avg=sc.length? Math.round(sc.reduce((s,v)=>s+(+v.score),0)/sc.length)+"%" : "—";
-    const live=(vl||[]).filter(onSiteNow);
-    w.append(hero);   // audit numbers are in the Audit dashboard, not on Home (3 Dec 2026) { const ic=installCard(renderHome); if(ic) w.append(ic); }
-    if(live.length) w.append(h("section",{class:"card"}, h("div",{class:"card-h"}, h("span",{class:"dot-live"}), h("h2",{text:"On site now"})),
-      ...live.slice(0,5).map(v=>h("button",{class:"mini", onclick:()=>openAudit(v)}, h("b",{text:v.am}), h("span",{text:v.kitchen+" · since "+fmtT(v.checkInAt)})))));
-    const low=(vl||[]).filter(v=>v.status==="submitted"&&v.checkInAt>=since&&((v.score!==""&&+v.score<80)||v.flags)).slice(0,4);
-    if(low.length) w.append(h("section",{class:"card"}, h("div",{class:"card-h"}, h("span",{class:"tile-ic amber", style:"width:34px;height:34px;border-radius:10px"}, icon("alert")), h("h2",{text:"Needs attention"})),
-      ...low.map(v=>h("button",{class:"mini", onclick:()=>openAudit(v)}, h("b",{text:v.kitchen+" · "+v.am}),
-        h("span",{class:v.score!==""&&+v.score<80?"late-txt":"", text:(v.score===""?"—":v.score+"%")+(v.flags? " · "+v.flags : "")})))));
+    const vl=aud.list;
+    // Audit numbers, "On site now" and "Needs attention" are in the Audit dashboard, not on Home (3 Dec 2026).
+    w.append(hero); { const ic=installCard(renderHome); if(ic) w.append(ic); }
     w.append(h("div",{class:"tiles"},
       tile("visit","Reporting and Audit", vl? plural(vl.length,"audit")+" from all area managers" : "All area managers' audits", ()=>go("audits"), true),
       tile("ticket","Tickets", iss.list? plural(open.length,"open ticket")+(late.length? ", "+late.length+" overdue" : "") : "Every ticket raised", ()=>{ iss.filter="open"; iss.type=""; iss.late=false; go("issues"); }, false, "amber"),
@@ -908,12 +903,21 @@ function renderDashboard(){
   if(dash.err){ w.append(h("p",{class:"err", style:"margin-top:12px", text:dash.err})); $("app").replaceChildren(w); return; }
   if(!d){ w.append(h("p",{class:"empty", text:"Loading…"})); $("app").replaceChildren(w); return; }
   const k=d.kpi;
+  // 0. On site now (moved here from Home): audits open right now, from the audits list
+  if(!aud.list && navigator.onLine && !aud.loading) loadAudits(false);
+  const live=(aud.list||[]).filter(onSiteNow).filter(v=>!mine || !v.stack || sameBrand(v.stack, mine));
+  if(live.length) w.append(h("section",{class:"card"}, h("div",{class:"card-h"}, h("span",{class:"dot-live"}), h("h2",{text:"On site now · "+live.length})),
+    ...live.slice(0,8).map(v=>h("button",{class:"mini", onclick:()=>openAudit(v)}, h("b",{text:v.am}), h("span",{text:v.kitchen+" · since "+fmtT(v.checkInAt)})))));
   // 1. Needs attention
   const openAm=name=>{ aud.q=name; aud.filter="all"; go("audits"); };
   const att=h("section",{class:"card"}, h("div",{class:"card-h", style:"margin-bottom:4px"}, h("span",{class:"tile-ic"+(d.attention.length?" amber":" mint"), style:"width:34px;height:34px;border-radius:10px"}, icon(d.attention.length?"alert":"check")),
     h("h2",{text: d.attention.length? "Needs attention" : "All good"})));
-  if(!d.attention.length) att.append(h("p",{class:"small muted", style:"margin:6px 0 0", text:"No overdue tickets, low scores or missed audits."}));
-  d.attention.forEach(a=>{
+  // Tickets live in the Tickets tab only (3 Dec 2026): ticket items are left out here.
+  const attn=d.attention.filter(a=>!a.ticket && !a.late && a.kind!=="overdue");
+  att.replaceChildren(h("div",{class:"card-h", style:"margin-bottom:4px"}, h("span",{class:"tile-ic"+(attn.length?" amber":" mint"), style:"width:34px;height:34px;border-radius:10px"}, icon(attn.length?"alert":"check")),
+    h("h2",{text: attn.length? "Needs attention" : "All good"})));
+  if(!attn.length) att.append(h("p",{class:"small muted", style:"margin:6px 0 0", text:"No low scores or missed audits."}));
+  attn.forEach(a=>{
     const red= a.kind==="overdue"||a.kind==="low";
     const tap= a.ticket? ()=>{ curIssue=a.ticket; rv=null; go("issue"); }
       : a.am? ()=>openAm(a.am)
@@ -921,17 +925,15 @@ function renderDashboard(){
       : ()=>{ const el=$("dashAms"); if(el) el.scrollIntoView({behavior:"smooth", block:"start"}); };
     att.append(h("button",{class:"att"+(red?" red":""), onclick:tap}, h("div",null, h("b",{text:a.title}), h("span",{text:a.sub})), icon("chev")));
   });
-  w.append(att);
-  // 2. Numbers
+  // 2. Numbers (shown before "Needs attention"; everything that used to be on Home is here)
   const pct= k.targetTotal? Math.round(100*k.audits/k.targetTotal) : null;
   const box=(val,label,note,cls,onclick)=>h(onclick?"button":"div",{onclick},h("b",{class:cls||""}, ...[].concat(val)), h("span",{text:label}), note? h("em",{class:note.cls||"", text:note.t}) : null);
-  w.append(h("div",{class:"kpis"},
+  w.append(h("div",{class:"kpis", style:"grid-template-columns:repeat(2,1fr)"},
     box([String(k.audits), h("small",{text:" / "+k.targetTotal})], "audits", pct!=null? {t:pct+"% of target", cls: pct>=100?"sc-g":"sc-a"} : null),
     box(k.avg==null?"—":k.avg+"%", "avg score", null, bandCls(k.avg)),
-    box(String(k.open), "open tickets", k.high? {t:k.high+" high priority", cls:"sc-a"} : null, "", ()=>{ iss.filter="open"; iss.type=""; iss.late=false; go("issues"); }),
-    box(String(k.overdue), "overdue", null, k.overdue?"sc-r":"", k.overdue? ()=>{ iss.filter="open"; iss.type=""; iss.late=true; go("issues"); } : null),
     box(String(k.flagged), "flagged audits", null, k.flagged?"sc-a":""),
     box(String(k.onSite), "on site now", null, "teal")));
+  w.append(att);
   // 3. Area managers: fewest audits first
   const am=h("section",{class:"card", id:"dashAms"}, h("div",{class:"card-h", style:"margin-bottom:4px; justify-content:space-between"}, h("h2",{text:"Area managers"}),
     h("span",{class:"tiny muted", text:"target "+d.target+" · "+d.expected+" by now"})));
@@ -952,8 +954,6 @@ function renderDashboard(){
     h("i",{style:"height:"+(t.avg==null?2:Math.max(6,t.avg))+"%; background:"+(t.avg==null?"var(--line)": t.avg>=85?"var(--pass)": t.avg>=70?"#E0A100":"var(--fail)")}),
     h("span",{text:new Date(t.from).toLocaleDateString("en-IN",{day:"numeric", month:"short"})}))));
   w.append(h("section",{class:"card"}, h("h3",{text:"Average score · last 4 weeks"}), tr, h("p",{class:"tiny muted", style:"margin:6px 0 0", text:"Each bar is a week starting Monday. Green 85+, amber 70–84, red under 70."})));
-  if(d.types.length) w.append(h("section",{class:"card"}, h("h3",{text:"Open tickets by type"}),
-    h("div",{class:"chips", style:"margin-top:10px"}, ...d.types.map(([cat,n])=>h("button",{class:"chip", onclick:()=>{ iss.filter="open"; iss.type=cat; iss.late=false; go("issues"); }}, cat+" · "+n)))));
   w.append(h("p",{class:"tiny muted", style:"text-align:center", text:"Updated "+fmtT(dash.at)+" · target "+d.perWeek+" audits per area manager per week"}));
   $("app").replaceChildren(w);
 }
@@ -1102,11 +1102,18 @@ function renderIssues(){
   const w=h("div",{class:"wrap slide"});
   w.append(h("button",{class:"btn small ghost", style:"margin-top:6px", onclick:()=>go("home")}, icon("back"), "Home"),
     h("div",{class:"sec-title", style:"margin-top:12px"}, h("h1",{text: isPoc()? "All tickets" : isLead()? "Team tickets" : "Tickets"}), isBackend()? null : h("button",{class:"btn small go", onclick:()=>openRaise({back:"issues"})}, icon("plus"), "Raise")));
+  const all=(iss.list||[]).filter(inScope);
+  // Ticket summary (moved here from the Audit dashboard, 3 Dec 2026): open, overdue, high priority
+  if((isPoc() || isLead()) && iss.list){
+    const op=all.filter(t=>t.status!=="resolved"), lt=op.filter(overdue), hi=op.filter(t=>t.priority==="High");
+    w.append(h("section",{class:"wk", style:"margin-top:12px"}, h("div",{class:"wk-stats", style:"grid-template-columns:repeat(3,1fr); margin-top:0"},
+      statBox(String(op.length),"open"), statBox(String(lt.length),"overdue", lt.length?"late-txt":""), statBox(String(hi.length),"high priority"))));
+  }
+  const openOf=cat=> all.filter(t=>t.status!=="resolved" && t.category===cat).length;
   if(isPoc() || isLead()) w.append(h("div",{class:"chips scroll", style:"margin-top:10px"},
     h("button",{class:"chip", role:"radio", "aria-checked":String(!iss.type&&!iss.late), onclick:()=>{ iss.type=""; iss.late=false; renderIssues(); }}, "All types"),
     h("button",{class:"chip late", role:"radio", "aria-checked":String(iss.late), onclick:()=>{ iss.late=!iss.late; renderIssues(); }}, "Overdue"),
-    ...ISSUE_CATS.map(cat=>h("button",{class:"chip", role:"radio", "aria-checked":String(iss.type===cat), onclick:()=>{ iss.type= iss.type===cat? "" : cat; renderIssues(); }}, cat))));
-  const all=(iss.list||[]).filter(inScope);
+    ...ISSUE_CATS.map(cat=>h("button",{class:"chip", role:"radio", "aria-checked":String(iss.type===cat), onclick:()=>{ iss.type= iss.type===cat? "" : cat; renderIssues(); }}, cat+(iss.list && openOf(cat)? " · "+openOf(cat) : "")))));
   const counts={open:all.filter(t=>t.status!=="resolved").length, resolved:all.filter(t=>t.status==="resolved").length, all:all.length};
   w.append(h("div",{class:"seg", role:"tablist"}, ...[["open","Open"],["resolved","Resolved"],["all","All"]].map(([k,l])=>
     h("button",{role:"tab", "aria-selected":String(iss.filter===k), onclick:()=>{ iss.filter=k; renderIssues(); }}, l+(iss.list? " · "+counts[k] : "")))));
@@ -1261,19 +1268,26 @@ async function submitIssue(){
 // Audit dashboard (AMs and AM Leads, their own audits): visits this week and average score (moved here from Home).
 function renderScorecard(){
   if(!wk){ const c=cacheGet("wk"); if(c) wk=Object.assign({}, c, {at:0}); }   // last numbers at once; at:0 = refresh now
-  const vEl=h("b",{id:"wkV", text: wk? String(wk.visits) : "…"}), sEl=h("b",{id:"wkS", class:"teal", text: wk? (wk.avg==null?"—":wk.avg+"%") : "…"});
-  $("app").replaceChildren(h("div",{class:"wrap slide"},
+  const w=h("div",{class:"wrap slide"},
     h("button",{class:"btn small ghost", style:"margin-top:6px", onclick:()=>go("home")}, icon("back"), "Home"),
     h("h1",{style:"margin-top:14px", text:"Audit dashboard"}),
-    h("p",{class:"muted small", text:(S.brand||"")+" · "+(S.me||"")}),
-    h("section",{class:"wk"}, h("div",{class:"tiny", text:"Last 7 days"}),
-      h("div",{class:"wk-stats"},
-        h("div",null, vEl, h("span",{text:"visits this week"})),
-        h("div",null, sEl, h("span",{text:"average score"})))),
-    h("button",{class:"btn ghost block", style:"margin-top:12px", onclick:()=>go("history")}, icon("history"), "See every audit")));
-  const setWk=(v,s)=>{ const a=$("wkV"), b=$("wkS"); if(a) a.textContent=v; if(b) b.textContent=s; };
-  if(navigator.onLine) loadWeek().then(x=>setWk(String(x.visits), x.avg==null? "—" : x.avg+"%")).catch(()=>{ if(!wk) setWk("—","—"); });
-  else if(!wk) setWk("—","—");
+    h("p",{class:"muted small", text:(S.brand||"")+" · "+(S.me||"")}));
+  const n=x=> wk? x : "…";
+  w.append(h("section",{class:"wk"}, h("div",{class:"tiny", text:"Last 7 days"}),
+    h("div",{class:"wk-stats", style:"grid-template-columns:repeat(3,1fr)"},
+      statBox(n(String(wk&&wk.visits)), "visits"), statBox(n(wk&&wk.avg!=null? wk.avg+"%" : "—"), "average score", "teal"),
+      statBox(n(String(wk&&wk.flagged||0)), "below 80% or flagged", wk&&wk.flagged? "late-txt" : ""))));
+  const rec=(wk&&wk.recent)||[];
+  const card=h("section",{class:"card"}, h("h3",{text:"Recent audits"}));
+  if(!wk) card.append(h("p",{class:"small muted", text:"Loading…"}));
+  else if(!rec.length) card.append(h("p",{class:"small muted", style:"margin:6px 0 0", text:"No audits yet. Start one from Home → Reporting and Audit."}));
+  rec.forEach(r=>{ const sc=r.score===""||r.score==null? "" : +r.score;
+    card.append(h("button",{class:"mini", onclick:()=>openAudit(Object.assign({am:S.me}, r), "scorecard")},
+      h("b",null, r.kitchen+" ", h("span",{class:"pill "+(sc===""?"":sc<70?"red":sc>=90?"green":"blue"), text: sc===""?"—":sc+"%"})),
+      h("span",{class:r.flags?"late-txt":"", text:fmtDT(r.checkInAt)+(r.flags? " · flagged: "+r.flags : "")}))); });
+  w.append(card, h("button",{class:"btn ghost block", style:"margin-top:4px", onclick:()=>go("history")}, icon("history"), "See every audit"));
+  $("app").replaceChildren(w);
+  if(navigator.onLine && (!wk || Date.now()-wk.at>300000)) loadWeek().then(()=>{ if(page==="scorecard") keepScroll(renderScorecard); }).catch(()=>{});
 }
 
 /* ---------- kitchen visit start: kitchen and live check-in photo ---------- */
@@ -1672,7 +1686,7 @@ function loadAudits(force){
   if(!aud.list) aud.list=cacheGet("aud");
   aud.loading=true; aud.err=null;
   call("allVisits", S.auth).then(l=>{ aud.list=l; cacheSet("aud", l); }).catch(e=>{ aud.err= navigator.onLine? e.message : "You're offline. Audits show when you have signal."; })
-    .finally(()=>{ aud.loading=false; if(page==="audits") renderAudits(); else if(page==="home" && isFrontend()) keepScroll(renderHome); });
+    .finally(()=>{ aud.loading=false; if(page==="audits") renderAudits(); else if(page==="dashboard") keepScroll(renderDashboard); else if(page==="home" && isFrontend()) keepScroll(renderHome); });
 }
 const scoreClass=s=> s===""||s==null? "" : +s<70? "red" : +s>=90? "green" : "blue";
 function renderAudits(){
