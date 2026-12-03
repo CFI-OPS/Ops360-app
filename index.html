@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612032036";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612032043";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -595,7 +595,7 @@ setTimeout(async function(){
       auth.role=r.role; auth.name=r.name;
       await finishLogin(auth, r, r.stack||""); pump(); return;
     }catch(e){
-      S.auth=null; save(); render();
+      S.auth=null; save(); cacheClear(); resetState(); render();
       if(lg){ lg.role=grole||lg.role||"am"; lg.msg= navigator.onLine? e.message : "You're offline. Sign in when you have signal."; renderLogin(); }
       pump(); return;
     }
@@ -620,14 +620,14 @@ setTimeout(async function(){
   if(S.auth && S.visit){
     // An audit is open on this phone: settle it with the server first (as before), so its answers are always safe.
     try{ await checkSignIn(); page= S.visit? "visit" : "home"; }
-    catch(e){ if(SIGNED_OUT.test(e.message)){ S.auth=null; save(); } }   // offline: keep going with what's on the phone
+    catch(e){ if(SIGNED_OUT.test(e.message)){ S.auth=null; save(); cacheClear(); resetState(); } }   // offline: keep going with what's on the phone
     render(); pump();
   } else if(S.auth){
     // Nothing open: show Home straight away and re-check the sign-in quietly (saves a ~2 s wait on every open).
     render(); pump();
     const accBefore=JSON.stringify(S.access||null);
     checkSignIn().then(()=>{ if(S.visit){ page="visit"; render(); } else if(JSON.stringify(S.access||null)!==accBefore && page==="home") render(); else tick(); })   // new tiles (e.g. Staff) show at once
-      .catch(e=>{ if(SIGNED_OUT.test(e.message)){ S.auth=null; save(); cacheClear(); render(); } });
+      .catch(e=>{ if(SIGNED_OUT.test(e.message)){ S.auth=null; save(); cacheClear(); resetState(); render(); } });
   } else { render(); pump(); }
 }, 0);
 
@@ -691,7 +691,16 @@ const cacheKey=k=> "kv-c:"+(S.auth? role()+":"+(S.auth.name||"") : "-")+":"+k;
 function cacheGet(k){ try{ const x=JSON.parse(localStorage.getItem(cacheKey(k))||"null"); return x? x.v : null; }catch(e){ return null; } }
 function cacheSet(k,v){ try{ localStorage.setItem(cacheKey(k), JSON.stringify({v:v, at:Date.now()})); }catch(e){} }
 function cacheClear(){ try{ Object.keys(localStorage).filter(k=>k.indexOf("kv-c:")===0).forEach(k=>localStorage.removeItem(k)); }catch(e){} }
-function logout(){ if(S.visit && !confirm("You have a visit open. Sign out anyway? You can sign back in and continue.")) return; cacheClear(); av=null; const keep=S.remember, open=S.visit, parked=S.parked; S={remember:keep, visit:open, parked:parked}; /* the open visit stays on the phone until the same AM signs back in */ st=null; lg=null; save(); page="home"; render(); }
+// Forget every screen's data held in memory, so the next person to sign in on this phone never sees the last one's
+// (3 Dec 2026: Test AM saw a Frontend POC's Manpower after switching without closing the app).
+function resetState(){
+  wk=null; wkP=null; av=null; ro=null; curIssue=null; rv=null; rs=null; curAud=null;
+  dash={data:null, loading:false, err:null, period:"cycle", stack:"All stacks", at:0, tab:"overview", ntf:false};
+  ps={data:null, loading:false, err:null, month:"", at:0, am:null, cyc:null};
+  iss={list:null, filter:"open", loading:false, err:null, type:"", late:false};
+  aud={list:null, loading:false, err:null, filter:"all", q:"", am:"", city:""};
+}
+function logout(){ if(S.visit && !confirm("You have a visit open. Sign out anyway? You can sign back in and continue.")) return; cacheClear(); resetState(); const keep=S.remember, open=S.visit, parked=S.parked; S={remember:keep, visit:open, parked:parked}; /* the open visit stays on the phone until the same AM signs back in */ st=null; lg=null; save(); page="home"; render(); }
 const EXPIRE_MS=4*3600000;   // the server closes audits open longer than 4 hours; the phone follows the same rule
 const onSiteNow=v=> v.status==="in_progress" && v.checkInAt && Date.now()-v.checkInAt<=EXPIRE_MS;   // older ones are being auto-closed
 function expireLocalVisit(){
@@ -894,7 +903,7 @@ async function finishLogin(auth, r, brand){
   const poc= auth.tok? !amLike(r.role) : !!auth.role && !amLike(auth.role);
   {
     const city=(S.remember&&S.remember.city)||"";
-    cacheClear(); iss={list:null, filter:"open", loading:false, err:null, type:"", late:false}; wk=null; aud={list:null, loading:false, err:null, filter:"all", q:""};
+    cacheClear(); resetState();   // every screen starts empty for the person signing in
     if(poc){
       // An AM's open visit on this phone is parked, not lost, while a POC uses it.
       if(S.visit){ S.parked=S.visit; S.visit=null; }
@@ -1618,7 +1627,7 @@ async function startVisit(){
     save(); st=null; buzz();
     page="visit"; render(); window.scrollTo(0,0);
   }catch(e){
-    if(SIGNED_OUT.test(e.message)){ S.auth=null; save(); render(); toast("Please sign in again.", true); return; }
+    if(SIGNED_OUT.test(e.message)){ S.auth=null; save(); cacheClear(); resetState(); render(); toast("Please sign in again.", true); return; }
     st.working=false; st.msg=navigator.onLine? (e.message||"Couldn't start the visit. Try again.") : "You're offline. Start the audit when you have signal."; renderStart();
   }
 }
