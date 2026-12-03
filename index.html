@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612031857";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612031907";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -229,6 +229,50 @@ textarea.field{min-height:84px; resize:vertical}
 .tile-txt b{font-size:17px}
 .tile-txt span{font-size:13px; color:var(--ink-2)}
 .tile > .ico{color:var(--ink-3)}
+/* Redesign 3 Dec 2026: home hero, 2-column tiles, login */
+body{background:linear-gradient(180deg,#E8F4F2 0,var(--bg) 280px) no-repeat, var(--bg)}
+.card{border:1px solid rgba(225,233,232,.7)}
+.tile{border:1px solid rgba(225,233,232,.7); transition:transform .12s ease, box-shadow .12s ease}
+@media (hover:hover){ .tile:hover{transform:translateY(-1px); box-shadow:0 2px 4px rgba(16,24,40,.06), 0 10px 24px rgba(16,24,40,.08)} }
+.hero{position:relative; overflow:hidden; border-radius:22px; padding:18px 18px 20px; margin-top:4px; color:#fff;
+  background:radial-gradient(120% 140% at 100% 0%, rgba(255,255,255,.18) 0, transparent 55%), linear-gradient(135deg,#1B4FA8 0%,#2F6FDE 45%,#0F8A6C 100%);
+  box-shadow:0 10px 28px rgba(27,79,168,.25)}
+.hero::after{content:""; position:absolute; right:-40px; bottom:-60px; width:180px; height:180px; border-radius:50%; background:rgba(255,255,255,.08)}
+.hero-top{display:flex; align-items:center; justify-content:space-between; gap:10px}
+.hero .tiny{text-transform:uppercase; letter-spacing:.07em; font-weight:700; color:rgba(255,255,255,.8)}
+.hero h1{margin:8px 0 12px; font-size:28px; color:#fff}
+.hero-av{width:40px; height:40px; border-radius:50%; border:2px solid rgba(255,255,255,.55); background:rgba(255,255,255,.16); color:#fff; font-weight:750; font-size:14px; display:grid; place-items:center; flex:none; position:relative; z-index:1}
+.hero-pills{display:flex; flex-wrap:wrap; gap:8px; position:relative; z-index:1}
+.hp{display:inline-flex; align-items:center; font-size:13px; font-weight:650; padding:5px 12px; border-radius:999px; background:#fff; color:var(--blue-deep); border:0}
+.hp.soft{background:rgba(255,255,255,.18); color:#fff; box-shadow:inset 0 0 0 1px rgba(255,255,255,.35)}
+.hero .wk-stats{position:relative; z-index:1}
+.hero .wk-stats div{background:rgba(255,255,255,.16); box-shadow:inset 0 0 0 1px rgba(255,255,255,.25)}
+.hero .wk-stats b{color:#fff} .hero .wk-stats span{color:rgba(255,255,255,.85)}
+.hero .wk-stats b.late-txt{color:#FFD6D2}
+.sec-t{font-size:13px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; color:var(--ink-3); margin:22px 4px 0}
+.tiles.grid2{display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:10px}
+.tiles.grid2 .tile{flex-direction:column; align-items:flex-start; gap:12px; padding:16px; min-height:150px}
+.tiles.grid2 .tile > .ico{display:none}
+.tiles.grid2 .tile-txt b{font-size:16px; line-height:1.25}
+.tiles.grid2 .tile-txt span{font-size:12.5px; line-height:1.35}
+.tiles.grid2 .tile-ic{width:46px; height:46px; border-radius:14px}
+.tiles.grid2 .tile.accent{grid-column:1 / -1; flex-direction:row; align-items:center; min-height:0; padding:18px 16px;
+  background:linear-gradient(135deg,#2F6FDE,#1B4FA8); box-shadow:0 8px 22px rgba(47,111,222,.3)}
+.tiles.grid2 .tile.accent > .ico{display:inline-flex}
+.tiles.grid2 .tile.accent .tile-txt b{font-size:17px}
+@media (max-width:340px){ .tiles.grid2{grid-template-columns:1fr} }
+.lg-wrap{max-width:460px}
+.lg-hero{text-align:center; padding:26px 0 8px}
+.lg-hero .lg-logo{width:72px; height:72px; border-radius:22px; margin:0 auto 14px; box-shadow:0 12px 28px rgba(47,111,222,.3)}
+.lg-hero .lg-logo .ico{width:38px; height:38px}
+.lg-hero h1{font-size:30px; margin:0}
+.lg-hero p{color:var(--ink-2); margin:4px 0 0}
+.lg-card{padding:22px 18px; margin-top:18px}
+.lg-more{display:block; width:100%; margin:6px 0 0; padding:14px; border:0; background:none; color:var(--ink-2); font-size:14px; text-align:center}
+.lg-more b{color:var(--blue-deep)}
+.tile.soon{background:linear-gradient(160deg,#FFFBF2,#fff 60%)}
+.tile.soon .tile-txt b{display:flex; flex-wrap:wrap; align-items:center; gap:6px}
+.soon-tag{font-size:10.5px; font-weight:750; letter-spacing:.04em; text-transform:uppercase; padding:3px 8px; border-radius:999px; background:#FFF0CC; color:#8A5A00}
 .tile.accent{background:var(--blue); color:#fff}
 .tile.accent .tile-ic{background:rgba(255,255,255,.18); color:#fff}
 .tile.accent .tile-txt span,.tile.accent > .ico{color:rgba(255,255,255,.85)}
@@ -676,19 +720,32 @@ function renderLogin(){
   if(!lg) lg={role:lastRole, brand:stackOf(r.brand)? r.brand : (BRANDS[0]? BRANDS[0].name : ""), name:r.name||"", cname:r.cname||"", pin:"", working:false, msg:null};   // Olio++ is first, so new AMs start there
   const offered=rolesFor(lg.brand);
   if(!offered.includes(lg.role)) lg.role=offered[0];
-  const w=h("div",{class:"wrap slide"});
-  w.append(h("div",{class:"done-hero", style:"padding-top:22px"}, h("div",{class:"logo", style:"width:64px; height:64px; border-radius:18px; margin:0 auto 12px"}, icon("logo")),
-    h("h1",{text:"Welcome"}), h("p",{class:"muted", text:"Sign in to Curefoods Ops360."})));
+  const w=h("div",{class:"wrap slide lg-wrap"});
+  // Redesign (3 Dec 2026): Google first and big; the PIN form is folded away for the few people with no email.
+  w.append(h("section",{class:"lg-hero"}, h("div",{class:"logo lg-logo"}, icon("logo")),
+    h("h1",{text:"Ops360"}), h("p",{text:"Curefoods kitchen operations"})));
+  const gCard=h("section",{class:"card lg-card"}, h("h2",{text:"Sign in"}),
+    h("p",{class:"small muted", style:"margin:4px 0 0", text:"Use your Curefoods Google account. No PIN needed."}), googleBox());
+  w.append(gCard);
+  if(!lg.more){
+    w.append(h("button",{class:"lg-more", onclick:()=>{ lg.more=true; renderLogin(); }}, "No Curefoods email? ", h("b",{text:"Sign in with a PIN"})));
+    if(lg.msg) gCard.append(h("p",{class:"err", style:"margin:14px 0 0", text:lg.msg}));
+    w.append(h("p",{class:"small muted", style:"text-align:center; margin-top:18px", text:"You stay signed in on this phone until you sign out."}));
+    const ic0=installCard(renderLogin); if(ic0) w.append(ic0);
+    $("app").replaceChildren(w); return;
+  }
   // 1. Brand. 2. Designation (only the ones this brand has). 3. Name. 4. PIN.
   const brand=brandSelect("lgBrand", lg.brand, e=>{ lg.brand=e.target.value; lg.msg=null; if(STACK_ROLE(lg.role) && !peopleOf(lg.brand,lg.role).includes(lg.name)) lg.name=""; renderLogin(); });
   const roles=h("div",{class:"roles", role:"radiogroup", "aria-label":"Designation"}, ...offered.map(k=>
     h("button",{class:"role-card", role:"radio", "aria-checked":String(lg.role===k), onclick:()=>{ if(lg.role!==k){ lg.role=k; lg.msg=null; lg.pin=""; if(STACK_ROLE(k) && !peopleOf(lg.brand,k).includes(lg.name)) lg.name=""; renderLogin(); } }},
       h("span",{class:"tile-ic"+(ROLE_ICON[k][1]?" "+ROLE_ICON[k][1]:"")}, icon(ROLE_ICON[k][0])), h("b",{text:ROLE_LABEL[k]}))));
   const pin=h("input",{class:"field", id:"lgPin", type:"password", inputmode:"numeric", autocomplete:"current-password", placeholder:"••••", value:lg.pin, oninput:e=>{ lg.pin=e.target.value; }, onkeydown:e=>{ if(e.key==="Enter") doLogin(); }});
-  const card=h("section",{class:"card"}, h("label",{class:"lab", for:"lgBrand", style:"margin-top:0"},"Brand"), brand,
+  const card=h("section",{class:"card"},
+    h("div",{class:"row", style:"justify-content:space-between; align-items:center"}, h("h2",{text:"Sign in with a PIN"}),
+      h("button",{class:"btn small ghost", onclick:()=>{ lg.more=false; lg.msg=null; renderLogin(); }}, "Hide")),
+    h("p",{class:"small muted", style:"margin:4px 0 0", text:"For people without a Curefoods email. If you have two designations, pick one here, then use Google above."}),
+    h("label",{class:"lab", for:"lgBrand"},"Brand"), brand,
     h("p",{class:"lab"},"Designation"), roles, h("p",{class:"small muted", style:"margin:10px 2px 0", text:ROLE_HINT[lg.role]}));
-  // Sign in with Google: every designation (the PIN stays as a backup).
-  card.append(googleBox(), h("p",{class:"small muted", style:"text-align:center; margin:14px 0 0", text:"or choose your name and use your PIN"}));
   // Names come only from the AMs tab: this designation (Role column) and, for AMs and Restaurant Managers, this brand (Stack column).
   const names=peopleOf(lg.brand, lg.role), pocRole=lg.role==="frontend"||lg.role==="backend";
   card.append(h("label",{class:"lab", for:"lgName"},"Name"),
@@ -697,7 +754,7 @@ function renderLogin(){
       ...names.map(n=>h("option",{value:n, selected:n===lg.name||null},n))));
   // Anyone with an email in the Logins tab signs in with Google only: no PIN box for them.
   const gOnly=lg.name && AMS.some(a=>a && typeof a==="object" && a.g && a.name===lg.name && (a.role||"am")===lg.role);
-  card.append(...(gOnly? [h("p",{class:"small", style:"margin:14px 2px 0", text:"Your email is set up: please use “Sign in with Google” above. PIN sign-in is off for you."}),
+  card.append(...(gOnly? [h("p",{class:"small", style:"margin:14px 2px 0", text:"Your email is set up: use “Sign in with Google” at the top. PIN sign-in is off for you."}),
       lg.msg? h("p",{class:"err", style:"margin:14px 0 0", text:lg.msg}) : null]
     : [h("label",{class:"lab", for:"lgPin"},"PIN"), pin,
     lg.msg? h("p",{class:"err", style:"margin:14px 0 0", text:lg.msg}) : null,
@@ -750,7 +807,7 @@ function googleBox(){
 /** Opens Google's sign-in page; Google sends the person straight back to this app (HOSTED_URL) with the sign-in after "#". */
 function googleRedirect(){
   const n=Array.from(crypto.getRandomValues(new Uint8Array(16)), x=>x.toString(16).padStart(2,"0")).join("");
-  try{ localStorage.setItem("kv-gnonce", n); localStorage.setItem("kv-grole", (lg&&lg.role)||""); }catch(e){}
+  try{ localStorage.setItem("kv-gnonce", n); localStorage.setItem("kv-grole", (lg&&lg.more&&lg.role)||""); }catch(e){}
   const p=new URLSearchParams({client_id:GOOGLE_CLIENT_ID, redirect_uri:HOSTED_URL, response_type:"id_token", scope:"openid email profile", nonce:n, state:n, prompt:"select_account"});
   location.href="https://accounts.google.com/o/oauth2/v2/auth?"+p.toString();
 }
@@ -758,7 +815,7 @@ async function googleLogin(cred){
   if(!lg||lg.working) return;
   lg.working=true; lg.msg=null; renderLogin();
   try{
-    const r=await call("googleSignIn", cred, "", lg.role||"");
+    const r=await call("googleSignIn", cred, "", lg.more? lg.role||"" : "");   // a designation only when picked in the PIN form (two-row people)
     await finishLogin({tok:r.tok, role:r.role, name:r.name}, r, r.stack||"");
   }catch(e){ if(!lg) return; lg.working=false; lg.msg= navigator.onLine? e.message : "You're offline. Sign in when you have signal."; renderLogin(); }
 }
@@ -791,6 +848,21 @@ async function finishLogin(auth, r, brand){
   }
 }
 /* ---------- home: what do you want to do? ---------- */
+// Home hero (redesign 3 Dec 2026): date, greeting, initials, and pills for designation / brand.
+function homeHero(pills){
+  const first=(S.me||"").split(" ")[0], ini=(S.me||"?").split(/\s+/).filter(Boolean).slice(0,2).map(x=>x[0]).join("").toUpperCase();
+  return h("section",{class:"hero"},
+    h("div",{class:"hero-top"}, h("div",{class:"tiny", text:new Date().toLocaleDateString("en-IN",{weekday:"long", day:"numeric", month:"long"})}),
+      h("button",{class:"hero-av", "aria-label":"Profile", onclick:()=>go("profile"), text:ini})),
+    h("h1",{text:greeting()+(first?", "+first:"")}),
+    h("div",{class:"hero-pills"}, ...pills.filter(Boolean)));
+}
+// "Scorecard · Coming soon" on every Home (user, 3 Dec 2026). Frontend POCs with Scorecard access keep the real tile.
+function soonTile(){
+  const b=tile("star","Scorecard","Your performance score, KPIs and pay impact", ()=>toast("Scorecard is coming soon. You'll see your scores here."), false, "amber");
+  b.classList.add("soon"); b.querySelector(".tile-txt b").append(h("span",{class:"soon-tag", text:"Coming soon"}));
+  return b;
+}
 function tile(ic, title, sub, onclick, accent, tint){
   return h("button",{class:"tile"+(accent?" accent":""), onclick}, h("span",{class:"tile-ic"+(tint?" "+tint:"")}, icon(ic)), h("span",{class:"tile-txt"}, h("b",{text:title}), h("span",{text:sub})), icon("chev"));
 }
@@ -818,20 +890,17 @@ function renderPocHome(){
   const w=h("div",{class:"wrap slide"});
   const tl=iss.list||[], open=tl.filter(t=>t.status!=="resolved"), late=open.filter(overdue), high=open.filter(t=>t.priority==="High");
   const n=(list,x)=> list? String(x.length) : "…";
-  const hero=h("section",{class:"wk"},
-    h("div",{class:"tiny", text:new Date().toLocaleDateString("en-IN",{weekday:"long", day:"numeric", month:"long"})}),
-    h("h1",{text:greeting()+(first?", "+first:"")}),
-    h("p",{class:"small muted", style:"margin:0"}, h("span",{class:"pill mint", text:ROLE_LABEL[role()]}),
-      fe? (S.brand && S.brand!=="All"? " Everything in "+S.brand : " Everything across every brand") : " Every ticket raised by area managers"));
+  const hero=homeHero([h("span",{class:"hp", text:ROLE_LABEL[role()]}),
+    h("span",{class:"hp soft", text: fe? (S.brand && S.brand!=="All"? S.brand : "All brands") : "Every ticket"})]);
   if(fe){
     const vl=aud.list;
     // Audit numbers, "On site now" and "Needs attention" are in the Audit dashboard, not on Home (3 Dec 2026).
     w.append(hero); { const ic=installCard(renderHome); if(ic) w.append(ic); }
-    w.append(h("div",{class:"tiles"},
+    w.append(h("p",{class:"sec-t", text:"What do you want to do?"}), h("div",{class:"tiles grid2"},
       tile("visit","Reporting and Audit", vl? plural(vl.length,"audit")+" from all area managers" : "All area managers' audits", ()=>go("audits"), true),
       tile("ticket","Tickets", iss.list? plural(open.length,"open ticket")+(late.length? ", "+late.length+" overdue" : "") : "Every ticket raised", ()=>{ iss.filter="open"; iss.type=""; iss.late=false; go("issues"); }, false, "amber"),
       tile("scorecard","Audit dashboard","Audits, scores, who needs attention and trends", ()=>go("dashboard"), false, "mint"),
-      can("scorecard")? tile("star","Scorecard","Area manager pay in 10-day cycles", ()=>go("payscore"), false, "amber") : null,
+      can("scorecard")? tile("star","Scorecard","Area manager pay in 10-day cycles", ()=>go("payscore"), false, "amber") : soonTile(),
       can("availability")? tile("check","Availability", availSummary(), ()=>go("avail"), false, "mint") : null,
       can("roster")? tile("team","Manpower", rosterSummary(), ()=>go("staff"), false) : null));
     if(can("availability") && (!av || (!av.loading && !av.data && !av.err))) loadAvail();
@@ -840,9 +909,9 @@ function renderPocHome(){
     hero.append(h("div",{class:"wk-stats", style:"grid-template-columns:repeat(3,1fr)"},
       statBox(n(iss.list,open),"open"), statBox(n(iss.list,late),"overdue", late.length?"late-txt":""), statBox(n(iss.list,high),"high priority")));
     w.append(hero); { const ic=installCard(renderHome); if(ic) w.append(ic); }
-    w.append(h("div",{class:"tiles"},
+    w.append(h("div",{class:"tiles grid2"},
       tile("ticket","Open tickets", iss.list? plural(open.length,"ticket")+" to work on" : "Loading…", ()=>{ iss.filter="open"; iss.type=""; iss.late=false; go("issues"); }, true),
-      late.length? tile("alert","Overdue", plural(late.length,"ticket")+" past the due date", ()=>{ iss.filter="open"; iss.type=""; iss.late=true; go("issues"); }, false, "amber") : null));
+      late.length? tile("alert","Overdue", plural(late.length,"ticket")+" past the due date", ()=>{ iss.filter="open"; iss.type=""; iss.late=true; go("issues"); }, false, "amber") : null, soonTile()));
     if(iss.list){
       const byType=ISSUE_CATS.map(cat=>[cat, open.filter(t=>t.category===cat).length]).filter(([,k])=>k);
       if(byType.length) w.append(h("section",{class:"card"}, h("h3",{text:"Open by type"}),
@@ -855,25 +924,22 @@ function renderPocHome(){
 }function renderHome(){
   if(isOutletRole()) return renderOutletHome();
   if(isPoc()) return renderPocHome();
-  const first=(S.me||"").split(" ")[0];
   const w=h("div",{class:"wrap slide"});
   // Greeting and brand only: audit numbers live in the Audit dashboard (asked for on 3 Dec 2026).
-  w.append(h("section",{class:"wk"},
-    h("div",{class:"tiny", text:new Date().toLocaleDateString("en-IN",{weekday:"long", day:"numeric", month:"long"})}),
-    h("h1",{text:greeting()+(first?", "+first:"")}),
-    h("p",{class:"small muted", style:"margin:0"}, "Brand ", h("span",{class:"pill mint", text:S.brand||"—"}), " ", h("a",{href:"#", onclick:e=>{ e.preventDefault(); go("profile"); }, text:"Change"}))));
+  w.append(homeHero([h("span",{class:"hp", text:ROLE_LABEL[role()]||"Area Manager"}),
+    h("button",{class:"hp soft", onclick:()=>go("profile"), text:(S.brand||"—")+" · Change"})]));
   const ic=installCard(renderHome); if(ic) w.append(ic);
   if(can("roster")){ const rm=rosterReminder(); if(rm) w.append(rm); if(!ro || (!ro.loading && !ro.data && !ro.err)) loadRoster(); }   // manpower not updated for 3+ days
-  w.append(h("div",{class:"tiles"},
+  w.append(h("p",{class:"sec-t", text:"What do you want to do?"}), h("div",{class:"tiles grid2"},
     S.visit? tile("visit","Continue Reporting and Audit", S.visit.kitchen.c+" · in progress", ()=>go("visit"), true)
            : tile("visit","Reporting and Audit","Check in at a kitchen and run the audit", ()=>go("visit")),
     tile("ticket","Tickets", iss.list? plural(iss.list.filter(t=>t.status!=="resolved").length,"open ticket") : "Raise and track problems at kitchens", ()=>go("issues"), false, "amber"),
     tile("scorecard","Audit dashboard","Your visits and average score", ()=>go("scorecard"), false, "mint"),
-    can("roster")? tile("team", isLead()? "Manpower · my team" : "Manpower", rosterSummary(), ()=>go("staff"), false) : null));
+    can("roster")? tile("team", isLead()? "Manpower · my team" : "Manpower", rosterSummary(), ()=>go("staff"), false) : null, soonTile()));
   if(isLead()){   // AM Lead: their team
     const team=(S.team||[]).filter(n=>n!==S.me);
-    w.append(h("p",{class:"lab", style:"margin:18px 2px 0", text:"My team"+(team.length? " · "+team.join(", ") : "")}),
-      h("div",{class:"tiles"},
+    w.append(h("p",{class:"sec-t", text:"My team"+(team.length? " · "+team.join(", ") : "")}),
+      h("div",{class:"tiles grid2"},
         tile("scorecard","Team audit dashboard","Audits vs target, scores and overdue tickets", ()=>go("dashboard"), false, "mint"),
         tile("visit","Team audits","Every audit by your team, with photos", ()=>{ aud.q=""; aud.filter="all"; go("audits"); }, false),
         tile("ticket","Team tickets","Tickets raised by your team", ()=>{ iss.filter="open"; iss.type=""; iss.late=false; go("issues"); }, false, "amber")));
@@ -1790,10 +1856,8 @@ function renderOutletHome(){
   if(!av || (!av.loading && !av.data && !av.err)) loadAvail();
   const d=av&&av.data, first=(S.me||"").split(" ")[0], rm=role()==="rm";
   const w=h("div",{class:"wrap slide"});
-  const hero=h("section",{class:"wk"},
-    h("div",{class:"tiny", text:new Date().toLocaleDateString("en-IN",{weekday:"long", day:"numeric", month:"long"})}),
-    h("h1",{text:greeting()+(first?", "+first:"")}),
-    h("p",{class:"small muted", style:"margin:0"}, h("span",{class:"pill mint", text:ROLE_LABEL[role()]}), " "+(S.brand||"")+(rm && S.outlet? " · "+S.outlet : rm? "" : " · every outlet")));
+  const hero=homeHero([h("span",{class:"hp", text:ROLE_LABEL[role()]}),
+    h("span",{class:"hp soft", text:(S.brand||"")+(rm && S.outlet? " · "+S.outlet : rm? "" : " · every outlet")})]);
   if(d){
     const outs=d.outlets||[], notLive=outs.reduce((s,o)=>s+o.items.length,0), checked=outs.filter(o=>o.sub).length, flagged=outs.reduce((s,o)=>s+o.stillOff.length,0);
     if(rm){
@@ -1811,7 +1875,7 @@ function renderOutletHome(){
   const o=d&&rm? d.outlets[0] : null;
   const sub= !d? "Loading…" : rm? (o&&o.sub? "Checked at "+avTime(o.sub.at)+" · next check "+d.next : d.slotLabel+" is due now · "+plural(o?o.items.length:0,"item")+" to check")
     : plural(d.outlets.filter(x=>!x.sub).length,"outlet")+" still to check · "+d.slotLabel;
-  w.append(h("div",{class:"tiles"}, tile("check", rm? "Availability check" : "Availability", sub, ()=>go("avail"), true)));
+  w.append(h("div",{class:"tiles grid2"}, tile("check", rm? "Availability check" : "Availability", sub, ()=>go("avail"), true), soonTile()));
   if(d && !rm){
     const todo=d.outlets.filter(x=>!x.sub || x.stillOff.length);
     if(todo.length) w.append(h("section",{class:"card"}, h("div",{class:"card-h"}, h("span",{class:"tile-ic amber", style:"width:34px;height:34px;border-radius:10px"}, icon("alert")), h("h2",{text:"Needs attention"})),
