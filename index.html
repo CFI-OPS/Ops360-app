@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612031915";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612031919";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -297,6 +297,8 @@ body{background:linear-gradient(180deg,#E8F4F2 0,var(--bg) 280px) no-repeat, var
 .icard-foot .ico{width:14px; height:14px; color:var(--ink-3)}
 .sumgrid{display:flex; flex-direction:column; gap:0}
 .sumgrid .sumrow + .sumrow{margin-top:10px}
+.icard.pri-ok{border-left-color:var(--pass)}
+.icard-foot:first-child{margin-top:0}
 .robar{margin-top:10px}
 .robar-txt{display:flex; justify-content:space-between; font-size:13px; color:var(--ink-2); margin-bottom:6px}
 .robar-txt b{color:var(--ink); font-size:15px}
@@ -899,6 +901,7 @@ function homeHero(pills){
 }
 // "Scorecard · Coming soon" on every Home (user, 3 Dec 2026). Frontend POCs with Scorecard access keep the real tile.
 function soonTile(){
+  if(S.brand && sameBrand(S.brand,"Megabite")) return null;   // no Scorecard for Megabite
   const b=tile("trophy","Scorecard","Your performance score, KPIs and pay impact", ()=>toast("Scorecard is coming soon. You'll see your scores here."), false, "amber");
   b.classList.add("soon"); b.querySelector(".tile-txt b").append(h("span",{class:"soon-tag", text:"Coming soon"}));
   return b;
@@ -1106,21 +1109,21 @@ function cycleChips(d, am, onpick){
 function renderPayScore(){
   loadPay(false);
   const d=ps.data, w=h("div",{class:"wrap slide"});
-  w.append(h("div",{class:"sec-title", style:"margin-top:6px"}, h("h1",{text:"Scorecard"}),
+  w.append(pageHead("Scorecard", "Each area manager's Ops360 variable: pay above or below in-hand, worked out every 10 days.",
     h("button",{class:"btn small ghost", "aria-label":"Refresh", onclick:()=>{ ps.data=null; loadPay(true); renderPayScore(); }}, icon("refresh"))));
   if(d) w.append(h("div",{class:"chips scroll", style:"margin-top:10px", role:"radiogroup", "aria-label":"Pay month"}, ...d.months.map(m=>
     h("button",{class:"chip", role:"radio", "aria-checked":String(m.id===d.payMonth), onclick:()=>{ if(ps.month!==m.id){ ps.month=m.id; ps.data=null; loadPay(true); renderPayScore(); } }}, m.label+" pay"))));
   if(ps.err){ w.append(h("p",{class:"err", style:"margin-top:12px", text:ps.err})); $("app").replaceChildren(w); return; }
   if(!d){ w.append(h("p",{class:"empty", text:"Loading… (the first load can take a few seconds)"})); $("app").replaceChildren(w); return; }
-  w.append(h("p",{class:"small muted", style:"margin:8px 2px 0", text:"Pay month "+d.label+": "+dShort(d.cycles[0].start)+" – "+dShort(d.cycles[2].end)+". Each 10-day cycle counts for a third of the month. Amounts show only the Ops360 variable (pay above or below in-hand)."}));
+  w.append(h("p",{class:"small muted", style:"margin:8px 2px 0", text:"Pay month "+d.label+": "+dShort(d.cycles[0].start)+" – "+dShort(d.cycles[2].end)+". Three 10-day cycles, each a third of the month."}));
   if(d.sample) w.append(h("div",{class:"sample"}, h("b",{text:"Sample data, not real. "}), "These numbers are made up to test the screens. Nothing locks and no payout should be read from them. Real numbers appear once the live feed fills the “Daily Data” tab."));
   else if(!d.lockFrom || d.payMonth<d.lockFrom) w.append(h("div",{class:"sample"}, h("b",{text:"Trial run: nothing is final yet. "}), "These are real numbers from the Daily Data tab, but cycles don't lock in this pay month. Every figure is an estimate."));
   w.append(cycleChips(d));
   const tot=d.ams.reduce((s,a)=>s+a.projected,0), ctc=d.ams.reduce((s,a)=>s+a.ctc,0), above=d.ams.filter(a=>a.projectedImpact>0.0001).length, low=d.ams.filter(a=>a.projectedImpact<=-0.2).length;
   const allFinal=d.cycles.every(c=>c.status==="final");
-  w.append(h("div",{class:"kpis", style:"grid-template-columns:repeat(2,1fr)"},
-    h("div",null, h("b",{class:tot>=ctc?"sc-g":"sc-a", text:dInr(tot-ctc)}), h("span",{text:"Ops360 variable, all AMs"+(allFinal?"":" (projected)")}), h("em",{class:tot>=ctc?"sc-g":"sc-a", text:pctS(tot/ctc-1)+" vs in-hand"})),
-    h("div",null, h("b",{text:above+" / "+d.ams.length}), h("span",{text:"AMs with a + variable"}), h("em",{class:low?"sc-r":"", text: low? low+" at −20% or worse" : "none at −20% or worse"}))));
+  w.append(h("div",{class:"sumgrid"},
+    sumRow([[dInr(tot-ctc), "Ops360 variable, all AMs"+(allFinal?"":" (projected)"), tot>=ctc?"green":"red"], [pctS(tot/ctc-1), "vs in-hand, all AMs", tot>=ctc?"green":"red"]]),
+    sumRow([[above+" / "+d.ams.length, "AMs with a + variable", "blue"], [String(low), "AMs at −20% or worse", low?"red":""]])));
   // Feed gaps (dates the daily feed hasn't delivered yet) and closed days that were skipped
   const gapText=c=>Object.keys(c.gaps||{}).map(m=>m+" from "+dShort(new Date(c.gaps[m][0]+"T00:00:00").getTime())).join(", ");
   const notes=d.cycles.filter(c=>c.status!=="final"&&c.status!=="next"&&(gapText(c)||c.closedDays));
@@ -1144,12 +1147,11 @@ function renderPayAm(){
   if(ps.cyc==null){ let p=0; a.cycles.forEach((c,i)=>{ if(!c.assumed) p=i; }); ps.cyc=p; }
   const ci=ps.cyc, c=a.cycles[ci], cd=d.cycles[ci];
   const w=h("div",{class:"wrap slide"});
-  w.append(h("button",{class:"btn small ghost", style:"margin-top:6px", onclick:()=>go("payscore")}, icon("back"), "Scorecard"));
+  w.append(pageHead(a.name, a.cities+" · "+plural(a.outlets.length,"outlet")+" · "+d.label, null, "payscore"));
   if(d.sample) w.append(h("div",{class:"sample"}, h("b",{text:"Sample data, not real."})));
   const parts=a.cycles.map((x,i)=>"C"+(i+1)+" "+dInr(cycChange(a,x))+" ("+(x.status==="final"?"final":x.assumed?"assumed":x.status==="live"?"so far":"estimate")+")").join(" + ");
   w.append(h("section",{class:"card"},
-    h("h2",{text:a.name}), h("p",{class:"small muted", style:"margin:2px 0 10px", text:a.cities+" · "+a.outlets.length+" outlets"}),
-    h("div",{class:"tiny muted", text:"Ops360 variable"+(a.cycles.every(x=>x.status==="final")?"":" (projected)")+" · "+d.label}),
+    h("div",{class:"tiny muted", text:"Ops360 variable"+(a.cycles.every(x=>x.status==="final")?"":" (projected)")}),
     h("div",{style:"display:flex; align-items:center; gap:8px; margin:2px 0 6px"}, h("b",{class:a.projected>=a.ctc?"sc-g":"sc-r", style:"font-size:26px", text:dInr(a.projected-a.ctc)}), h("span",{class:"pill "+totCls(a.projectedImpact), text:pctS(a.projectedImpact)})),
     h("p",{class:"tiny muted", style:"margin:0", text:parts}),
     cycleChips(d, a, i=>{ ps.cyc=i; keepScroll(renderPayAm); })));
@@ -1267,8 +1269,8 @@ function renderIssues(){
 function renderIssue(){
   const t=curIssue; if(!t){ return go("issues"); }
   const w=h("div",{class:"wrap slide"});
-  w.append(h("button",{class:"btn small ghost", style:"margin-top:6px", onclick:()=>go("issues")}, icon("back"), "Tickets"));
-  w.append(h("section",{class:"card"},
+  w.append(pageHead("Ticket", t.category+" · "+(t.priority||"")+" priority", null, "issues"));
+  w.append(h("section",{class:"card icard pri-"+String(t.priority||"").toLowerCase(), style:"cursor:default"},
     h("div",{class:"icard-top"}, h("h2",{text:t.kitchen}), h("span",{class:"pill "+stClass(t.status), text:ST_LABEL[t.status]||t.status})),
     h("p",{class:"small muted", style:"margin:2px 0 10px", text:t.city+" · raised "+fmtDT(t.createdAt)+(t.am? " by "+t.am : "")+" · "+t.id}),
     h("div",{class:"row", style:"gap:6px"}, h("span",{class:"pill "+priClass(t.priority), text:t.priority+" priority"}), h("span",{class:"pill", text:t.category})),
@@ -1338,8 +1340,7 @@ function chips(name, values, cur, onpick){
 function renderRaise(){
   if(!rs) return openRaise({});
   const w=h("div",{class:"wrap slide"});
-  w.append(h("button",{class:"btn small ghost", style:"margin-top:6px", onclick:()=>go(rs.back)}, icon("back"), "Back"),
-    h("div",{class:"hello", style:"margin-top:12px"}, h("h1",{text:"Raise a ticket"}), h("p",{class:"muted small", text:"Photo, what's wrong, who fixes it and by when."})));
+  w.append(pageHead("Raise a ticket", "Pick the kitchen, add a photo, say what's wrong, who fixes it and by when.", null, rs.back));
   // 1. Kitchen
   const kc=h("section",{class:"card"}, h("div",{class:"card-h"}, h("span",{class:"num"+(rs.kitchen?" ok":""), text:"1"}), h("h2",{text:"Kitchen"})));
   if(rs.kitchen && rs.visitId) kc.append(h("p",{style:"margin:0"}, h("b",{text:rs.kitchen.c}), h("span",{class:"muted", text:" · "+rs.kitchen.city+" · from your visit"})));
@@ -1426,9 +1427,7 @@ function renderStart(){
   if(!st) st=freshSt();
   if(!st.pos && !st.locErr) locate();
   const w=h("div",{class:"wrap slide"});
-  w.append(h("button",{class:"btn small ghost", style:"margin-top:6px", onclick:()=>go("home")}, icon("back"), "Home"),
-    h("div",{class:"hello", style:"margin-top:12px"}, h("h1",{text:"Reporting and Audit"}),
-      h("p",{class:"muted small", text:"Pick the kitchen and take a live photo there. The audit starts right after."})));
+  w.append(pageHead("Reporting and Audit", "Pick the kitchen and take a live photo there. The audit starts right after."));
 
   // 1. Where
   const cities=[...new Set(KITCHENS.map(k=>k.city))].sort();
@@ -1790,7 +1789,7 @@ function renderDone(){
     h("button",{class:"btn ghost block", style:"margin-top:10px", onclick:()=>go("history")},"See my visits")));
 }
 async function renderHistory(){
-  const w=h("div",{class:"wrap slide"}, h("h1",{style:"margin-top:6px", text:"My visits"}), h("p",{class:"muted small", text:"Your last 30 visits."}), h("p",{class:"empty", text:"Loading…"}));
+  const w=h("div",{class:"wrap slide"}, pageHead("My visits", "Your last 30 visits with their audit score. Tap one to see the report."), h("p",{class:"empty", text:"Loading…"}));
   $("app").replaceChildren(w);
   try{
     const rows=await call("myVisits", S.auth);
@@ -1818,7 +1817,7 @@ const scoreClass=s=> s===""||s==null? "" : +s<70? "red" : +s>=90? "green" : "blu
 function renderAudits(){
   loadAudits(false);
   const w=h("div",{class:"wrap slide"});
-  w.append(h("div",{class:"sec-title", style:"margin-top:6px"}, h("h1",{text: isLead()? "Team audits" : "Reporting and Audit"}),
+  w.append(pageHead(isLead()? "Team audits" : "All audits", "Every audit with its score and photos. Tap one to see the full report.",
     h("button",{class:"btn small ghost", "aria-label":"Refresh", onclick:()=>{ aud.list=null; loadAudits(true); renderAudits(); }}, icon("refresh"))));
   const all=aud.list||[];
   const q=aud.q.trim().toLowerCase();
@@ -1833,12 +1832,15 @@ function renderAudits(){
   else {
     const rows=all.filter(groups[aud.filter]).filter(match);
     if(!rows.length) w.append(h("p",{class:"empty", text:"No audits match."}));
-    else w.append(h("div",{class:"hlist"}, ...rows.slice(0,150).map(v=>h("button",{class:"icard"+(v.status==="submitted"&&v.score!==""&&+v.score<70?" late":""), onclick:()=>openAudit(v,"audits")},
+    else w.append(h("div",{class:"hlist"}, ...rows.slice(0,150).map(v=>{
+      const sc=v.status==="submitted"&&v.score!==""? +v.score : null, band= sc==null? (onSiteNow(v)? "high" : "low") : sc>=85? "ok" : sc>=70? "medium" : "high";
+      return h("button",{class:"icard pri-"+band, onclick:()=>openAudit(v,"audits")},
       h("div",{class:"icard-top"}, h("b",{text:v.kitchen+" · "+v.city}),
         v.status==="submitted"? h("span",{class:"pill "+scoreClass(v.score), text:v.score===""?"—":v.score+"%"}) : h("span",{class:"pill "+(onSiteNow(v)?"blue":""), text:onSiteNow(v)?"On site": v.status==="in_progress"? "Closing (4 h+)" : v.status==="expired"? "Expired (4 h)" : String(v.status).replace("_"," ")})),
-      h("p",{class:"icard-desc", style:"margin:4px 0 6px", text:v.am+(v.stack? " · "+v.stack : "")}),
-      h("div",{class:"icard-meta"}, h("span",{text:fmtDT(v.checkInAt)}), v.minutes!==""&&v.minutes!=null? h("span",{text:"· "+v.minutes+" min"}) : null,
-        v.fails? h("span",{class:"late-txt", text:"· "+plural(+v.fails,"fail")}) : null, v.flags? h("span",{class:"late-txt", text:"· "+v.flags}) : null)))));
+      (v.fails||v.flags)? h("div",{class:"icard-meta", style:"margin-top:8px"}, v.fails? h("span",{class:"pill red", text:plural(+v.fails,"fail")}) : null, v.flags? h("span",{class:"pill amber", text:v.flags}) : null) : null,
+      h("div",{class:"icard-foot"}, h("span",null, icon("user"), v.am+(v.stack? " · "+v.stack : "")),
+        h("span",null, icon("history"), fmtDT(v.checkInAt)+(v.minutes!==""&&v.minutes!=null? " · "+v.minutes+" min" : ""))));
+    })));
   }
   $("app").replaceChildren(w);
 }
@@ -1850,7 +1852,7 @@ function renderAuditView(){
   if(!curAud) return go(audBack);
   const s=curAud.detail||curAud.summary, d=curAud.detail;
   const w=h("div",{class:"wrap slide"});
-  w.append(h("button",{class:"btn small ghost", style:"margin-top:6px", onclick:()=>go(audBack)}, icon("back"), audBack==="history"? "My visits" : "Audits"));
+  w.append(pageHead("Audit report", s.status==="submitted"? "Scores, answers and photos from this audit." : "This audit is still in progress.", null, audBack));
   const done=s.status==="submitted";
   w.append(h("section",{class:"card"}, h("div",{class:"vhead"}, ring(done&&s.score!==""? +s.score : null),
       h("div",{style:"min-width:0"}, h("h2",{text:s.kitchen}), h("p",{class:"small muted", style:"margin:2px 0 0", text:s.city+(s.stack? " · "+s.stack : "")}),
@@ -1938,10 +1940,10 @@ function renderAvail(){
   if(!av || (!av.loading && !av.data && !av.err)) loadAvail();
   const d=av&&av.data, rm=role()==="rm";
   const w=h("div",{class:"wrap slide"});
-  w.append(h("div",{class:"sec-title", style:"margin-top:12px"}, h("h1",{text:"Availability"}),
-    h("button",{class:"btn small ghost", disabled:(av&&av.loading)||null, onclick:()=>{ loadAvail(); renderAvail(); }}, av&&av.loading? "Updating…" : "Refresh")));
+  w.append(pageHead(rm? "Availability check" : "Availability", rm? "Items not live on Swiggy and Zomato at your outlet. Check them twice a day." : "Menu items that are not live on Swiggy and Zomato, outlet by outlet.",
+    h("button",{class:"btn small ghost", "aria-label":"Refresh", disabled:(av&&av.loading)||null, onclick:()=>{ loadAvail(); renderAvail(); }}, icon("refresh"))));
   if(!d){ w.append(av&&av.err? h("p",{class:"err", text:av.err}) : h("p",{class:"muted", text:"Loading the list…"})); return $("app").replaceChildren(w); }
-  w.append(h("p",{class:"small muted", style:"margin:4px 2px 0", text:d.slotLabel+" · items not live as of "+(d.reportLabel||"—")}));
+  w.append(h("p",{class:"small muted", style:"margin:4px 2px 0", text:(d.slotLabel||"Latest check")+" · items not live as of "+(d.reportLabel||"—")}));
   if(av.err) w.append(h("p",{class:"err", text:av.err}));
   if(rm) renderAvailRm(w, d); else renderAvailOps(w, d);
   $("app").replaceChildren(w);
@@ -2165,9 +2167,12 @@ async function roConfirm(rows){
 
 function renderProfile(){
   const name=S.me||(S.auth&&S.auth.name)||"";
+  const how= S.auth&&S.auth.tok? "Signed in with Google" : "Signed in with PIN";
   $("app").replaceChildren(h("div",{class:"wrap slide"},
-    h("section",{class:"card profile"}, h("div",{class:"avatar", text:initials(name)}), h("h2",{text:name}),
-      h("p",{class:"small muted", style:"margin:4px 0 0", text: ROLE_LABEL[role()]+" · signed in on this phone"})),
+    h("section",{class:"hero", style:"text-align:center; padding:24px 18px"},
+      h("div",{class:"hero-av", style:"width:64px; height:64px; font-size:22px; margin:0 auto 10px", text:initials(name)}),
+      h("h1",{style:"margin:0 0 10px", text:name}),
+      h("div",{class:"hero-pills", style:"justify-content:center"}, h("span",{class:"hp", text:ROLE_LABEL[role()]}), S.brand? h("span",{class:"hp soft", text:S.brand==="All"? "All brands" : S.brand}) : null, h("span",{class:"hp soft", text:how}))),
     S.visit? h("button",{class:"btn go block", onclick:()=>go("visit")}, "Back to the audit at "+S.visit.kitchen.c) : null,
     isOutletRole()? h("section",{class:"card"}, h("h3",{text:"Your access"}),
       h("p",{class:"small muted", style:"margin:6px 0 0", text: role()==="rm"? (S.brand||"")+" · "+(S.outlet||"your outlet")+". You check which items are not live, twice a day (11 AM and 6 PM)." : "Every "+(S.brand||"")+" outlet: availability checks and items not live."}))
