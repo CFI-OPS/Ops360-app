@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612032043";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612032316";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -2277,11 +2277,15 @@ function roSuggest(w, d){
   const tr=(d.transfers||[]).filter(t=>!ro.am || t.fromAm===ro.am || t.toAm===ro.am);
   if(!tr.length) return;
   const ins=tr.filter(t=>t.kind!=="external"), ext=tr.filter(t=>t.kind==="external");
+  // Seen by an AM: moves where they give (they earn) vs where another AM can send them people (they only confirm)
+  const amView=!isFrontend() && d.role!=="lead", gives=t=> roMine({am:t.fromAm});
+  const extSub= !ext.length? "" : amView? (ext.some(gives)? roEarn(d) : "Other AMs who can send you staff") : "The giving AM earns "+(d.xferBand||"the bonus");
   const item=t=>{
     const canRec= t.kind==="external" && d.rows.some(r=>r.row===t.fromRow) && (isFrontend() || d.role==="lead" || roMine({am:t.fromAm})) && roAch(d,t.fromAm).ok;
     return h("div",{class:"mini", style:"padding:8px 0"},
       h("b",{class:"small", text:t.from+" → "+t.to}),
-      h("span",{class:"tiny", text:"Move "+roPeople(t.people)+(t.kind==="external"? " · to "+t.toAm : "")}),
+      h("span",{class:"tiny", text: t.kind!=="external"? "Move "+roPeople(t.people)
+        : amView && !gives(t)? t.fromAm+" can send you "+roPeople(t.people)+" · ask them to record it" : "Move "+roPeople(t.people)+" · "+(amView? "to "+t.toAm : t.fromAm+" → "+t.toAm)}),
       h("span",{class:"tiny "+(t.shortDays>=2*RO_CYC?"late-txt":"muted"), text:t.from+" +"+t.fromGap+" · "+t.to+" "+t.toGap+(t.shortDays? " for "+t.shortDays+(t.shortPlus?"+":"")+"d" : "")}),
       canRec? h("button",{class:"btn small go", style:"margin-top:6px; width:100%", onclick:()=>{ ro.xf={from:String(t.fromRow), to:String(t.toRow), people:t.people, note:"", names:[]}; ro.msg=null; keepScroll(renderStaff); setTimeout(()=>{ const e=$("xfFrom"); if(e) e.scrollIntoView({block:"center"}); },50); }}, "Record") : null);
   };
@@ -2292,7 +2296,7 @@ function roSuggest(w, d){
   w.append(h("h3",{style:"margin:16px 2px 6px", text:"Suggested transfers"}),
     h("div",{style:"display:grid; grid-template-columns:1fr 1fr; gap:10px; align-items:start"},
       col("Within team", "Same AM, same city · no pay change", ins, "", "allTr"),
-      col("To other AMs", roEarn(d), ext, "border:2px solid var(--pass)", "allTrX")));
+      col(amView && ext.length && !ext.some(gives)? "From other AMs" : "Between AMs", extSub||"Nothing to suggest", ext, ext.length? "border:2px solid var(--pass)" : "", "allTrX")));
 }
 function roTransfers(w, d){
   const moves=(d.moves||[]).filter(x=>!ro.am || x.fromAm===ro.am || x.toAm===ro.am);
