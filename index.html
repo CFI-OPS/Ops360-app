@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202611302022";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612031147";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -1065,7 +1065,7 @@ function renderPayAm(){
         h("table",{class:"ktab"}, h("tr",null, h("th",{text:"KPI"}), h("th",{text:"Actual"}), h("th",{text:"Target"}), h("th",{text:"Impact"})),
           ...d.kpis.map(k=>h("tr",null, h("td",{text:k.label}), h("td",{text:fmtV(k.id,x.value[k.id])}), h("td",{text:fmtV(k.id,x.target[k.id])}),
             h("td",null, x.impact[k.id]===""||x.impact[k.id]==null? "—" : h("span",{class:"pill "+impCls(x.impact[k.id]), text:pctS(x.impact[k.id])}))))),
-        x.ratingDay? h("p",{class:"tiny muted", style:"margin:6px 0 0", text:"Ratings as of "+dShort(new Date(x.ratingDay+"T00:00:00").getTime())+"."}) : null);
+        x.ratingDay? h("p",{class:"tiny muted", style:"margin:6px 0 0", text:"Ratings: 30-day average up to "+dShort(new Date(x.ratingDay+"T00:00:00").getTime())+"."}) : null);
       oc.append(h("button",{class:"payrow", onclick:()=>{ det.hidden=!det.hidden; }}, h("div",null, h("b",{text:o.kid}), h("small",{text:o.city})),
         h("div",{class:"amt"}, h("span",{class:"pill "+totCls(x.total), text:pctS(x.total)}))), det);
     });
