@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612031919";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612031931";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -936,6 +936,7 @@ function renderPocHome(){
   const hero=homeHero([h("span",{class:"hp", text:ROLE_LABEL[role()]}),
     h("span",{class:"hp soft", text: fe? (S.brand && S.brand!=="All"? S.brand : "All brands") : "Every ticket"})]);
   if(fe){
+    if(can("scorecard")) loadPay(false);   // fetch the Scorecard now, so it's ready when the tile is tapped
     const vl=aud.list;
     // Audit numbers, "On site now" and "Needs attention" are in the Audit dashboard, not on Home (3 Dec 2026).
     w.append(hero); { const ic=installCard(renderHome); if(ic) w.append(ic); }
@@ -1087,14 +1088,14 @@ const impCls=x=> x==null||x===""? "" : x>=0.3? "green" : x>=0? "" : x>-0.2? "amb
 const totCls=x=> x==null? "" : x>0.0001? "green" : x>-0.1? "amber" : "red";
 const CYC_LABEL={final:"Final", complete:"Complete", waiting:"Waiting for data", live:"Running", next:"Not started"};
 const dShort=ms=> new Date(ms).toLocaleDateString("en-IN",{day:"numeric", month:"short"});
-function loadPay(force){
+function loadPay(force, fresh){   // fresh = rebuild on the server (Refresh button); otherwise the server's kept copy
   if(ps.loading) return;
   if(ps.data && !force && Date.now()-ps.at<180000) return;
   const ck="score:"+(ps.month||"now");
   if(!ps.data){ const c=cacheGet(ck); if(c){ ps.data=c; ps.at=0; } }
   ps.loading=true; ps.err=null;
   const want=ps.month;
-  call("scorecardData", S.auth, {payMonth:want}).then(d=>{ if(want===ps.month){ ps.data=d; ps.at=Date.now(); cacheSet(ck, d); if(!ps.month) ps.month=d.payMonth; } })
+  call("scorecardData", S.auth, {payMonth:want, fresh:!!fresh}).then(d=>{ if(want===ps.month){ ps.data=d; ps.at=Date.now(); cacheSet(ck, d); if(!ps.month) ps.month=d.payMonth; } })
     .catch(e=>{ ps.err= navigator.onLine? e.message : "You're offline. The scorecard shows when you have signal."; })
     .finally(()=>{ ps.loading=false; if(page==="payscore") keepScroll(renderPayScore); else if(page==="payam") keepScroll(renderPayAm); });
 }
@@ -1110,7 +1111,7 @@ function renderPayScore(){
   loadPay(false);
   const d=ps.data, w=h("div",{class:"wrap slide"});
   w.append(pageHead("Scorecard", "Each area manager's Ops360 variable: pay above or below in-hand, worked out every 10 days.",
-    h("button",{class:"btn small ghost", "aria-label":"Refresh", onclick:()=>{ ps.data=null; loadPay(true); renderPayScore(); }}, icon("refresh"))));
+    h("button",{class:"btn small ghost", "aria-label":"Refresh", disabled:ps.loading||null, onclick:()=>{ loadPay(true, true); toast("Updating the Scorecard with the latest numbers…"); renderPayScore(); }}, icon("refresh"))));
   if(d) w.append(h("div",{class:"chips scroll", style:"margin-top:10px", role:"radiogroup", "aria-label":"Pay month"}, ...d.months.map(m=>
     h("button",{class:"chip", role:"radio", "aria-checked":String(m.id===d.payMonth), onclick:()=>{ if(ps.month!==m.id){ ps.month=m.id; ps.data=null; loadPay(true); renderPayScore(); } }}, m.label+" pay"))));
   if(ps.err){ w.append(h("p",{class:"err", style:"margin-top:12px", text:ps.err})); $("app").replaceChildren(w); return; }
