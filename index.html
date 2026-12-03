@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612031240";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612031302";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -1898,7 +1898,7 @@ function renderAvailOps(w, d){
 // A kitchen not updated or confirmed for more than 3 days is overdue (reminder on Home).
 let ro=null;   // {data, loading, err, open:row, form:{}, saving, msg, filter}
 function loadRoster(){
-  if(!ro) ro={data:cacheGet("ro"), loading:false, err:null, open:null, form:{}, saving:false, msg:null, filter:"all"};
+  if(!ro) ro={data:cacheGet("ro"), loading:false, err:null, open:null, form:{}, saving:false, msg:null, filter:"all", am:"", allTr:false, allLate:false};
   if(ro.loading) return;
   ro.loading=true; ro.err=null;
   call("rosterData", S.auth).then(d=>{ ro.data=d; cacheSet("ro", d); })
@@ -1907,10 +1907,15 @@ function loadRoster(){
 }
 const roAge=ms=>{ if(!ms) return "never"; const d=Math.floor((Date.now()-ms)/86400000); return d<=0? "today" : d===1? "yesterday" : d+" days ago"; };
 const roMine=r=> r.am && S.me && r.am.toLowerCase().replace(/[^a-z]/g,"")===S.me.toLowerCase().replace(/[^a-z]/g,"");
+const roShort=r=> r.live && r.gap!=="" && r.gap<0, roExtra=r=> r.live && r.gap!=="" && r.gap>0;
 function roStats(rows){
-  const live=rows.filter(r=>r.live), short=live.filter(r=>r.gap!==""&&r.gap<0);
-  return {kitchens:live.length, short:short.length, missing:-short.reduce((s,r)=>s+r.gap,0), overdue:rows.filter(r=>r.overdue).length};
+  const live=rows.filter(r=>r.live), short=live.filter(roShort), extra=live.filter(roExtra);
+  return {kitchens:live.length, short:short.length, missing:-short.reduce((s,r)=>s+r.gap,0), extraK:extra.length, extra:extra.reduce((s,r)=>s+r.gap,0),
+    long7:short.filter(r=>r.shortDays>=7 && r.shortDays<15).length, long15:short.filter(r=>r.shortDays>=15).length, overdue:rows.filter(r=>r.overdue).length};
 }
+// Filters on the Manpower screen: [key, label, test]
+const RO_FILTERS=[["all","All",r=>true], ["short","Short",roShort], ["short7","Short 7+ days",r=>roShort(r)&&r.shortDays>=7], ["short15","Short 15+ days",r=>roShort(r)&&r.shortDays>=15],
+  ["extra","Extra",roExtra], ["late","Not updated",r=>r.overdue]];
 // One line for the Home tile.
 function rosterSummary(){
   const d=ro&&ro.data; if(!d) return "Ideal vs actual staff at your kitchens";
@@ -1934,26 +1939,47 @@ function renderStaff(){
   w.append(h("p",{class:"small muted", style:"margin:4px 2px 0", text:"Ideal vs actual headcount, the same as the team's sheet. Update it when someone joins, leaves or goes on leave; it's saved straight into the sheet."}));
   if(!d){ w.append(ro&&ro.err? h("p",{class:"err", text:ro.err}) : h("p",{class:"muted", text:"Loading the roster…"})); return $("app").replaceChildren(w); }
   if(ro.err) w.append(h("p",{class:"err", text:ro.err}));
-  const s=roStats(d.rows);
-  w.append(h("section",{class:"wk", style:"margin-top:12px"}, h("div",{class:"wk-stats", style:"grid-template-columns:repeat(3,1fr); margin-top:0"},
-    statBox(String(s.kitchens), "kitchens"), statBox(String(s.missing), "people short", s.missing?"late-txt":""), statBox(String(s.overdue), "not updated "+d.staleDays+"+ days", s.overdue?"late-txt":""))));
+  // Area manager filter (Frontend POCs and AM Leads: anyone with more than one AM on the list)
+  const amNames=[...new Set(d.rows.map(r=>r.am).filter(Boolean))].sort();
+  if(ro.am && !amNames.includes(ro.am)) ro.am="";
+  if(amNames.length>1) w.append(h("div",{style:"margin-top:12px"}, h("label",{class:"lab", for:"roAm", text:"Area manager"}),
+    h("select",{class:"field", id:"roAm", onchange:e=>{ ro.am=e.target.value; ro.open=null; renderStaff(); }},
+      h("option",{value:""}, "All area managers ("+amNames.length+")"), ...amNames.map(n=>h("option",{value:n, selected:ro.am===n||null}, n)))));
+  const base=ro.am? d.rows.filter(r=>r.am===ro.am) : d.rows;
+  const s=roStats(base);
+  w.append(h("section",{class:"wk", style:"margin-top:12px"}, h("div",{class:"wk-stats", style:"grid-template-columns:repeat(2,1fr); margin-top:0"},
+    statBox(String(s.missing), "people short · "+plural(s.short,"kitchen"), s.missing?"late-txt":""), statBox(String(s.extra), "extra people · "+plural(s.extraK,"kitchen"), s.extra?"teal":""),
+    statBox(String(s.long15), "short 15+ days", s.long15?"late-txt":""), statBox(String(s.overdue), "not updated "+d.staleDays+"+ days", s.overdue?"late-txt":""))));
+  // Internal transfers: extra staff → short kitchens in the same city (worked out on the server, same AM first)
+  const tr=(d.transfers||[]).filter(t=>!ro.am || t.fromAm===ro.am || t.toAm===ro.am);
+  if(tr.length){
+    const card=h("section",{class:"card"}, h("div",{class:"card-h"}, h("span",{class:"tile-ic mint", style:"width:34px;height:34px;border-radius:10px"}, icon("team")), h("h2",{text:"Suggested transfers"})),
+      h("p",{class:"tiny muted", style:"margin:2px 0 4px", text:"Same city: move extra staff to short kitchens. Longest-short kitchens first."}));
+    (ro.allTr? tr : tr.slice(0,5)).forEach(t=>card.append(h("div",{class:"mini"},
+      h("b",{text:"Move "+t.people+" · "+t.from+" (+"+t.fromGap+") → "+t.to+" ("+t.toGap+")"}),
+      h("span",{class:t.shortDays>=15?"late-txt":"", text:t.city+" · "+(t.fromAm===t.toAm? t.fromAm : t.fromAm+" → "+t.toAm)+(t.shortDays? " · "+t.to+" short "+t.shortDays+(t.shortPlus?"+":"")+" days" : "")}))));
+    if(tr.length>5) card.append(h("button",{class:"btn small ghost block", style:"margin-top:8px", onclick:()=>{ ro.allTr=!ro.allTr; keepScroll(renderStaff); }}, ro.allTr? "Show fewer" : "Show all "+tr.length));
+    w.append(card);
+  }
   // "Nothing changed": stamps every own kitchen as checked today.
   const mineLive=d.rows.filter(r=>r.live && roMine(r)), mineLate=mineLive.filter(r=>r.overdue);
   if(!fe && mineLive.length) w.append(h("button",{class:"btn block"+(mineLate.length?" go":""), style:"margin:10px 0 2px", disabled:ro.saving||null, onclick:()=>roConfirm(mineLive)},
     icon("check"), ro.saving==="confirm"? "Saving…" : "Nothing changed · confirm all "+plural(mineLive.length,"kitchen")));
-  if(fe){
+  if(fe && !ro.am){
     const late=d.ams.filter(a=>a.overdue);
     if(late.length) w.append(h("section",{class:"card"}, h("div",{class:"card-h"}, h("span",{class:"tile-ic amber", style:"width:34px;height:34px;border-radius:10px"}, icon("alert")), h("h2",{text:"Not updated for "+d.staleDays+"+ days"})),
-      ...late.slice(0,12).map(a=>h("div",{class:"mini"}, h("b",{text:a.am}), h("span",{class:"late-txt", text:a.overdue+" of "+plural(a.kitchens,"kitchen")+" · last update "+roAge(a.last)})))));
-    w.append(h("div",{class:"chips", style:"margin-top:12px"}, ...[["all","All"],["short","Short"],["late","Not updated"]].map(([k,l])=>h("button",{class:"chip", role:"radio", "aria-checked":String(ro.filter===k), onclick:()=>{ ro.filter=k; renderStaff(); }}, l))),
-      h("p",{class:"tiny", style:"margin:8px 2px 0"}, h("a",{href:d.sheetUrl, target:"_blank", rel:"noopener", text:"Open the sheet"})));
+      ...(ro.allLate? late : late.slice(0,5)).map(a=>h("button",{class:"mini", onclick:()=>{ ro.am=a.am; ro.filter="late"; renderStaff(); window.scrollTo(0,0); }}, h("b",{text:a.am}), h("span",{class:"late-txt", text:a.overdue+" of "+plural(a.kitchens,"kitchen")+" · last update "+roAge(a.last)}))),
+      late.length>5? h("button",{class:"btn small ghost block", style:"margin-top:8px", onclick:()=>{ ro.allLate=!ro.allLate; keepScroll(renderStaff); }}, ro.allLate? "Show fewer" : "Show all "+late.length) : null));
   }
+  w.append(h("div",{class:"chips scroll", style:"margin-top:12px", role:"radiogroup", "aria-label":"Filter"}, ...RO_FILTERS.map(([k,l,f])=>{ const n=base.filter(f).length;
+    return h("button",{class:"chip"+(k==="short15"&&n? " late" : ""), role:"radio", "aria-checked":String(ro.filter===k), onclick:()=>{ ro.filter=k; renderStaff(); }}, l+(k==="all"? "" : " · "+n)); })));
+  if(fe) w.append(h("p",{class:"tiny", style:"margin:8px 2px 0"}, h("a",{href:d.sheetUrl, target:"_blank", rel:"noopener", text:"Open the sheet"})));
   if(ro.msg) w.append(h("p",{class:"err", text:ro.msg}));
-  let rows=d.rows.slice();
-  if(ro.filter==="short") rows=rows.filter(r=>r.live && r.gap!=="" && r.gap<0);
-  if(ro.filter==="late") rows=rows.filter(r=>r.overdue);
-  // own kitchens first, then by AM; overdue and short ones at the top of each group
-  rows.sort((a,b)=> (roMine(b)-roMine(a)) || String(a.am).localeCompare(String(b.am)) || (b.overdue-a.overdue) || ((a.gap===""?0:a.gap)-(b.gap===""?0:b.gap)) || a.kitchen.localeCompare(b.kitchen));
+  const flt=(RO_FILTERS.find(x=>x[0]===ro.filter)||RO_FILTERS[0])[2];
+  let rows=base.filter(flt);
+  // own kitchens first, then by AM; longest-short, then most short, then extra at the top of each group
+  const rank=r=> roShort(r)? -1000+r.gap*10-r.shortDays : roExtra(r)? -r.gap : 0;
+  rows.sort((a,b)=> (roMine(b)-roMine(a)) || String(a.am).localeCompare(String(b.am)) || (rank(a)-rank(b)) || (b.overdue-a.overdue) || a.kitchen.localeCompare(b.kitchen));
   if(!rows.length) w.append(h("p",{class:"muted", style:"margin-top:14px", text: d.rows.length? "Nothing here with this filter." : "No kitchens on your name in the roster sheet. Ask your POC to check the AM column."}));
   let lastAm=null; const many=new Set(rows.map(r=>r.am)).size>1;
   rows.forEach(r=>{
@@ -1963,13 +1989,17 @@ function renderStaff(){
   $("app").replaceChildren(w);
 }
 function roCard(r, d){
-  const gp= !r.live? ["Not live",""] : r.gap===""? ["No count","amber"] : r.gap<0? [r.gap+" short","red"] : r.gap>0? ["+"+r.gap+" extra","blue"] : ["Full","green"];
+  const dd=(n,plus)=> n? " · "+n+(plus?"+":"")+" day"+(n===1&&!plus?"":"s") : "";
+  const gp= !r.live? ["Not live",""] : r.gap===""? ["No count","amber"] : r.gap<0? [r.gap+" short"+dd(r.shortDays,r.shortPlus),"red"] : r.gap>0? ["+"+r.gap+" extra"+dd(r.extraDays,r.extraPlus),"blue"] : ["Full","green"];
   const open=ro.open===r.row;
-  const card=h("section",{class:"card", style:r.overdue?"border:2px solid #F2C46D":null},
+  // short 15+ days: red frame; 7–14 days: amber frame; extra staff: blue frame
+  const frame= roShort(r)&&r.shortDays>=15? "border:2px solid var(--fail)" : roShort(r)&&r.shortDays>=7? "border:2px solid #F2C46D" : roExtra(r)? "border:2px solid var(--blue-soft)" : null;
+  const card=h("section",{class:"card", style:frame},
     h("button",{class:"icard-top", style:"width:100%; background:none; border:0; padding:0; text-align:left; color:inherit", "aria-expanded":String(open), onclick:()=>{ ro.open=open? null : r.row; ro.form={actual:r.actual, ideal:r.ideal, remarks:r.remarks}; ro.msg=null; keepScroll(renderStaff); }},
       h("span",null, h("b",{text:r.kitchen}), h("span",{class:"tiny muted", text:" · "+r.city})), h("span",{class:"pill "+gp[1], text:gp[0]})),
     h("p",{class:"small", style:"margin:6px 0 0", text:"Ideal "+(r.ideal===""?"—":r.ideal)+" · Actual "+(r.actual===""?"—":r.actual)}),
     r.remarks? h("p",{class:"small muted", style:"margin:4px 0 0", text:r.remarks}) : null,
+    roShort(r)&&r.shortDays>=7? h("p",{class:"tiny late-txt", style:"margin:4px 0 0", text:"Short for "+(r.shortDays>=15? "over 15 days" : "over a week")+" ("+r.shortDays+(r.shortPlus?"+":"")+" days)"}) : null,
     h("p",{class:"tiny "+(r.overdue?"late-txt":"muted"), style:"margin:6px 0 0", text:"Updated "+roAge(r.updatedAt)+(r.updatedBy? " · "+r.updatedBy.replace(/ · Ops360$/," (app)") : "")}));
   if(open){
     const f=ro.form;
