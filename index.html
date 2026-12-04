@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612041024";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612041609";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -1459,7 +1459,10 @@ function openRaise(opts){
   opts=opts||{};
   const r=S.remember||{};
   rs={kitchen:opts.kitchen? {c:opts.kitchen.c, city:opts.kitchen.city} : null, city:(opts.kitchen&&opts.kitchen.city)||r.city||"", visitId:opts.visitId||"",
-      back:opts.back||"issues", category:"", priority:"Medium", desc:"", owner:"", due:"", photos:[], working:false, msg:null};
+      back:opts.back||"issues", category:"", priority:"Medium", desc:"", owner:"", due:"", photos:[], working:false, msg:null, pocs:null};
+  // The people who fix each ticket type (AMs tab, "Ticket categories" column), loaded for the drop-down.
+  const mine=rs;
+  call("ticketPocs", S.auth, S.brand||"").then(p=>{ mine.pocs=p||{}; if(rs===mine && page==="raise") renderRaiseKeep(); }).catch(()=>{ mine.pocs={}; if(rs===mine && page==="raise") renderRaiseKeep(); });
   go("raise");
 }
 function chips(name, values, cur, onpick){
@@ -1487,7 +1490,7 @@ function renderRaise(){
   // 2. What's wrong
   const ok2=!!(rs.category && rs.desc.trim() && rs.photos.length);
   const what=h("section",{class:"card"}, h("div",{class:"card-h"}, h("span",{class:"num"+(ok2?" ok":""), text:"2"}), h("h2",{text:"What's wrong"})),
-    h("p",{class:"lab"},"Type"), chips("Type", ISSUE_CATS, rs.category, v=>{ rs.category=v; renderRaiseKeep(); }),
+    h("p",{class:"lab"},"Type"), chips("Type", ISSUE_CATS, rs.category, v=>{ if(v!==rs.category) rs.owner=""; rs.category=v; renderRaiseKeep(); }),
     h("p",{class:"lab"},"Priority"), chips("Priority", ISSUE_PRI, rs.priority, v=>{ rs.priority=v; renderRaiseKeep(); }),
     h("label",{class:"lab", for:"rsDesc"},"Details"),
     h("textarea",{class:"field", id:"rsDesc", placeholder:"For example: walk-in chiller at 9°C since morning, compressor noisy", oninput:e=>{ rs.desc=e.target.value; }}, rs.desc),
@@ -1501,8 +1504,16 @@ function renderRaise(){
   what.append(mr);
   w.append(what);
   // 3. Owner and due date
+  // Owner: a drop-down of the POCs for the picked type; free text only when nobody is set up for that type yet.
+  const names=(rs.pocs && rs.category && rs.pocs[rs.category]) || [];
   const who=h("section",{class:"card"}, h("div",{class:"card-h"}, h("span",{class:"num"+(rs.owner.trim()?" ok":""), text:"3"}), h("h2",{text:"Who should fix it"})),
-    h("label",{class:"lab", for:"rsOwner"},"Owner"), h("input",{class:"field", id:"rsOwner", value:rs.owner, placeholder:"In-charge, chef, vendor name…", oninput:e=>{ rs.owner=e.target.value; }}));
+    h("label",{class:"lab", for:"rsOwner"},"Owner"),
+    !rs.category? h("p",{class:"small muted", style:"margin:0", text:"Pick the type first."})
+    : !rs.pocs? h("p",{class:"small muted", style:"margin:0", text:"Loading names…"})
+    : names.length? h("select",{class:"field", id:"rsOwner", onchange:e=>{ rs.owner=e.target.value; renderRaiseKeep(); }},
+        h("option",{value:""},"Choose who fixes it"), ...names.map(n=>h("option",{value:n, selected:n===rs.owner||null}, n)))
+    : h("input",{class:"field", id:"rsOwner", value:rs.owner, placeholder:"No one set up for "+rs.category+" yet: type a name", oninput:e=>{ rs.owner=e.target.value; }}));
+  if(rs.category) who.append(h("p",{class:"small muted", style:"margin:8px 0 0", text:"They, the "+rs.category.toLowerCase()+" team, the brand's ops heads and your lead get an email as soon as you raise it."}));
   // Every ticket is due 24 hours after it's raised; nobody picks a date here.
   who.append(h("p",{class:"pill blue", style:"margin-top:12px"}, icon("history"), "Due 24 hours after you raise it"));
   w.append(who);
