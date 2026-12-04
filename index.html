@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612041736";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612041743";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -140,6 +140,8 @@ textarea.field{min-height:84px; resize:vertical}
 .qnum{font-size:12px; font-weight:700; color:var(--ink-3)}
 .qcard.done .qnum{color:var(--teal)}
 .qtext{font-size:17px; font-weight:650; line-height:1.35; margin:0 0 12px}
+.qguide{font-size:13px; line-height:1.4; color:#475467; background:#f2f6fc; border-left:3px solid var(--blue-deep,#1d5fd0); border-radius:6px; padding:8px 10px; margin:-4px 0 12px}
+.qguide b{display:block; font-size:11px; letter-spacing:.04em; text-transform:uppercase; color:var(--blue-deep,#1d5fd0); margin-bottom:2px}
 .verdict{display:grid; grid-template-columns:repeat(3,1fr); gap:8px}
 .verdict.yn{grid-template-columns:repeat(2,1fr)}
 .vbtn{display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; min-height:62px; border-radius:14px; border:1.5px solid var(--line); background:var(--soft); font-weight:700; font-size:14px; color:var(--ink-2)}
@@ -1281,7 +1283,11 @@ function renderTopPerf(){
     const list=h("section",{class:"card"});
     d.top.forEach((a,i)=>list.append(h("div",{class:"payrow"}, h("div",null, h("b",{text:(i+1)+". "+a.name})),
       h("div",{class:"amt"}, h("b",{class:"sc-g", text:dInr(a.change)}), SHOW_PCT && a.pct!=null? h("span",{class:"pill "+totCls(a.pct), style:"margin-left:6px", text:pctS(a.pct)}) : null))));
-    w.append(list, h("p",{class:"tiny muted", style:"text-align:center", text:"Change vs in-hand pay, projected for the month."}));
+    w.append(list);
+    if((d.bottom||[]).length){ const bl=h("section",{class:"card"}, h("div",{class:"card-h", style:"margin-bottom:2px"}, h("h2",{text:"Bottom 3"})));
+      d.bottom.forEach(a=>bl.append(h("div",{class:"payrow"}, h("div",null, h("b",{text:a.name})), h("div",{class:"amt"}, h("b",{class:a.change>=0?"sc-g":"sc-r", text:dInr(a.change)}), SHOW_PCT && a.pct!=null? h("span",{class:"pill "+totCls(a.pct), style:"margin-left:6px", text:pctS(a.pct)}) : null))));
+      w.append(bl); }
+    w.append(h("p",{class:"tiny muted", style:"text-align:center", text:"Change vs in-hand pay, projected for the month."}));
   }
   $("app").replaceChildren(w);
 }
@@ -1882,6 +1888,7 @@ function item(i, n, total){
   const box=h("article",{class:"qcard"+(ok?" done":""), id:"it-"+i.id},
     h("div",{class:"qtop"}, h("span",{class:"qnum", text:(ok?"✓ ":"")+n+" of "+total}), req),
     h("p",{class:"qtext", text:i.q}));
+  if(i.guide) box.append(h("div",{class:"qguide"}, h("b",{text:"Your photo must show"}), i.guide));
   const set=r=>{ const c=v.answers[i.id]||{media:[]}; const was=itemOk(i,c); c.r=c.r===r?null:r; c.at=Date.now(); v.answers[i.id]=c; buzz(); save(); refresh(i,was); };
   const opts= yn? [["yes","Yes","alert"],["no","No","minus"]] : [["pass","Pass","check"],["fail","Fail","x"]];   // no N/A: every check is Pass or Fail
   box.append(h("div",{class:"verdict"+(yn?" yn":""), role:"group", "aria-label":"Answer"}, ...opts.map(([k,l,ic])=>h("button",{class:"vbtn", "data-v":k, "aria-pressed":String(a.r===k), onclick:()=>set(k)}, icon(ic), l))));
