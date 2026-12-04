@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612041746";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612041802";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -675,7 +675,8 @@ function render(){
   if(page==="dashboard") return isFrontend() || isLead()? renderDashboard() : renderHome();   // AM Lead: their team only
   if(page==="payscore") return isFrontend() && can("scorecard")? renderPayScore() : renderHome();   // Scorecard: Olio++ Frontend POCs only
   if(page==="payam") return isFrontend() && can("scorecard")? renderPayAm() : renderHome();
-  if(page==="topperf") return (role()==="am"||role()==="lead"||isFrontend())? renderTopPerf() : renderHome();   // ₹ change only; % for Frontend POCs
+  if(page==="topperf") return isFrontend()? renderTopPerf() : renderHome();   // full ranked list: Frontend POCs only
+  if(page==="mysc") return (role()==="am"||role()==="lead")? renderMySc() : renderHome();   // AM: own scorecard + top 3 (no one else's numbers)
   if(page==="staff") return can("roster")? renderStaff() : renderHome();   // Staff roster: Olio++ AMs, AM Leads, Frontend POCs
   if(page==="history") return renderHistory();
   if(page==="profile") return renderProfile();
@@ -1027,7 +1028,7 @@ function renderPocHome(){
     tile("ticket","Tickets", iss.list? plural(iss.list.filter(t=>t.status!=="resolved").length,"open ticket") : "Raise and track problems at kitchens", ()=>go("issues"), false, "amber"),
     tile("scorecard","Audit dashboard","Your visits and average score", ()=>go("scorecard"), false, "mint"),
     can("roster")? tile("team", isLead()? "Manpower · my team" : "Manpower", rosterSummary(), ()=>go("staff"), false, "violet") : null,
-    (S.brand && sameBrand(S.brand,"Megabite"))? null : tile("trophy","Top performers","Best pay impact this month, in ₹", ()=>go("topperf"), false, "amber"), soonTile()));
+    (S.brand && sameBrand(S.brand,"Megabite"))? null : tile("trophy","Scorecard","Your pay impact in ₹ and the top 3", ()=>{ ps.am=null; ps.cyc=null; go("mysc"); }, false, "amber")));
   if(isLead()){   // AM Lead: their team
     const team=(S.team||[]).filter(n=>n!==S.me);
     w.append(h("p",{class:"sec-t", text:"My team"+(team.length? " · "+team.join(", ") : "")}),
@@ -1215,13 +1216,13 @@ const dShort=ms=> new Date(ms).toLocaleDateString("en-IN",{day:"numeric", month:
 function loadPay(force, fresh){   // fresh = rebuild on the server (Refresh button); otherwise the server's kept copy
   if(ps.loading) return;
   if(ps.data && !force && Date.now()-ps.at<180000) return;
-  const ck="score:"+(ps.month||"now");
+  const mine=!isFrontend(), ck=(mine?"myscore:":"score:")+(ps.month||"now");
   if(!ps.data){ const c=cacheGet(ck); if(c){ ps.data=c; ps.at=0; } }
   ps.loading=true; ps.err=null;
   const want=ps.month;
-  call("scorecardData", S.auth, {payMonth:want, fresh:!!fresh}).then(d=>{ if(want===ps.month){ ps.data=d; ps.at=Date.now(); cacheSet(ck, d); if(!ps.month) ps.month=d.payMonth; } })
+  call(mine? "myScorecard" : "scorecardData", S.auth, {payMonth:want, fresh:!!fresh}).then(d=>{ if(want===ps.month){ ps.data=d; ps.at=Date.now(); cacheSet(ck, d); if(!ps.month) ps.month=d.payMonth; } })
     .catch(e=>{ ps.err= navigator.onLine? e.message : "You're offline. The scorecard shows when you have signal."; })
-    .finally(()=>{ ps.loading=false; if(page==="payscore") keepScroll(renderPayScore); else if(page==="payam") keepScroll(renderPayAm); });
+    .finally(()=>{ ps.loading=false; if(page==="payscore") keepScroll(renderPayScore); else if(page==="payam") keepScroll(renderPayAm); else if(page==="mysc") keepScroll(renderMySc); });
 }
 function cycleChips(d, am, onpick){
   return h("div",{class:"cycles"}, ...d.cycles.map((c,i)=>{
@@ -1287,13 +1288,35 @@ function renderTopPerf(){
   }
   $("app").replaceChildren(w);
 }
+/* AM / AM Lead Scorecard: their own numbers (same details as the Frontend view of one AM) plus the top 3. Nobody else's numbers. */
+function top3Card(d){
+  if(!d.top3 || !d.top3.length) return null;
+  const c=h("section",{class:"card"}, h("div",{class:"card-h", style:"margin-bottom:2px"}, h("h2",{text:"Top 3"}), h("span",{class:"tiny muted", text:d.label+" · projected"})));
+  d.top3.forEach((a,i)=>c.append(h("div",{class:"payrow"}, h("div",null, h("b",{text:(i+1)+". "+a.name})), h("div",{class:"amt"}, h("b",{class:"sc-g", text:dInr(a.change)})))));
+  return c;
+}
+function renderMySc(){
+  loadPay(false);
+  const d=ps.data;
+  if(d && d.ams.length){ ps.am=d.ams[0].payName; return renderPayAm(); }
+  const w=h("div",{class:"wrap slide"});
+  w.append(pageHead("Scorecard", d? d.label+" · projected" : "Your pay impact and the top 3", null, "home"));
+  if(ps.err) w.append(h("p",{class:"err", style:"margin-top:12px", text:ps.err}));
+  else if(!d) w.append(h("p",{class:"empty", text:"Loading…"}));
+  else { const t=top3Card(d); w.append(t||h("p",{class:"empty", text:"Nothing to show yet."})); }
+  $("app").replaceChildren(w);
+}
 function renderPayAm(){
   const d=ps.data, a=d && d.ams.find(x=>x.payName===ps.am);
   if(!a){ go("payscore"); return; }
   if(ps.cyc==null){ let p=0; a.cycles.forEach((c,i)=>{ if(!c.assumed) p=i; }); ps.cyc=p; }
   const ci=ps.cyc, c=a.cycles[ci], cd=d.cycles[ci];
   const w=h("div",{class:"wrap slide"});
-  w.append(pageHead(a.name, a.cities+" · "+plural(a.outlets.length,"outlet")+" · "+d.label, null, "payscore"));
+  w.append(pageHead(a.name, a.cities+" · "+plural(a.outlets.length,"outlet")+" · "+d.label, null, isFrontend()? "payscore" : "home"));
+  if(!isFrontend()){   // AM view: month chips, then the top 3
+    if(d.months) w.append(h("div",{class:"chips scroll", style:"margin-top:10px", role:"radiogroup", "aria-label":"Pay month"}, ...d.months.map(m=>h("button",{class:"chip", role:"radio", "aria-checked":String(m.id===d.payMonth), onclick:()=>{ if(ps.month!==m.id){ ps.month=m.id; ps.data=null; ps.cyc=null; loadPay(true); renderMySc(); } }}, m.label+" pay"))));
+    const t=top3Card(d); if(t) w.append(t);
+  }
   if(d.sample) w.append(h("div",{class:"sample"}, h("b",{text:"Sample data, not real."})));
   const parts=a.cycles.map((x,i)=>"C"+(i+1)+" "+dInr(cycChange(a,x))+" ("+(x.status==="final"?"final":x.assumed?"assumed":x.status==="live"?"so far":"estimate")+")").join(" + ");
   w.append(h("section",{class:"card"},
