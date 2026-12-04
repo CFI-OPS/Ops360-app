@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612032316";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612041024";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -1770,11 +1770,11 @@ function updateStatus(){
 function hasProof(i,a){ return (a.media||[]).some(m=>m.kind==="image" || (i.video && m.kind==="video")); }
 function itemMissing(i,a){
   a=a||{};
-  if(!a.r) return ["No answer"];
+  if(!a.r || a.r==="na") return ["No answer"];   // N/A saved by an older app version must be re-answered
   const out=[];
   if(i.type==="yesno"){ if(!(a.note||"").trim()) out.push("Add a note"); return out; }   // Yes or No: note always, photo never required
   const ph=hasProof(i,a);
-  if(i.photo && a.r!=="na" && !ph) out.push(i.video? "Photo or video needed" : "Photo needed");
+  if(i.photo && !ph) out.push(i.video? "Photo or video needed" : "Photo needed");
   if(a.r==="fail"){ if(!ph && !i.photo) out.push(i.video? "Photo or video of the problem needed" : "Photo of the problem needed"); if(!(a.note||"").trim()) out.push("Note what's wrong"); }
   return out;
 }
@@ -1840,14 +1840,14 @@ function item(i, n, total){
   const yn=i.type==="yesno";
   const ph=hasProof(i,a), ok=itemOk(i,a);
   let req=null;
-  if(!yn && i.photo) req= h("span",{class:"pill"+(a.r!=="na"&&!ph?" red":ph?" green":""), }, icon(i.video?"video":"camera"), ph? "Added" : i.video? "Photo or video" : "Photo required");
+  if(!yn && i.photo) req= h("span",{class:"pill"+(!ph?" red":" green"), }, icon(i.video?"video":"camera"), ph? "Added" : i.video? "Photo or video" : "Photo required");
   else if(!yn && a.r==="fail") req= h("span",{class:"pill"+(ph?" green":" red")}, icon("camera"), ph? "Added" : "Photo of the problem");
   else if(yn) req= h("span",{class:"pill"}, "Note required");
   const box=h("article",{class:"qcard"+(ok?" done":""), id:"it-"+i.id},
     h("div",{class:"qtop"}, h("span",{class:"qnum", text:(ok?"✓ ":"")+n+" of "+total}), req),
     h("p",{class:"qtext", text:i.q}));
   const set=r=>{ const c=v.answers[i.id]||{media:[]}; const was=itemOk(i,c); c.r=c.r===r?null:r; c.at=Date.now(); v.answers[i.id]=c; buzz(); save(); refresh(i,was); };
-  const opts= yn? [["yes","Yes","alert"],["no","No","minus"]] : [["pass","Pass","check"],["fail","Fail","x"],["na","N/A","minus"]];
+  const opts= yn? [["yes","Yes","alert"],["no","No","minus"]] : [["pass","Pass","check"],["fail","Fail","x"]];   // no N/A: every check is Pass or Fail
   box.append(h("div",{class:"verdict"+(yn?" yn":""), role:"group", "aria-label":"Answer"}, ...opts.map(([k,l,ic])=>h("button",{class:"vbtn", "data-v":k, "aria-pressed":String(a.r===k), onclick:()=>set(k)}, icon(ic), l))));
   const mr=h("div",{class:"media-row"});
   for(const m of (a.media||[])) mr.append(thumb(m, ()=>{ a.media=a.media.filter(x=>x!==m); if(!m.fileId) forget(m); save(); refresh(i); }));
@@ -1966,6 +1966,16 @@ function renderAuditView(){
   else if(!d) w.append(h("p",{class:"empty", text:"Loading answers…"}));
   else if(!d.checks.length) w.append(h("p",{class:"empty", text: done? "No answers were recorded for this audit." : "Answers appear here once the area manager checks out."}));
   else {
+    // AI photo check (Frontend POCs and AM Leads only: the server sends it only to them)
+    const ai=d.ai, aiBy={};
+    if(ai){ (ai.items||[]).forEach(x=>{ aiBy[x.id]=x; });
+      const pc=x=>x===""||x==null? "—" : x+"%";
+      w.append(h("section",{class:"card"}, h("div",{class:"card-h"}, h("h2",{text:"AI photo check"})),
+        h("div",{class:"stats"}, ...[["AM score",ai.amScore],["After photo check",ai.aiScore],["Photo quality",ai.quality]].map(([l,x])=>h("div",{class:"stat"}, h("b",{text:pc(x)}), h("span",{text:l})))),
+        ai.contradicted||ai.weak? h("p",{class:"small", style:"margin:8px 0 0"}, plural(+ai.contradicted||0,"photo")+" contradict the answer · "+plural(+ai.weak||0,"photo")+" wrong or unclear") : null,
+        ai.summary? h("p",{class:"small muted", style:"margin:8px 0 0; white-space:pre-wrap", text:ai.summary}) : null,
+        h("p",{class:"small muted", style:"margin:6px 0 0", text:"Rated by AI from the photos. Check the photos before acting on it."}))); }
+    const EV={"3":["Photo verified","green"],"2":["Photo partial","amber"],"1":["Photo wrong or unclear","amber"],"0":["Photo contradicts","red"]};
     const secs=[...new Set(d.checks.map(x=>x.section))];
     secs.forEach(sec=>{
       const items=d.checks.filter(x=>x.section===sec);
@@ -1973,7 +1983,11 @@ function renderAuditView(){
       items.forEach(x=>{ const r=RES[x.result]||[x.result||"—",""];
         box.append(h("div",{class:"ans"}, h("div",{class:"ans-top"}, h("span",{text:x.q}), h("span",{class:"pill "+r[1], text:r[0]})),
           x.note? h("p",{class:"small", style:"margin:6px 0 0; white-space:pre-wrap", text:x.note}) : null,
-          x.photos.length? photoChips(x.photos) : null)); });
+          x.photos.length? photoChips(x.photos) : null,
+          (()=>{ const a=aiBy[x.id], e=a&&EV[String(a.ev)]; if(!e) return null;
+            return h("div",{style:"margin:6px 0 0"}, h("span",{class:"pill "+e[1], text:"AI: "+e[0]}),
+              a.reason? h("p",{class:"small", style:"margin:4px 0 0", text:a.reason}) : null,
+              a.needed? h("p",{class:"small muted", style:"margin:2px 0 0", text:"Needed: "+a.needed}) : null); })())); });
       w.append(box);
     });
     if(d.notes) w.append(h("section",{class:"card"}, h("h3",{text:"Notes"}), h("p",{style:"margin:6px 0 0; white-space:pre-wrap", text:d.notes})));
