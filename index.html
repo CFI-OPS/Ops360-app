@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612041743";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612041746";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -1275,19 +1275,15 @@ function renderTopPerf(){
       .finally(()=>{ tp.loading=false; if(page==="topperf") renderTopPerf(); });
   }
   const d=tp.data, w=h("div",{class:"wrap slide"});
-  w.append(pageHead("Top performers", d? "Best Ops360 pay impact, "+d.label+" (projected)." : "Best Ops360 pay impact this month.", null, "home"));
+  w.append(pageHead("Top performers", d? "Everyone ranked by Ops360 pay impact, "+d.label+" (projected)." : "Best Ops360 pay impact this month.", null, "home"));
   if(tp.err) w.append(h("p",{class:"err", text:tp.err}));
   else if(!d) w.append(h("p",{class:"empty", text:"Loading…"}));
-  else if(!d.top.length) w.append(h("p",{class:"empty", text:"No top performers to show yet."}));
+  else if(!d.all.length) w.append(h("p",{class:"empty", text:"No ranking to show yet."}));
   else {
     const list=h("section",{class:"card"});
-    d.top.forEach((a,i)=>list.append(h("div",{class:"payrow"}, h("div",null, h("b",{text:(i+1)+". "+a.name})),
-      h("div",{class:"amt"}, h("b",{class:"sc-g", text:dInr(a.change)}), SHOW_PCT && a.pct!=null? h("span",{class:"pill "+totCls(a.pct), style:"margin-left:6px", text:pctS(a.pct)}) : null))));
-    w.append(list);
-    if((d.bottom||[]).length){ const bl=h("section",{class:"card"}, h("div",{class:"card-h", style:"margin-bottom:2px"}, h("h2",{text:"Bottom 3"})));
-      d.bottom.forEach(a=>bl.append(h("div",{class:"payrow"}, h("div",null, h("b",{text:a.name})), h("div",{class:"amt"}, h("b",{class:a.change>=0?"sc-g":"sc-r", text:dInr(a.change)}), SHOW_PCT && a.pct!=null? h("span",{class:"pill "+totCls(a.pct), style:"margin-left:6px", text:pctS(a.pct)}) : null))));
-      w.append(bl); }
-    w.append(h("p",{class:"tiny muted", style:"text-align:center", text:"Change vs in-hand pay, projected for the month."}));
+    d.all.forEach((a,i)=>list.append(h("div",{class:"payrow"}, h("div",null, h("b",{text:(i+1)+". "+a.name})),
+      h("div",{class:"amt"}, h("b",{class:a.change>=0?"sc-g":"sc-r", text:dInr(a.change)}), SHOW_PCT && a.pct!=null? h("span",{class:"pill "+totCls(a.pct), style:"margin-left:6px", text:pctS(a.pct)}) : null))));
+    w.append(list, h("p",{class:"tiny muted", style:"text-align:center", text:"Change vs in-hand pay, projected for the month."}));
   }
   $("app").replaceChildren(w);
 }
