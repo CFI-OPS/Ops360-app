@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612041654";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612041700";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -2343,8 +2343,8 @@ function roTransfers(w, d){
   } else {
     const from=mineGive.find(r=>String(r.row)===String(f.from)), city=from&&from.city;
     // receiving kitchens: same city first, then the most short; never the giver's own AM
-    const opts=(d.sendTo||[]).filter(t=>!from || (t.row!==from.row && t.am!==from.am))
-      .sort((a,b)=> ((b.city===city)-(a.city===city)) || ((a.gap===""?0:a.gap)-(b.gap===""?0:b.gap)) || a.kitchen.localeCompare(b.kitchen));
+    const opts=(d.sendTo||[]).filter(t=>!from || (t.row!==from.row && t.am!==from.am && String(t.city||"").trim().toLowerCase()===String(city||"").trim().toLowerCase()))
+      .sort((a,b)=>((a.gap===""?0:a.gap)-(b.gap===""?0:b.gap)) || a.kitchen.localeCompare(b.kitchen));
     const gapTxt=g=> g===""? "" : g<0? " · "+(-g)+" short" : g>0? " · "+g+" extra" : " · full";
     const card=h("section",{class:"card"}, h("div",{class:"card-h"}, h("span",{class:"tile-ic mint", style:"width:34px;height:34px;border-radius:10px"}, icon("team")), h("h2",{text:"Give staff to another AM"})),
       h("p",{class:"tiny muted", style:"margin:2px 0 6px", text:"The receiving AM confirms; then both headcounts change. It counts on the day it's confirmed: "+roEarn(d)+"."}),
