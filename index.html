@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612041806";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612041921";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -1351,7 +1351,7 @@ function renderMySc(){
   w.append(pageHead("Scorecard", d? d.label+" · projected" : "Your pay impact and the top 3", null, "home"));
   if(ps.err) w.append(h("p",{class:"err", style:"margin-top:12px", text:ps.err}));
   else if(!d) w.append(h("p",{class:"empty", text:"Loading…"}));
-  else { const t=top3Card(d); w.append(t||h("p",{class:"empty", text:"Nothing to show yet."})); }
+  else { if(role()==="am") w.append(h("div",{class:"info", style:"margin-top:12px"}, h("b",{text:"Your pay isn't on the Scorecard yet"}), h("p",{class:"small", style:"margin:4px 0 0", text:"You are not set up in the pay sheet (in-hand pay and outlets), so there are no numbers for you. Ask your Frontend POC."}))); const t=top3Card(d); if(t) w.append(t); else if(role()!=="am") w.append(h("p",{class:"empty", text:"Nothing to show yet."})); }
   $("app").replaceChildren(w);
 }
 function renderPayAm(){
