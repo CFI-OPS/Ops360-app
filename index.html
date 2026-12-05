@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612051332";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612051408";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -361,6 +361,27 @@ select.field[disabled]{opacity:.75}
 .toast.bad{background:var(--fail)}
 .toast.out{opacity:0; transform:translateY(8px)}
 @keyframes up{from{opacity:0; transform:translateY(10px)} to{opacity:1; transform:none}}
+/* Nudges (5 Dec 2026): a bell in the app bar, one small card a day at most, and a list sheet. Calm: no red, no sound. */
+.nbell{position:relative; width:38px; height:38px; border-radius:50%; border:0; background:none; color:var(--ink-2); display:grid; place-items:center; flex:none}
+.nbell .ico{width:22px; height:22px}
+.nbell .dot{position:absolute; top:8px; right:9px; width:8px; height:8px; border-radius:50%; background:var(--blue); box-shadow:0 0 0 2px var(--panel)}
+.n-ic{width:34px; height:34px; border-radius:10px; background:var(--blue-soft); color:var(--blue-deep); display:grid; place-items:center; flex:none}
+.n-ic .ico{width:18px; height:18px}
+.nudge{position:fixed; left:12px; right:12px; bottom:calc(var(--tabH) + 14px + env(safe-area-inset-bottom,0px)); z-index:19; max-width:520px; margin:0 auto; background:var(--panel); border-radius:16px; box-shadow:0 10px 30px rgba(16,24,40,.16); padding:14px; display:grid; grid-template-columns:auto 1fr; gap:2px 12px; animation:up .3s ease both; transition:opacity .25s, transform .25s}
+.nudge .n-ic{grid-row:1/3}
+.nudge b,.nrow b{display:block; font-size:15px; line-height:1.3}
+.nudge p,.nrow p{margin:2px 0 0; font-size:13.5px; color:var(--ink-2)}
+.nudge .n-act{grid-column:2; display:flex; gap:8px; margin-top:10px}
+.nudge.out{opacity:0; transform:translateY(8px)}
+.nsheet-bg{position:fixed; inset:0; z-index:30; background:rgba(16,24,40,.3); display:flex; align-items:flex-end; justify-content:center; animation:nfade .2s ease both}
+@keyframes nfade{from{opacity:0}}
+.nsheet{width:100%; max-width:640px; background:var(--panel); border-radius:20px 20px 0 0; padding:16px 16px calc(18px + env(safe-area-inset-bottom,0px)); max-height:75vh; overflow:auto; animation:up .25s ease both}
+.nsheet-h{display:flex; align-items:center; justify-content:space-between; margin-bottom:4px}
+.nclose{width:36px; height:36px; border:0; border-radius:50%; background:var(--soft); color:var(--ink-2); display:grid; place-items:center}
+.nrow{display:grid; grid-template-columns:auto 1fr; gap:12px; padding:14px 0; border-top:1px solid var(--line)}
+.nrow:first-of-type{border-top:0}
+.nlink{border:0; background:none; padding:6px 0 0; color:var(--blue-deep); font-weight:650; font-size:14px; display:inline-flex; align-items:center; gap:2px}
+.nlink .ico{width:16px; height:16px}
 .net{display:none; background:#FFF4D6; color:#6B4E00; font-size:13px; font-weight:600; text-align:center; padding:6px 12px}
 .net.on{display:block}
 @media (prefers-reduced-motion: reduce){*{transition:none!important; animation:none!important}}
@@ -395,6 +416,7 @@ select.field[disabled]{opacity:.75}
 <header class="appbar"><div class="appbar-in">
   <div class="logo" aria-hidden="true" id="logo"></div>
   <div class="ab-text"><div class="ab-title">Ops360</div><div class="ab-sub" id="abSub"></div></div>
+  <button class="nbell" id="nbell" aria-label="Reminders" hidden></button>
   <button class="avatar" id="avatar" aria-label="Profile" hidden></button>
 </div><div class="net" id="net" role="status">You're offline. Answers are saved on this phone.</div></header>
 <main id="app"><div class="wrap"><p class="empty">Loading…</p></div></main>
@@ -692,9 +714,10 @@ function isPoc(){ return !!S.auth && (role()==="frontend" || role()==="backend")
 function isOutletRole(){ return !!S.auth && role()==="rm"; }   // Restaurant Manager
 function isFrontend(){ return !!S.auth && role()==="frontend"; }
 function isBackend(){ return !!S.auth && role()==="backend"; }
-function go(p){ page=p; render(); window.scrollTo(0,0); }
+function go(p){ nzCardClose(); closeNudges(); page=p; render(); window.scrollTo(0,0); }
 function nav(){
   const tb=$("tabbar"), av=$("avatar");
+  nzBell();
   if(!S.auth){ tb.hidden=true; av.hidden=true; return; }
   tb.hidden=false; av.hidden=false; av.textContent=initials(S.me||S.auth.name); av.onclick=()=>go("profile");
   const section={history:"history", profile:"profile", issues:"issues", issue:"issues", raise:"issues", audits:"dashboard", auditv:"dashboard", dashboard:"dashboard", staff:"staff", avail: isOutletRole()? "avail" : "home"}[page]||"home";
@@ -1062,6 +1085,7 @@ function renderPocHome(){
   if(navigator.onLine && !iss.list) loadIssues(false);
   if(fe && navigator.onLine && !aud.list) loadAudits(false);
 }function renderHome(){
+  setTimeout(nzHome, 0);   // reminders (bell + at most one card a day)
   if(isOutletRole()) return renderOutletHome();
   if(isPoc()) return renderPocHome();
   const w=h("div",{class:"wrap slide"});
@@ -1088,6 +1112,61 @@ function renderPocHome(){
   if(navigator.onLine && !iss.list) loadIssues(false);
   if(isLead() && navigator.onLine && !aud.list && !aud.loading) loadAudits(false);
 }
+/* ---------- Nudges (5 Dec 2026): calm reminders from the server (Nudges.gs). No sound, one short vibration.
+   At most one small card a day, on Home; every reminder is also under the bell in the app bar. The bell shows only
+   when there is something, with a dot until the list is opened that day. Nothing shows while Mode is "Log only". ---------- */
+const NZ_ICON={no_audit:"visit", short_long:"team", mp_stale:"refresh"};
+let nz={who:"", items:null, at:0, loading:false};
+const nzToday=()=>new Date().toDateString();
+const nzWho=()=> S.auth? role()+"|"+(S.auth.name||"") : "";
+function nzGet(k){ try{ return localStorage.getItem(k)||""; }catch(e){ return ""; } }
+function nzSet(k,v){ try{ localStorage.setItem(k,v); }catch(e){} }
+function nzList(){ return S.auth && nz.who===nzWho() && nz.items || []; }
+function nzHome(){ if(page!=="home") return; loadNudges(); if(nz.items) setTimeout(nzCard, 900); }
+function loadNudges(){
+  if(!S.auth || isOutletRole() || isBackend()) return;
+  if(nz.who!==nzWho()) nz={who:nzWho(), items:null, at:0, loading:false};
+  if(nz.loading || !navigator.onLine || (nz.items && Date.now()-nz.at<600000)) return;
+  nz.loading=true; const who=nz.who;
+  call("nudges", S.auth).then(r=>{ if(nz.who!==who) return; nz.items=(r&&r.items)||[]; nz.at=Date.now(); nzBell(); setTimeout(nzCard, 900); })
+    .catch(()=>{}).finally(()=>{ nz.loading=false; });
+}
+const nzSig=list=> nzToday()+"|"+list.map(x=>x.id).sort().join(",");
+function nzBell(){
+  const b=$("nbell"); if(!b) return;
+  const list=nzList();
+  b.hidden= !list.length || page==="visit" || !!S.visit;
+  if(b.hidden) return;
+  b.replaceChildren(icon("bell"), ...(nzGet("kv-nz-seen")!==nzSig(list)? [h("span",{class:"dot"})] : []));
+  b.setAttribute("aria-label", plural(list.length,"reminder"));
+  b.onclick=openNudges;
+}
+// The day's one card: the first reminder Home doesn't already show, once a day, only on Home with no audit open.
+function nzCard(){
+  const list=nzList();
+  if(page!=="home" || S.visit || $("nudge") || $("nsheet") || !list.length || nzGet("kv-nz-day")===nzToday()) return;
+  const x=list.find(i=>!i.home); if(!x) return;
+  nzSet("kv-nz-day", nzToday());
+  document.body.append(h("div",{class:"nudge", id:"nudge", role:"status"},
+    h("span",{class:"n-ic"}, icon(NZ_ICON[x.rule]||"bell")), h("b",{text:x.title}), h("p",{text:x.text}),
+    h("div",{class:"n-act"}, h("button",{class:"btn small go", onclick:()=>nzGo(x)}, x.label), h("button",{class:"btn small ghost", onclick:nzCardClose}, "Later"))));
+  buzz();
+}
+function nzCardClose(){ const c=$("nudge"); if(!c) return; c.id=""; c.classList.add("out"); setTimeout(()=>c.remove(), 260); }
+function nzGo(x){ nzCardClose(); closeNudges(); go(x.go||"home"); }
+function openNudges(){
+  const list=nzList(); if(!list.length) return;
+  nzCardClose(); closeNudges(); nzSet("kv-nz-seen", nzSig(list)); nzBell();
+  const bg=h("div",{class:"nsheet-bg", id:"nsheet", onclick:e=>{ if(e.target===bg) closeNudges(); }},
+    h("div",{class:"nsheet", role:"dialog", "aria-modal":"true", "aria-label":"Reminders"},
+      h("div",{class:"nsheet-h"}, h("h2",{text:"Reminders"}), h("button",{class:"nclose", "aria-label":"Close", onclick:closeNudges}, icon("x"))),
+      ...list.map(x=>h("div",{class:"nrow"}, h("span",{class:"n-ic"}, icon(NZ_ICON[x.rule]||"bell")),
+        h("div",null, h("b",{text:x.title}), h("p",{text:x.text}), h("button",{class:"nlink", onclick:()=>nzGo(x)}, x.label, icon("chev")))))));
+  document.body.append(bg);
+}
+function closeNudges(){ const s=$("nsheet"); if(s) s.remove(); }
+document.addEventListener("keydown", e=>{ if(e.key==="Escape") closeNudges(); });
+
 /* ---------- Dashboard (Frontend POCs): problems first, then numbers ---------- */
 let dash={data:null, loading:false, err:null, period:"cycle", stack:"All stacks", at:0, tab:"overview", ntf:false};
 const bandCls=s=> s==null? "" : s>=85? "sc-g" : s>=70? "sc-a" : "sc-r";
