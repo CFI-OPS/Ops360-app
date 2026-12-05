@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612051511";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612051518";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -303,6 +303,24 @@ body{background:linear-gradient(180deg,#E8F4F2 0,var(--bg) 280px) no-repeat, var
 .phead-acts{display:flex; gap:6px; flex:none; margin-top:2px}
 .bell{position:relative}
 .bell.on{background:var(--mint); color:var(--teal-deep)}
+.nzp-h{display:flex; align-items:center; justify-content:space-between; gap:8px; margin:-2px -2px 4px; padding:8px 10px; border-radius:10px; background:var(--mint)}
+.nzp-h h2{margin:0; font-size:15px}
+.nzp-n{font-size:12.5px; font-weight:650; color:var(--teal-deep)}
+.nzc{--c:#2563eb; --bg:#eaf1ff; display:flex; gap:12px; padding:12px; margin-top:8px; border-radius:12px; border-left:4px solid var(--c); background:var(--bg); animation:nzin .22s ease both}
+.nzc.red{--c:#d93025; --bg:#fdecea} .nzc.amber{--c:#c27803; --bg:#fff4dd} .nzc.green{--c:#1e8e5a; --bg:#e6f5ec}
+@keyframes nzin{from{opacity:0; transform:translateY(-4px)} to{opacity:1; transform:none}}
+.nzc-ic{flex:none; width:32px; height:32px; border-radius:50%; background:var(--c); color:#fff; display:grid; place-items:center}
+.nzc-ic svg{width:17px; height:17px}
+.nzc-b{min-width:0; flex:1}
+.nzc-t{display:flex; align-items:center; gap:8px; flex-wrap:wrap} .nzc-t b{font-size:15px; line-height:1.3}
+.nzc-new{font-size:10.5px; font-weight:750; letter-spacing:.3px; text-transform:uppercase; color:#fff; background:var(--c); border-radius:6px; padding:1px 6px}
+.nzc-txt{margin-top:3px; font-size:13px; color:var(--ink-2); line-height:1.4}
+.nzc-chips{display:flex; flex-wrap:wrap; gap:6px; margin-top:7px}
+.nzc-chip{font-size:12px; padding:3px 9px; border-radius:999px; background:rgba(255,255,255,.85); border:1px solid rgba(0,0,0,.08); color:var(--ink)}
+.nzc-chip.more{background:transparent; border-style:dashed; color:var(--ink-2)}
+.tile-txt span.nz-line.nz-amber{background:#fff4dd; color:#9a5b00} .tile-txt span.nz-line.nz-blue{background:#eaf1ff; color:#1d4ed8} .tile-txt span.nz-line.nz-green{background:#e6f5ec; color:#17724a}
+.tile.accent .tile-txt span.nz-line.nz-amber,.tile.accent .tile-txt span.nz-line.nz-blue,.tile.accent .tile-txt span.nz-line.nz-green{background:#fff}
+
 .tile-txt span.nz-line{align-self:flex-start; padding:2px 8px; border-radius:8px; background:#fdecea; color:#b3261e; font-weight:650}
 .tile.accent .tile-txt span.nz-line{background:#fff; color:#b3261e}
 .badge{position:absolute; top:-6px; right:-6px; min-width:18px; height:18px; padding:0 5px; border-radius:9px; background:var(--fail); color:#fff; font-size:11px; font-weight:750; display:grid; place-items:center; line-height:1; box-shadow:0 0 0 2px var(--panel)}
@@ -1133,11 +1151,10 @@ function nzBell(w, go, redraw){
   const head=w.querySelector(".phead"); if(!head || !S.auth) return;
   const mine=nzList().filter(x=>x.go===go), unread=nzUnread(go).length, open=nzOpen===go;
   const b=h("button",{class:"btn small ghost bell"+(open?" on":""), "aria-label":"Notifications"+(unread?" ("+unread+")":""), "aria-expanded":String(open),
-    onclick:()=>{ nzOpen=open? "" : go; if(!open) nzMarkRead(go); keepScroll(redraw); }}, icon("bell"), unread? h("span",{class:"badge", text:unread>9?"9+":String(unread)}) : null);
+    onclick:()=>{ nzOpen=open? "" : go; if(!open){ nzNew=new Set(nzUnread(go).map(nzSig)); nzMarkRead(go); } keepScroll(redraw); }}, icon("bell"), unread? h("span",{class:"badge", text:unread>9?"9+":String(unread)}) : null);
   const act=head.children[2], acts=h("div",{class:"phead-acts"}, b);
   if(act){ head.replaceChild(acts, act); acts.append(act); } else head.append(acts);
-  if(open) head.after(h("section",{class:"card ntf"}, h("div",{class:"card-h"}, h("h2",{text:"Notifications"})),
-    ...(mine.length? mine.map(x=>h("div",{class:"mini"}, h("b",{text:x.title}), h("span",{text:x.text}))) : [h("p",{class:"small muted", style:"margin:6px 0 0", text:"Nothing new here."})])));
+  if(open) head.after(nzPanel(mine.slice(), nzNew));
 }
 function nzHome(){ if(page!=="home") return; loadNudges(); }
 function loadNudges(){
@@ -1158,13 +1175,39 @@ function nzUnread(go){ const m=nzReadMap(); return nzList().filter(x=>x.go===go 
 function nzMarkRead(go){ try{ const m=nzReadMap(), now=Date.now();
   Object.keys(m).forEach(k=>{ if(now-m[k]>14*86400000) delete m[k]; });
   nzList().filter(x=>x.go===go).forEach(x=>{ m[nzSig(x)]=now; }); localStorage.setItem(NZ_READ, JSON.stringify(m)); }catch(e){} }
+// Colour by urgency: red = act now, amber = falling behind, blue = for your information, green = good news.
+const NZ_SEV={t_over:"red", t_raised_over:"red", t_high:"red", ai_low:"red", no_audit:"red", behind:"amber", unvisited:"amber", short_long:"amber", mp_stale:"amber", "xf:wait":"amber", av:"amber",
+  t_assigned:"blue", t_new:"blue", "xf:idea":"blue", t_resolved:"green", top:"green", "xf:ans":"green"};
+const NZ_ICON={red:"alert", amber:"alert", blue:"bell", green:"check"};
+function nzSev(x){ const k=String(x.id||"").split(":")[0]; return NZ_SEV[k] || NZ_SEV[String(x.id||"").slice(0,6)] || (k==="av"? "amber" : "blue"); }
+const nzSevOrder={red:0, amber:1, blue:2, green:3};
+// The details line as small chips (kitchens, names) when it is a list; plain text otherwise.
+const NZ_CHIPS=/^(t_|no_audit|ai_low|behind:(team|all)|short_long:(team|all)|mp_stale:(team|all)|unvisited)/;
+function nzChips(x){
+  if(!NZ_CHIPS.test(String(x.id||""))) return h("div",{class:"nzc-txt", text:x.text});
+  let t=String(x.text||"").replace(/\.$/,""), more="";
+  const m=t.match(/ and (\d+) more$/); if(m){ more="+"+m[1]+" more"; t=t.slice(0,m.index); }
+  const parts=t.split(", ").filter(Boolean).slice(0,6); if(parts.length<2 && !more) return h("div",{class:"nzc-txt", text:x.text});
+  return h("div",{class:"nzc-chips"}, ...parts.map(p=>h("span",{class:"nzc-chip", text:p})), more? h("span",{class:"nzc-chip more", text:more}) : null);
+}
+function nzCard(x, isNew){
+  const sev=nzSev(x);
+  return h("div",{class:"nzc "+sev}, h("span",{class:"nzc-ic"}, icon(NZ_ICON[sev])),
+    h("div",{class:"nzc-b"}, h("div",{class:"nzc-t"}, h("b",{text:x.title}), isNew? h("span",{class:"nzc-new", text:"New"}) : null), nzChips(x)));
+}
+function nzPanel(list, newSigs){
+  const nn=list.filter(x=>newSigs.has(nzSig(x))).length;
+  return h("section",{class:"card ntf nzp"}, h("div",{class:"nzp-h"}, h("h2",{text:"Reminders"}), h("span",{class:"nzp-n", text:list.length? (plural(list.length,"reminder")+(nn? " · "+nn+" new" : "")) : "All clear"})),
+    ...(list.length? list.sort((a,b)=>nzSevOrder[nzSev(a)]-nzSevOrder[nzSev(b)]).map(x=>nzCard(x, newSigs.has(nzSig(x)))) : [h("p",{class:"small muted", style:"margin:8px 0 2px", text:"Nothing needs you here right now."})]));
+}
+let nzNew=new Set();   // reminders that were unread when the bell was opened (they get a "New" tag)
 function nzTile(el, go){
   const mine=nzUnread(go); if(!mine.length) return el;
   const ic=el.querySelector(".tile-ic"), sub=el.querySelector(".tile-txt").lastChild, old=ic.querySelector(".badge");
   const total=mine.length+(old? (parseInt(old.textContent,10)||0) : 0);
   if(old) old.remove();
   ic.append(h("span",{class:"badge", text:total>9?"9+":String(total)}));
-  sub.textContent=mine[0].title+(mine.length>1? " · +"+(mine.length-1)+" more" : "")+(old? " · "+sub.textContent : ""); sub.classList.add("nz-line");
+  sub.textContent=mine[0].title+(mine.length>1? " · +"+(mine.length-1)+" more" : "")+(old? " · "+sub.textContent : ""); sub.classList.add("nz-line", "nz-"+mine.map(nzSev).sort((a,b)=>nzSevOrder[a]-nzSevOrder[b])[0]);
   return el;
 }
 
@@ -1228,7 +1271,7 @@ function ntfPanel(al, nzd){
   sec("New audits", "visit", "mint", al.news.filter(v=>!(v.score!==""&&+v.score<70)), v=>v.kitchen+" · "+(v.score===""?"—":v.score+"%")+" · "+fmtDT(audAt(v)));
   sec("Low scores (under 70%)", "alert", "red", al.low, v=>v.kitchen+" · "+v.score+"% · "+fmtDT(audAt(v)));
   if(nzd && nzd.length){ p.append(h("p",{class:"ntf-t"}, h("span",{class:"tile-ic amber"}, icon("alert")), "Reminders · "+nzd.length));
-    nzd.forEach(x=>p.append(h("div",{class:"mini"}, h("b",{text:x.title}), h("span",{text:x.text})))); }
+    nzd.slice().sort((a,b)=>nzSevOrder[nzSev(a)]-nzSevOrder[nzSev(b)]).forEach(x=>p.append(nzCard(x, nzNew.has(nzSig(x))))); }
   sec("On site now", "pin", "", al.live, v=>v.kitchen+" · since "+fmtT(v.checkInAt));
   if(!al.news.length && !al.live.length && !(nzd&&nzd.length)) p.append(h("p",{class:"small muted", style:"margin:6px 0 0", text:"Nothing new. New audits, low scores and people on site show here."}));
   return p;
@@ -1240,7 +1283,7 @@ function renderDashboard(){
   if(!aud.list && navigator.onLine && !aud.loading) loadAudits(false);
   const d=dash.data, w=h("div",{class:"wrap slide"}), al=audAlerts(), nzd=nzList().filter(x=>x.go==="dashboard"), nb=al.news.length+al.live.length+nzUnread("dashboard").length;
   const acts=h("div",{class:"phead-acts"},
-    h("button",{class:"btn small ghost bell"+(dash.ntf?" on":""), "aria-label":"Notifications"+(nb?" ("+nb+")":""), "aria-expanded":String(!!dash.ntf), onclick:()=>{ dash.ntf=!dash.ntf; if(dash.ntf) nzMarkRead("dashboard"); keepScroll(renderDashboard); }}, icon("bell"), nb? h("span",{class:"badge", text:nb>9?"9+":String(nb)}) : null),
+    h("button",{class:"btn small ghost bell"+(dash.ntf?" on":""), "aria-label":"Notifications"+(nb?" ("+nb+")":""), "aria-expanded":String(!!dash.ntf), onclick:()=>{ dash.ntf=!dash.ntf; if(dash.ntf){ nzNew=new Set(nzUnread("dashboard").map(nzSig)); nzMarkRead("dashboard"); } keepScroll(renderDashboard); }}, icon("bell"), nb? h("span",{class:"badge", text:nb>9?"9+":String(nb)}) : null),
     h("button",{class:"btn small ghost", "aria-label":"Refresh", onclick:()=>{ dash.data=null; loadDash(true); loadAudits(true); renderDashboard(); }}, icon("refresh")));
   w.append(pageHead(isLead()? "Team audits" : "Audits", "Audit numbers, area managers and every report in one place.", acts));
   if(dash.ntf) w.append(ntfPanel(al, nzd));
