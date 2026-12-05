@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612051440";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612051445";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -415,7 +415,7 @@ let STEPS = (SECTIONS||[]).map(s => s.id).concat(["finish"]);
 // Questions for the signed-in AM's brand: untagged questions plus those tagged with their brand.
 function applyQuestions(){
   const b=(typeof S!=="undefined" && S && S.brand)||"";
-  SECTIONS=(ALL_SECTIONS||[]).map(s=>Object.assign({}, s, {items:s.items.filter(i=>!i.brand || !b || sameBrand(i.brand,b))})).filter(s=>s.items.length);
+  SECTIONS=(ALL_SECTIONS||[]).map(s=>Object.assign({}, s, {items:s.items.filter(i=>!i.brand || !b || brandIn(i.brand,b))})).filter(s=>s.items.length);
   ITEMS=SECTIONS.flatMap(s => s.items.map(i => Object.assign({sec:s.id}, i))); STEPS=SECTIONS.map(s => s.id).concat(["finish"]);
 }
 const API_URL = window.OPS_API || "";   // set only on the GitHub-hosted page
@@ -808,6 +808,8 @@ function installCard(redraw){
 // Brand names match ignoring capitals and spacing (the sheet has some non-breaking spaces).
 function brandKey(x){ return String(x||"").replace(/\s+/g," ").trim().toLowerCase(); }
 function sameBrand(a,b){ return brandKey(a)===brandKey(b); }
+// A question's Brand cell can hold several brands ("Olio++, Megabite", from a multi-select dropdown).
+function brandIn(list,b){ return String(list||"").split(/[,;\n]/).some(p=>brandKey(p)===brandKey(b)); }
 // BRANDS is a list of stacks: {name:"Olio++", brands:["Olio","Crusto's",…]}
 function stackOf(name){ return BRANDS.find(s=>sameBrand(s.name,name))||null; }
 function inStack(kitchen, name){ const s=stackOf(name); return !!s && kitchen.b.some(b=>s.brands.some(x=>sameBrand(x,b))); }
