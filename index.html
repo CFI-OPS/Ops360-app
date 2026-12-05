@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612051408";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612051415";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -714,7 +714,7 @@ function isPoc(){ return !!S.auth && (role()==="frontend" || role()==="backend")
 function isOutletRole(){ return !!S.auth && role()==="rm"; }   // Restaurant Manager
 function isFrontend(){ return !!S.auth && role()==="frontend"; }
 function isBackend(){ return !!S.auth && role()==="backend"; }
-function go(p){ nzCardClose(); closeNudges(); page=p; render(); window.scrollTo(0,0); }
+function go(p){ closeNudges(); page=p; render(); window.scrollTo(0,0); }
 function nav(){
   const tb=$("tabbar"), av=$("avatar");
   nzBell();
@@ -1112,9 +1112,9 @@ function renderPocHome(){
   if(navigator.onLine && !iss.list) loadIssues(false);
   if(isLead() && navigator.onLine && !aud.list && !aud.loading) loadAudits(false);
 }
-/* ---------- Nudges (5 Dec 2026): calm reminders from the server (Nudges.gs). No sound, one short vibration.
-   At most one small card a day, on Home; every reminder is also under the bell in the app bar. The bell shows only
-   when there is something, with a dot until the list is opened that day. Nothing shows while Mode is "Log only". ---------- */
+/* ---------- Nudges (5 Dec 2026): calm reminders from the server (Nudges.gs).
+   Reminders sit behind a bell in the app bar. It shows only when there is something, with a dot until the list is opened
+   that day. No sound, no pop-up. ---------- */
 const NZ_ICON={no_audit:"visit", short_long:"team", mp_stale:"refresh"};
 let nz={who:"", items:null, at:0, loading:false};
 const nzToday=()=>new Date().toDateString();
@@ -1122,13 +1122,13 @@ const nzWho=()=> S.auth? role()+"|"+(S.auth.name||"") : "";
 function nzGet(k){ try{ return localStorage.getItem(k)||""; }catch(e){ return ""; } }
 function nzSet(k,v){ try{ localStorage.setItem(k,v); }catch(e){} }
 function nzList(){ return S.auth && nz.who===nzWho() && nz.items || []; }
-function nzHome(){ if(page!=="home") return; loadNudges(); if(nz.items) setTimeout(nzCard, 900); }
+function nzHome(){ if(page!=="home") return; loadNudges(); }
 function loadNudges(){
   if(!S.auth || isOutletRole() || isBackend()) return;
   if(nz.who!==nzWho()) nz={who:nzWho(), items:null, at:0, loading:false};
   if(nz.loading || !navigator.onLine || (nz.items && Date.now()-nz.at<600000)) return;
   nz.loading=true; const who=nz.who;
-  call("nudges", S.auth).then(r=>{ if(nz.who!==who) return; nz.items=(r&&r.items)||[]; nz.at=Date.now(); nzBell(); setTimeout(nzCard, 900); })
+  call("nudges", S.auth).then(r=>{ if(nz.who!==who) return; nz.items=(r&&r.items)||[]; nz.at=Date.now(); nzBell(); })
     .catch(()=>{}).finally(()=>{ nz.loading=false; });
 }
 const nzSig=list=> nzToday()+"|"+list.map(x=>x.id).sort().join(",");
@@ -1141,22 +1141,10 @@ function nzBell(){
   b.setAttribute("aria-label", plural(list.length,"reminder"));
   b.onclick=openNudges;
 }
-// The day's one card: the first reminder Home doesn't already show, once a day, only on Home with no audit open.
-function nzCard(){
-  const list=nzList();
-  if(page!=="home" || S.visit || $("nudge") || $("nsheet") || !list.length || nzGet("kv-nz-day")===nzToday()) return;
-  const x=list.find(i=>!i.home); if(!x) return;
-  nzSet("kv-nz-day", nzToday());
-  document.body.append(h("div",{class:"nudge", id:"nudge", role:"status"},
-    h("span",{class:"n-ic"}, icon(NZ_ICON[x.rule]||"bell")), h("b",{text:x.title}), h("p",{text:x.text}),
-    h("div",{class:"n-act"}, h("button",{class:"btn small go", onclick:()=>nzGo(x)}, x.label), h("button",{class:"btn small ghost", onclick:nzCardClose}, "Later"))));
-  buzz();
-}
-function nzCardClose(){ const c=$("nudge"); if(!c) return; c.id=""; c.classList.add("out"); setTimeout(()=>c.remove(), 260); }
-function nzGo(x){ nzCardClose(); closeNudges(); go(x.go||"home"); }
+function nzGo(x){ closeNudges(); go(x.go||"home"); }
 function openNudges(){
   const list=nzList(); if(!list.length) return;
-  nzCardClose(); closeNudges(); nzSet("kv-nz-seen", nzSig(list)); nzBell();
+  closeNudges(); nzSet("kv-nz-seen", nzSig(list)); nzBell();
   const bg=h("div",{class:"nsheet-bg", id:"nsheet", onclick:e=>{ if(e.target===bg) closeNudges(); }},
     h("div",{class:"nsheet", role:"dialog", "aria-modal":"true", "aria-label":"Reminders"},
       h("div",{class:"nsheet-h"}, h("h2",{text:"Reminders"}), h("button",{class:"nclose", "aria-label":"Close", onclick:closeNudges}, icon("x"))),
