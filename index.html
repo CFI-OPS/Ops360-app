@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612051445";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612051503";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -1125,6 +1125,18 @@ function nzExtra(){
   }
   return out;
 }
+let nzOpen="";
+// A bell on each card's screen, like Audits: the reminders for that card (same ones as on the Home tile).
+function nzBell(w, go, redraw){
+  const head=w.querySelector(".phead"); if(!head || !S.auth) return;
+  const mine=nzList().filter(x=>x.go===go), open=nzOpen===go;
+  const b=h("button",{class:"btn small ghost bell"+(open?" on":""), "aria-label":"Notifications"+(mine.length?" ("+mine.length+")":""), "aria-expanded":String(open),
+    onclick:()=>{ nzOpen=open? "" : go; keepScroll(redraw); }}, icon("bell"), mine.length? h("span",{class:"badge", text:mine.length>9?"9+":String(mine.length)}) : null);
+  const act=head.children[2], acts=h("div",{class:"phead-acts"}, b);
+  if(act){ head.replaceChild(acts, act); acts.append(act); } else head.append(acts);
+  if(open) head.after(h("section",{class:"card ntf"}, h("div",{class:"card-h"}, h("h2",{text:"Notifications"})),
+    ...(mine.length? mine.map(x=>h("div",{class:"mini"}, h("b",{text:x.title}), h("span",{text:x.text}))) : [h("p",{class:"small muted", style:"margin:6px 0 0", text:"Nothing new here."})])));
+}
 function nzHome(){ if(page!=="home") return; loadNudges(); }
 function loadNudges(){
   if(!S.auth || isOutletRole()) return;   // Restaurant Managers get app-side reminders only
@@ -1197,7 +1209,7 @@ function audCard(v, isNew){
     h("div",{class:"icard-foot"}, h("span",null, icon("user"), v.am+(v.stack? " · "+v.stack : "")),
       h("span",null, icon("history"), fmtDT(v.checkInAt)+(v.minutes!==""&&v.minutes!=null? " · "+v.minutes+" min" : ""))));
 }
-function ntfPanel(al){
+function ntfPanel(al, nzd){
   const p=h("section",{class:"card ntf"}, h("div",{class:"card-h", style:"justify-content:space-between"}, h("h2",{text:"Notifications"}),
     al.news.length? h("button",{class:"btn small ghost", onclick:()=>{ markAudSeen(); dash.ntf=false; keepScroll(renderDashboard); }}, "Mark all read") : null));
   const sec=(title, ic, cls, list, sub)=>{ if(!list.length) return;
@@ -1205,8 +1217,10 @@ function ntfPanel(al){
     list.slice(0,6).forEach(v=>p.append(h("button",{class:"mini", onclick:()=>openAudit(v,"dashboard")}, h("b",{text:v.am}), h("span",{text:sub(v)})))); };
   sec("New audits", "visit", "mint", al.news.filter(v=>!(v.score!==""&&+v.score<70)), v=>v.kitchen+" · "+(v.score===""?"—":v.score+"%")+" · "+fmtDT(audAt(v)));
   sec("Low scores (under 70%)", "alert", "red", al.low, v=>v.kitchen+" · "+v.score+"% · "+fmtDT(audAt(v)));
+  if(nzd && nzd.length){ p.append(h("p",{class:"ntf-t"}, h("span",{class:"tile-ic amber"}, icon("alert")), "Reminders · "+nzd.length));
+    nzd.forEach(x=>p.append(h("div",{class:"mini"}, h("b",{text:x.title}), h("span",{text:x.text})))); }
   sec("On site now", "pin", "", al.live, v=>v.kitchen+" · since "+fmtT(v.checkInAt));
-  if(!al.news.length && !al.live.length) p.append(h("p",{class:"small muted", style:"margin:6px 0 0", text:"Nothing new. New audits, low scores and people on site show here."}));
+  if(!al.news.length && !al.live.length && !(nzd&&nzd.length)) p.append(h("p",{class:"small muted", style:"margin:6px 0 0", text:"Nothing new. New audits, low scores and people on site show here."}));
   return p;
 }
 function renderDashboard(){
@@ -1214,12 +1228,12 @@ function renderDashboard(){
   if(!dash.tab) dash.tab="overview";
   loadDash(false);
   if(!aud.list && navigator.onLine && !aud.loading) loadAudits(false);
-  const d=dash.data, w=h("div",{class:"wrap slide"}), al=audAlerts(), nb=al.news.length+al.live.length;
+  const d=dash.data, w=h("div",{class:"wrap slide"}), al=audAlerts(), nzd=nzList().filter(x=>x.go==="dashboard"), nb=al.news.length+al.live.length+nzd.length;
   const acts=h("div",{class:"phead-acts"},
     h("button",{class:"btn small ghost bell"+(dash.ntf?" on":""), "aria-label":"Notifications"+(nb?" ("+nb+")":""), "aria-expanded":String(!!dash.ntf), onclick:()=>{ dash.ntf=!dash.ntf; keepScroll(renderDashboard); }}, icon("bell"), nb? h("span",{class:"badge", text:nb>9?"9+":String(nb)}) : null),
     h("button",{class:"btn small ghost", "aria-label":"Refresh", onclick:()=>{ dash.data=null; loadDash(true); loadAudits(true); renderDashboard(); }}, icon("refresh")));
   w.append(pageHead(isLead()? "Team audits" : "Audits", "Audit numbers, area managers and every report in one place.", acts));
-  if(dash.ntf) w.append(ntfPanel(al));
+  if(dash.ntf) w.append(ntfPanel(al, nzd));
   // Filters: period and brand
   const mine=S.brand && S.brand!=="All"? S.brand : "";
   const stacks= mine? [mine] : ["All stacks"].concat(d? d.stacks : BRANDS.map(s=>s.name));
@@ -1343,6 +1357,7 @@ function renderPayScore(){
   const d=ps.data, w=h("div",{class:"wrap slide"});
   w.append(pageHead("Scorecard", "Each area manager's Ops360 variable: pay above or below in-hand, worked out every 10 days.",
     h("button",{class:"btn small ghost", "aria-label":"Refresh", disabled:ps.loading||null, onclick:()=>{ loadPay(true, true); toast("Updating the Scorecard with the latest numbers…"); renderPayScore(); }}, icon("refresh"))));
+  nzBell(w,"scorecard",renderPayScore);
   if(d) w.append(h("div",{class:"chips scroll", style:"margin-top:10px", role:"radiogroup", "aria-label":"Pay month"}, ...d.months.map(m=>
     h("button",{class:"chip", role:"radio", "aria-checked":String(m.id===d.payMonth), onclick:()=>{ if(ps.month!==m.id){ ps.month=m.id; ps.data=null; loadPay(true); renderPayScore(); } }}, m.label+" pay"))));
   if(ps.err){ w.append(h("p",{class:"err", style:"margin-top:12px", text:ps.err})); $("app").replaceChildren(w); return; }
@@ -1407,6 +1422,7 @@ function renderMySc(){
   if(d && d.ams.length){ ps.am=d.ams[0].payName; return renderPayAm(); }
   const w=h("div",{class:"wrap slide"});
   w.append(pageHead("Scorecard", d? d.label+" · projected" : "Your pay impact and the top 3", null, "home"));
+  nzBell(w,"scorecard",renderMySc);
   if(ps.err) w.append(h("p",{class:"err", style:"margin-top:12px", text:ps.err}));
   else if(!d) w.append(h("p",{class:"empty", text:"Loading…"}));
   else { if(role()==="am") w.append(h("div",{class:"info", style:"margin-top:12px"}, h("b",{text:"Your pay isn't on the Scorecard yet"}), h("p",{class:"small", style:"margin:4px 0 0", text:"You are not set up in the pay sheet (in-hand pay and outlets), so there are no numbers for you. Ask your Frontend POC."}))); const t=top3Card(d); if(t) w.append(t); else if(role()!=="am") w.append(h("p",{class:"empty", text:"Nothing to show yet."})); }
@@ -1516,6 +1532,7 @@ function renderIssues(){
   w.append(pageHead(isPoc()? "All tickets" : isLead()? "Team tickets" : "Tickets",
     isBackend()? "Problems raised at kitchens. Fix them and mark resolved." : "Raise a problem at a kitchen and follow it until it's fixed.",
     isBackend()? null : h("button",{class:"btn small go", onclick:()=>openRaise({back:"issues"})}, icon("plus"), "Raise")));
+  nzBell(w,"issues",renderIssues);
   const all=(iss.list||[]).filter(inScope);
   // Summary for everyone (tap to filter): open, overdue, high priority
   if(iss.list){
@@ -1695,6 +1712,7 @@ async function submitIssue(){
 function renderScorecard(){
   if(!wk){ const c=cacheGet("wk"); if(c) wk=Object.assign({}, c, {at:0}); }   // last numbers at once; at:0 = refresh now
   const w=h("div",{class:"wrap slide"}, pageHead("Audit dashboard", "Your audits this pay cycle ("+(()=>{ const [a,b]=periodRange("cycle"); return dShort(a)+"–"+dShort(b-86400000); })()+") and their scores. Target: 7 a cycle."));
+  nzBell(w,"dashboard",renderScorecard);
   const n=x=> wk? x : "…", av=wk&&wk.avg;
   w.append(sumRow([[n(String(wk&&wk.visits)+" / 7"), "audits this cycle", wk&&wk.visits>=7? "green" : "blue"],
     [n(av!=null? av+"%" : "—"), "average score", av==null? "" : av>=85? "green" : av>=70? "amber" : "red"],
@@ -1723,6 +1741,7 @@ function renderStart(){
   if(!st.pos && !st.locErr) locate();
   const w=h("div",{class:"wrap slide"});
   w.append(pageHead("Reporting and Audit", "Pick the kitchen and take a live photo there. The audit starts right after."));
+  nzBell(w,"visit",renderStart);
 
   // 1. Where
   const cities=[...new Set(KITCHENS.map(k=>k.city))].sort();
@@ -2225,6 +2244,7 @@ function renderAvail(){
   const w=h("div",{class:"wrap slide"});
   w.append(pageHead(rm? "Availability check" : "Availability", rm? "Items not live on Swiggy and Zomato at your outlet. Check them twice a day." : "Menu items that are not live on Swiggy and Zomato, outlet by outlet.",
     h("button",{class:"btn small ghost", "aria-label":"Refresh", disabled:(av&&av.loading)||null, onclick:()=>{ loadAvail(); renderAvail(); }}, icon("refresh"))));
+  nzBell(w,"avail",renderAvail);
   if(!d){ w.append(av&&av.err? h("p",{class:"err", text:av.err}) : h("p",{class:"muted", text:"Loading the list…"})); return $("app").replaceChildren(w); }
   w.append(h("p",{class:"small muted", style:"margin:4px 2px 0", text:(d.slotLabel||"Latest check")+" · items not live as of "+(d.reportLabel||"—")}));
   if(av.err) w.append(h("p",{class:"err", text:av.err}));
@@ -2346,6 +2366,7 @@ function renderStaff(){
   const w=h("div",{class:"wrap slide"});
   w.append(pageHead("Manpower", "Ideal vs actual staff at each kitchen. Update it when someone joins, leaves or goes on leave.",
     h("button",{class:"btn small ghost", "aria-label":"Refresh", disabled:(ro&&ro.loading)||null, onclick:()=>{ loadRoster(); renderStaff(); }}, icon("refresh"))));
+  nzBell(w,"staff",renderStaff);
   if(!d){ w.append(ro&&ro.err? h("p",{class:"err", text:ro.err}) : h("p",{class:"muted", text:"Loading the roster…"})); return $("app").replaceChildren(w); }
   if(ro.err) w.append(h("p",{class:"err", text:ro.err}));
   // Area manager filter (Frontend POCs and AM Leads: anyone with more than one AM on the list)
