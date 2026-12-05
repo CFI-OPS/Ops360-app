@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612051503";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612051511";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -303,6 +303,8 @@ body{background:linear-gradient(180deg,#E8F4F2 0,var(--bg) 280px) no-repeat, var
 .phead-acts{display:flex; gap:6px; flex:none; margin-top:2px}
 .bell{position:relative}
 .bell.on{background:var(--mint); color:var(--teal-deep)}
+.tile-txt span.nz-line{align-self:flex-start; padding:2px 8px; border-radius:8px; background:#fdecea; color:#b3261e; font-weight:650}
+.tile.accent .tile-txt span.nz-line{background:#fff; color:#b3261e}
 .badge{position:absolute; top:-6px; right:-6px; min-width:18px; height:18px; padding:0 5px; border-radius:9px; background:var(--fail); color:#fff; font-size:11px; font-weight:750; display:grid; place-items:center; line-height:1; box-shadow:0 0 0 2px var(--panel)}
 .tile-ic{position:relative}
 .tab{position:relative}
@@ -1129,9 +1131,9 @@ let nzOpen="";
 // A bell on each card's screen, like Audits: the reminders for that card (same ones as on the Home tile).
 function nzBell(w, go, redraw){
   const head=w.querySelector(".phead"); if(!head || !S.auth) return;
-  const mine=nzList().filter(x=>x.go===go), open=nzOpen===go;
-  const b=h("button",{class:"btn small ghost bell"+(open?" on":""), "aria-label":"Notifications"+(mine.length?" ("+mine.length+")":""), "aria-expanded":String(open),
-    onclick:()=>{ nzOpen=open? "" : go; keepScroll(redraw); }}, icon("bell"), mine.length? h("span",{class:"badge", text:mine.length>9?"9+":String(mine.length)}) : null);
+  const mine=nzList().filter(x=>x.go===go), unread=nzUnread(go).length, open=nzOpen===go;
+  const b=h("button",{class:"btn small ghost bell"+(open?" on":""), "aria-label":"Notifications"+(unread?" ("+unread+")":""), "aria-expanded":String(open),
+    onclick:()=>{ nzOpen=open? "" : go; if(!open) nzMarkRead(go); keepScroll(redraw); }}, icon("bell"), unread? h("span",{class:"badge", text:unread>9?"9+":String(unread)}) : null);
   const act=head.children[2], acts=h("div",{class:"phead-acts"}, b);
   if(act){ head.replaceChild(acts, act); acts.append(act); } else head.append(acts);
   if(open) head.after(h("section",{class:"card ntf"}, h("div",{class:"card-h"}, h("h2",{text:"Notifications"})),
@@ -1148,13 +1150,21 @@ function loadNudges(){
 }
 // A reminder shows on the tile it belongs to, like new audits on the Audits tile: a count badge on the icon and the
 // first reminder as the tile's second line. go = the screen the tile opens ("visit", "dashboard", "staff").
+// Read state: a reminder is read once its bell was opened. It comes back only if its wording changes (new numbers).
+const NZ_READ="kv-nz-read";
+const nzSig=x=>nzWho()+"|"+x.id+"|"+x.title+"|"+x.text;
+function nzReadMap(){ try{ return JSON.parse(localStorage.getItem(NZ_READ)||"{}"); }catch(e){ return {}; } }
+function nzUnread(go){ const m=nzReadMap(); return nzList().filter(x=>x.go===go && !m[nzSig(x)]); }
+function nzMarkRead(go){ try{ const m=nzReadMap(), now=Date.now();
+  Object.keys(m).forEach(k=>{ if(now-m[k]>14*86400000) delete m[k]; });
+  nzList().filter(x=>x.go===go).forEach(x=>{ m[nzSig(x)]=now; }); localStorage.setItem(NZ_READ, JSON.stringify(m)); }catch(e){} }
 function nzTile(el, go){
-  const mine=nzList().filter(x=>x.go===go); if(!mine.length) return el;
+  const mine=nzUnread(go); if(!mine.length) return el;
   const ic=el.querySelector(".tile-ic"), sub=el.querySelector(".tile-txt").lastChild, old=ic.querySelector(".badge");
   const total=mine.length+(old? (parseInt(old.textContent,10)||0) : 0);
   if(old) old.remove();
   ic.append(h("span",{class:"badge", text:total>9?"9+":String(total)}));
-  sub.textContent=mine[0].title+(mine.length>1? " · +"+(mine.length-1)+" more" : "")+(old? " · "+sub.textContent : "");
+  sub.textContent=mine[0].title+(mine.length>1? " · +"+(mine.length-1)+" more" : "")+(old? " · "+sub.textContent : ""); sub.classList.add("nz-line");
   return el;
 }
 
@@ -1228,9 +1238,9 @@ function renderDashboard(){
   if(!dash.tab) dash.tab="overview";
   loadDash(false);
   if(!aud.list && navigator.onLine && !aud.loading) loadAudits(false);
-  const d=dash.data, w=h("div",{class:"wrap slide"}), al=audAlerts(), nzd=nzList().filter(x=>x.go==="dashboard"), nb=al.news.length+al.live.length+nzd.length;
+  const d=dash.data, w=h("div",{class:"wrap slide"}), al=audAlerts(), nzd=nzList().filter(x=>x.go==="dashboard"), nb=al.news.length+al.live.length+nzUnread("dashboard").length;
   const acts=h("div",{class:"phead-acts"},
-    h("button",{class:"btn small ghost bell"+(dash.ntf?" on":""), "aria-label":"Notifications"+(nb?" ("+nb+")":""), "aria-expanded":String(!!dash.ntf), onclick:()=>{ dash.ntf=!dash.ntf; keepScroll(renderDashboard); }}, icon("bell"), nb? h("span",{class:"badge", text:nb>9?"9+":String(nb)}) : null),
+    h("button",{class:"btn small ghost bell"+(dash.ntf?" on":""), "aria-label":"Notifications"+(nb?" ("+nb+")":""), "aria-expanded":String(!!dash.ntf), onclick:()=>{ dash.ntf=!dash.ntf; if(dash.ntf) nzMarkRead("dashboard"); keepScroll(renderDashboard); }}, icon("bell"), nb? h("span",{class:"badge", text:nb>9?"9+":String(nb)}) : null),
     h("button",{class:"btn small ghost", "aria-label":"Refresh", onclick:()=>{ dash.data=null; loadDash(true); loadAudits(true); renderDashboard(); }}, icon("refresh")));
   w.append(pageHead(isLead()? "Team audits" : "Audits", "Audit numbers, area managers and every report in one place.", acts));
   if(dash.ntf) w.append(ntfPanel(al, nzd));
