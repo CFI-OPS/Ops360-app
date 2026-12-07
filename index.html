@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612071601";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612071604";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -722,7 +722,7 @@ function nav(){
   const section={history:"history", profile:"profile", issues:"issues", issue:"issues", raise:"issues", audits:"dashboard", auditv:"dashboard", dashboard:"dashboard", staff:"staff", avail: isOutletRole()? "avail" : "home"}[page]||"home";
   const cur= (role()==="am" && section==="issues")? "home" : (page==="auditv" && role()==="am")? "history" : section;
   const dot=(isFrontend()||isLead()) && aud.list && audAlerts().news.length;   // new audits since last looked
-  const t=(id,label,ic)=>h("button",{class:"tab", "aria-current":cur===id?"page":null, onclick:()=>go(id)}, icon(ic), label, id==="dashboard"&&dot? h("span",{class:"tab-dot", "aria-label":"new audits"}) : null);
+  const t=(id,label,ic)=>h("button",{class:"tab", "aria-current":cur===id?"page":null, onclick:()=>{ if(id==="issues") iss.brand=""; go(id); }}, icon(ic), label, id==="dashboard"&&dot? h("span",{class:"tab-dot", "aria-label":"new audits"}) : null);
   const mp= can("roster")? [t("staff","Manpower","team")] : [];
   const tabs= isFrontend()? [t("home","Home","home"), t("dashboard","Audits","visit"), t("issues","Tickets","ticket"), ...mp, t("profile","Profile","user")]
     : isBackend()? [t("home","Home","home"), t("issues","Tickets","ticket"), t("profile","Profile","user")]
@@ -1063,7 +1063,7 @@ function renderPocHome(){
     w.append(hero); { const ic=installCard(renderHome); if(ic) w.append(ic); }
     w.append(h("p",{class:"sec-t", text:"What do you want to do?"}), h("div",{class:"tiles grid2"},
       audTile(false),
-      ...ticketTiles(),   // one Tickets card per brand
+      ticketTile(),
       can("scorecard")? nzTile(tile("trophy","Scorecard","Area manager pay in 10-day cycles", ()=>go("payscore"), false, "amber"), "scorecard") : soonTile(),
       can("availability")? nzTile(tile("store","Availability", availSummary(), ()=>go("avail"), false, "mint"), "avail") : null,
       can("roster")? nzTile(tile("team","Manpower", rosterSummary(), ()=>go("staff"), false, "violet"), "staff") : null));
@@ -1073,8 +1073,7 @@ function renderPocHome(){
     hero.append(h("div",{class:"wk-stats", style:"grid-template-columns:repeat(3,1fr)"},
       statBox(n(iss.list,open),"open"), statBox(n(iss.list,late),"overdue", late.length?"late-txt":""), statBox(n(iss.list,high),"high priority")));
     w.append(hero); { const ic=installCard(renderHome); if(ic) w.append(ic); }
-    // One card per brand (Olio++, Megabite): each shows its open and overdue tickets and its own reminders. Types are chips inside each brand's list.
-    w.append(h("div",{class:"tiles grid2"}, ...ticketTiles(), pocBrands().length%2? soonTile() : null));
+    w.append(h("div",{class:"tiles grid2"}, ticketTile(), soonTile()));   // Home keeps one Tickets card; the brand cards are on the Tickets screen
   }
   $("app").replaceChildren(w);
   if(navigator.onLine && !iss.list) loadIssues(false);
@@ -1562,11 +1561,21 @@ function brandTkSub(b){
   const op=iss.list.filter(t=>t.status!=="resolved" && tkBrand(t)===b), lt=op.filter(overdue);
   return op.length? plural(op.length,"open ticket")+(lt.length? ", "+lt.length+" overdue" : "") : "Nothing open";
 }
-/** The Tickets card(s) on a POC's Home: one per brand they cover (just "Tickets" for a single brand). */
-function ticketTiles(){
-  const bs=pocBrands(), many=bs.length>1, tints=["amber","violet","mint"];
-  return bs.map((b,i)=>nzTile(tile("ticket", many? b+" tickets" : "Tickets", many? brandTkSub(b) : (iss.list? plural(iss.list.filter(t=>t.status!=="resolved").length,"open ticket") : "Every ticket raised"),
-    ()=>{ iss.filter="open"; iss.type=""; iss.late=false; iss.brand= many? b : ""; go("issues"); }, false, tints[i%tints.length]), "issues", many? b : ""));
+/** The one Tickets card on a POC's Home (all brands). With more than one brand it opens the brand cards (renderTicketBrands). */
+function ticketTile(){
+  const op=iss.list? iss.list.filter(t=>t.status!=="resolved") : null, lt=op? op.filter(overdue) : [];
+  return nzTile(tile("ticket", isLead()? "Team tickets" : "Tickets", op? plural(op.length,"open ticket")+(lt.length? ", "+lt.length+" overdue" : "") : "Every ticket raised",
+    ()=>{ iss.filter="open"; iss.type=""; iss.late=false; iss.brand=""; go("issues"); }, false, "amber"), "issues");
+}
+/** Tickets landing for a POC who covers more than one brand: one card per brand (Olio++, Megabite). Tap one to see that brand's tickets. */
+function renderTicketBrands(){
+  const w=h("div",{class:"wrap slide"}), tints=["amber","violet","mint"];
+  w.append(pageHead("Tickets", "Pick a brand to see its tickets."));
+  nzBell(w,"issues",renderIssues,"");
+  w.append(h("div",{class:"tiles grid2"}, ...pocBrands().map((b,i)=>nzTile(tile("ticket", b+" tickets", brandTkSub(b),
+    ()=>{ iss.filter="open"; iss.type=""; iss.late=false; iss.brand=b; renderIssues(); }, false, tints[i%tints.length]), "issues", b))));
+  if(iss.err) w.append(h("p",{class:"err", style:"margin-top:12px", text:iss.err}));
+  $("app").replaceChildren(w);
 }
 /** Raise is for AMs, Leads, Frontend POCs (not Megabite: only its Restaurant Managers raise those) and Restaurant Managers; never Backend POCs. */
 function canRaise(){
@@ -1601,7 +1610,7 @@ function loadIssues(force){
 /* Page header used by the redesigned tabs (3 Dec 2026): back, title, one-line explanation, optional action. */
 function pageHead(title, sub, action, back){
   return h("div",{class:"phead"},
-    h("button",{class:"phead-back", "aria-label":"Back", onclick:()=>go(back||"home")}, icon("back")),
+    h("button",{class:"phead-back", "aria-label":"Back", onclick:()=>{ if(typeof back==="function") back(); else go(back||"home"); }}, icon("back")),
     h("div",{class:"phead-t"}, h("h1",{text:title}), sub? h("p",{text:sub}) : null), action||null);
 }
 /* A row of big tappable numbers; each item: [value, label, colour class, onclick, active]. */
@@ -1610,16 +1619,15 @@ function sumRow(items){
 }
 function renderIssues(){
   loadIssues(false);
-  const w=h("div",{class:"wrap slide"});
   const manyBrands=isPoc() && pocBrands().length>1;
+  if(manyBrands && !iss.brand) return renderTicketBrands();
+  const w=h("div",{class:"wrap slide"});
   w.append(pageHead(isPoc()? (manyBrands && iss.brand? iss.brand+" tickets" : "All tickets") : isLead()? "Team tickets" : "Tickets",
     (isBackend() || (isPoc() && !canRaise()))? "Problems raised at kitchens. Fix them and mark resolved." : isOutletRole()? "Raise a problem with an order and follow it until it's fixed." : "Raise a problem at a kitchen and follow it until it's fixed.",
-    canRaise()? h("button",{class:"btn small go", onclick:()=>openRaise({back:"issues"})}, icon("plus"), "Raise") : null));
+    canRaise()? h("button",{class:"btn small go", onclick:()=>openRaise({back:"issues"})}, icon("plus"), "Raise") : null,
+    manyBrands? ()=>{ iss.brand=""; iss.type=""; iss.late=false; renderIssues(); } : undefined));   // back goes to the brand cards
   nzBell(w,"issues",renderIssues, manyBrands? iss.brand : "");
   const all=(iss.list||[]).filter(inScope);
-  // Brand cards on Home open this screen on one brand; these chips switch brand (POCs who cover more than one).
-  if(manyBrands) w.append(h("div",{class:"chips scroll", style:"margin:0 0 10px"},
-    ...[["","All brands"], ...pocBrands().map(b=>[b,b])].map(([b,l])=>h("button",{class:"chip", role:"radio", "aria-checked":String((iss.brand||"")===b), onclick:()=>{ iss.brand=b; iss.type=""; iss.late=false; renderIssues(); }}, l))));
   // Summary for everyone (tap to filter): open, overdue, high priority
   if(iss.list){
     const op=all.filter(t=>t.status!=="resolved"), lt=op.filter(overdue), hi=op.filter(t=>t.priority==="High");
@@ -2602,8 +2610,7 @@ function renderStaff(){
   roTransfers(w, d);
   // (The "Nothing changed · confirm all" button was removed on 3 Dec 2026: AMs update each kitchen's numbers.)
   // (The "Not updated for 3+ days" card per AM was removed on 7 Dec 2026: the "not updated" tile above does the same.)
-  w.append(h("div",{class:"chips scroll", style:"margin-top:12px", role:"radiogroup", "aria-label":"Filter"}, ...RO_FILTERS.map(([k,l,f])=>{ const n=base.filter(f).length;
-    return h("button",{class:"chip"+(k==="short15"&&n? " late" : "")+(k==="extra"? " xg" : ""), role:"radio", "aria-checked":String(ro.filter===k), onclick:()=>{ ro.filter=k; renderStaff(); }}, l+(k==="all"? "" : " · "+n)); })));
+  // (The filter chips row was removed on 7 Dec 2026: the summary tiles above filter the list; tap a selected tile again to clear.)
   if(fe) w.append(h("p",{class:"tiny", style:"margin:8px 2px 0"}, h("a",{href:d.sheetUrl, target:"_blank", rel:"noopener", text:"Open the sheet"})));
   if(ro.msg && !ro.xf) w.append(h("p",{class:"err", text:ro.msg}));
   const flt=(RO_FILTERS.find(x=>x[0]===ro.filter)||RO_FILTERS[0])[2];
