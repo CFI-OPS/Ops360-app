@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612071557";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612071601";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -1613,7 +1613,7 @@ function renderIssues(){
   const w=h("div",{class:"wrap slide"});
   const manyBrands=isPoc() && pocBrands().length>1;
   w.append(pageHead(isPoc()? (manyBrands && iss.brand? iss.brand+" tickets" : "All tickets") : isLead()? "Team tickets" : "Tickets",
-    isBackend()? "Problems raised at kitchens. Fix them and mark resolved." : isOutletRole()? "Raise a problem with an order and follow it until it's fixed." : "Raise a problem at a kitchen and follow it until it's fixed.",
+    (isBackend() || (isPoc() && !canRaise()))? "Problems raised at kitchens. Fix them and mark resolved." : isOutletRole()? "Raise a problem with an order and follow it until it's fixed." : "Raise a problem at a kitchen and follow it until it's fixed.",
     canRaise()? h("button",{class:"btn small go", onclick:()=>openRaise({back:"issues"})}, icon("plus"), "Raise") : null));
   nzBell(w,"issues",renderIssues, manyBrands? iss.brand : "");
   const all=(iss.list||[]).filter(inScope);
