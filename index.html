@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612071615";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612071621";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -1895,8 +1895,8 @@ function renderMbIssue(){
     w.append(h("section",{class:"card"}, h("div",{class:"card-h"}, h("h2",{text:"Pending action and expense"})),
       h("label",{class:"lab", for:"mbPend"},"Pending action"),
       h("textarea",{class:"field", id:"mbPend", placeholder:"What is still to be done", oninput:e=>{ ed.pending=e.target.value; }}, ed.pending),
-      h("label",{class:"lab", for:"mbExp"},"Any expense (₹)"),
-      h("input",{class:"field", id:"mbExp", type:"number", inputmode:"decimal", min:"0", value:ed.expense, oninput:e=>{ ed.expense=e.target.value; }}),
+      h("label",{class:"lab", for:"mbExp"},"Any expense in ₹ (numbers only)"),
+      h("input",{class:"field", id:"mbExp", type:"text", inputmode:"numeric", maxlength:"6", placeholder:"Whole rupees, numbers only", autocomplete:"off", value:ed.expense, oninput:e=>{ e.target.value=ed.expense=e.target.value.replace(/[^0-9]/g,"").slice(0,6); }}),
       invoiceField(ed, ()=>{ if(page==="issue") keepScroll(renderIssue); }),
       ed.msg? h("p",{class:"err", style:"margin:12px 0 0", text:ed.msg}) : null,
       h("button",{class:"btn ghost block", style:"margin-top:12px", disabled:ed.working||ed.invBusy||null, onclick:saveMbEdit}, ed.working? "Saving…" : "Save")));
@@ -1933,8 +1933,8 @@ function renderMbRaise(){
     h("textarea",{class:"field", id:"mbDesc", placeholder:"What went wrong with this order", oninput:e=>{ mbs.desc=e.target.value; }}, mbs.desc),
     h("label",{class:"lab", for:"mbPend"},"Pending action (optional)"),
     h("textarea",{class:"field", id:"mbPend", placeholder:"What is still to be done", oninput:e=>{ mbs.pending=e.target.value; }}, mbs.pending),
-    h("label",{class:"lab", for:"mbExp"},"Any expense in ₹ (optional)"),
-    h("input",{class:"field", id:"mbExp", type:"number", inputmode:"decimal", min:"0", value:mbs.expense, oninput:e=>{ mbs.expense=e.target.value; }}),
+    h("label",{class:"lab", for:"mbExp"},"Any expense in ₹ (optional, numbers only)"),
+    h("input",{class:"field", id:"mbExp", type:"text", inputmode:"numeric", maxlength:"6", placeholder:"Whole rupees, numbers only", autocomplete:"off", value:mbs.expense, oninput:e=>{ e.target.value=mbs.expense=e.target.value.replace(/[^0-9]/g,"").slice(0,6); }}),
     invoiceField(mbs, ()=>{ if(page==="raise") keepScroll(renderMbRaise); })));
   if(mbs.msg) w.append(h("p",{class:"err", text:mbs.msg}));
   w.append(h("button",{class:"btn go block", style:"margin-top:4px", disabled:mbs.working||mbs.invBusy||null, onclick:submitMb}, mbs.working? "Raising…" : "Raise ticket"));
@@ -2617,31 +2617,22 @@ function renderStaff(){
   nzBell(w,"staff",renderStaff);
   if(!d){ w.append(ro&&ro.err? h("p",{class:"err", text:ro.err}) : h("p",{class:"muted", text:"Loading the roster…"})); return $("app").replaceChildren(w); }
   if(ro.err) w.append(h("p",{class:"err", text:ro.err}));
-  // Area manager filter (Frontend POCs and AM Leads: anyone with more than one AM on the list)
-  const amNames=[...new Set(d.rows.map(r=>r.am).filter(Boolean))].sort();
-  if(ro.am && !amNames.includes(ro.am)) ro.am="";
-  const row2=[];   // Area manager, City and Status share one row
-  if(amNames.length>1) row2.push(h("div",{style:"flex:1; min-width:0"}, h("label",{class:"lab", for:"roAm", text:"Area manager"}),
-    h("select",{class:"field", id:"roAm", onchange:e=>{ ro.am=e.target.value; ro.open=null; renderStaff(); }},
-      h("option",{value:""}, "All ("+amNames.length+")"), ...amNames.map(n=>h("option",{value:n, selected:ro.am===n||null}, n)))));
-  // City and Status filters (7 Dec 2026)
-  const cities=[...new Set(d.rows.map(r=>String(r.city||"").trim()).filter(Boolean))].sort();
-  if(ro.city && !cities.includes(ro.city)) ro.city="";
+  // Filters in one row: Zone, City, Area manager, Status. They work together: each list only offers what fits the other choices (7 Dec 2026)
+  const FK={am:r=>r.am||"", city:r=>String(r.city||"").trim(), zone:r=>String(r.zone||"").trim()};
+  const fits=(r,skip)=>["am","city","zone"].every(k=>k===skip || !ro[k] || FK[k](r)===ro[k]) && (skip==="stat" || !ro.stat || (ro.stat==="live")===!!r.live);
+  const fopts=k=>{ const m=new Map(); d.rows.filter(r=>fits(r,k)).forEach(r=>{ const v=FK[k](r); if(v) m.set(v,(m.get(v)||0)+1); }); return [...m.entries()].sort((a,b)=>a[0].localeCompare(b[0])); };
+  for(let n=0;n<3;n++) ["zone","city","am"].forEach(k=>{ if(ro[k] && !fopts(k).some(([v])=>v===ro[k])) ro[k]=""; });   // drop a choice that no longer fits
   const hasOff=d.rows.some(r=>!r.live); if(!hasOff && ro.stat==="off") ro.stat="";
-  const cityN=c=>d.rows.filter(r=>String(r.city||"").trim()===c).length;
-  if(cities.length>1) row2.push(h("div",{style:"flex:1; min-width:0"}, h("label",{class:"lab", for:"roCity", text:"City"}),
-    h("select",{class:"field", id:"roCity", onchange:e=>{ ro.city=e.target.value; ro.open=null; renderStaff(); }},
-      h("option",{value:""}, "All ("+cities.length+")"), ...cities.map(c=>h("option",{value:c, selected:ro.city===c||null}, c+" ("+cityN(c)+")")))));
-  const zones=[...new Set(d.rows.map(r=>String(r.zone||"").trim()).filter(Boolean))].sort();
-  if(ro.zone && !zones.includes(ro.zone)) ro.zone="";
-  if(zones.length>1) row2.push(h("div",{style:"flex:1; min-width:0"}, h("label",{class:"lab", for:"roZone", text:"Zone"}),
-    h("select",{class:"field", id:"roZone", onchange:e=>{ ro.zone=e.target.value; ro.open=null; renderStaff(); }},
-      h("option",{value:""}, "All ("+zones.length+")"), ...zones.map(z=>h("option",{value:z, selected:ro.zone===z||null}, z)))));
+  const fsel=(k,id,label)=>{ if(new Set(d.rows.map(r=>FK[k](r)).filter(Boolean)).size<=1) return null; const o=fopts(k);
+    return h("div",{style:"flex:1; min-width:0"}, h("label",{class:"lab", for:id, text:label}),
+      h("select",{class:"field", id:id, onchange:e=>{ ro[k]=e.target.value; ro.open=null; renderStaff(); }},
+        h("option",{value:""}, "All ("+o.length+")"), ...o.map(([v,n])=>h("option",{value:v, selected:ro[k]===v||null}, v+" ("+n+")")))); };
+  const row2=[fsel("zone","roZone","Zone"), fsel("city","roCity","City"), fsel("am","roAm","Area manager")].filter(Boolean);
   if(hasOff) row2.push(h("div",{style:"flex:1; min-width:0"}, h("label",{class:"lab", for:"roStat", text:"Status"}),
     h("select",{class:"field", id:"roStat", onchange:e=>{ ro.stat=e.target.value; ro.open=null; renderStaff(); }},
       ...[["","All"],["live","Live"],["off","Not live"]].map(([v,l])=>h("option",{value:v, selected:(ro.stat||"")===v||null}, l)))));
   if(row2.length) w.append(h("div",{style:"display:flex; gap:8px; margin-top:12px"}, ...row2));
-  const base=d.rows.filter(r=>(!ro.am || r.am===ro.am) && (!ro.city || String(r.city||"").trim()===ro.city) && (!ro.zone || String(r.zone||"").trim()===ro.zone) && (!ro.stat || (ro.stat==="live")===!!r.live));
+  const base=d.rows.filter(r=>fits(r,""));
   const s=roStats(base);
   const setF=k=>()=>{ ro.filter= ro.filter===k? "all" : k; renderStaff(); };
   w.append(h("div",{class:"sumgrid"}, sumRow([[String(s.missing), (s.missing===1? "person" : "people")+" short, across "+plural(s.short,"kitchen"), s.missing?"red":"", setF("short"), ro.filter==="short"],
