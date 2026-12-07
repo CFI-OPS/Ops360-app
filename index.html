@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612071537";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612071557";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -216,6 +216,7 @@ textarea.field{min-height:84px; resize:vertical}
 .late-txt{color:var(--fail); font-weight:650}
 .chips{display:flex; flex-wrap:wrap; gap:8px}
 .chip{border:1.5px solid var(--line); background:var(--soft); border-radius:999px; padding:8px 14px; font-size:14px; font-weight:600; color:var(--ink-2); min-height:40px}
+.chip.xg[aria-checked="true"]{background:var(--pass-bg); border-color:var(--pass); color:#16723E}
 .chip[aria-checked="true"]{background:var(--blue-soft); border-color:var(--blue); color:var(--blue-deep)}
 .kv{display:grid; grid-template-columns:auto 1fr; gap:8px 16px; margin-top:14px; padding-top:12px; border-top:1px solid var(--line); font-size:14px}
 .kv span{color:var(--ink-2)}
@@ -292,6 +293,7 @@ body{background:linear-gradient(180deg,#E8F4F2 0,var(--bg) 280px) no-repeat, var
 .sum span{display:block; font-size:12px; font-weight:600; color:var(--ink-2); margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
 .sum.blue b{color:var(--blue-deep)} .sum.red b{color:var(--fail)} .sum.amber b{color:#B7791F} .sum.green b{color:var(--pass)} .sum.violet b{color:#6941C6}
 .sum.on{border-color:var(--blue); box-shadow:0 0 0 3px rgba(47,111,222,.12)}
+.sum.green.on{border-color:var(--pass); box-shadow:0 0 0 3px rgba(31,157,85,.14)}
 .icard{border:1px solid rgba(225,233,232,.8); border-left:4px solid #CBD5E1; padding:14px 14px 12px}
 .icard.pri-high{border-left-color:var(--fail)} .icard.pri-medium{border-left-color:#E0A100} .icard.pri-low{border-left-color:#94A3B8}
 .icard-top b{font-size:16px}
@@ -724,7 +726,7 @@ function nav(){
   const mp= can("roster")? [t("staff","Manpower","team")] : [];
   const tabs= isFrontend()? [t("home","Home","home"), t("dashboard","Audits","visit"), t("issues","Tickets","ticket"), ...mp, t("profile","Profile","user")]
     : isBackend()? [t("home","Home","home"), t("issues","Tickets","ticket"), t("profile","Profile","user")]
-    : isOutletRole()? [t("home","Home","home"), t("avail","Availability","check"), t("profile","Profile","user")]
+    : isOutletRole()? [t("home","Home","home"), t("issues","Tickets","ticket"), t("avail","Availability","check"), t("profile","Profile","user")]
     : isLead()? [t("home","Home","home"), t("dashboard","Team audits","visit"), t("issues","Tickets","ticket"), ...mp, t("profile","Profile","user")]
     : [t("home","Home","home"), t("history","History","history"), ...mp, t("profile","Profile","user")];
   $("tabbarIn").style.gridTemplateColumns="repeat("+tabs.length+",1fr)";
@@ -735,7 +737,7 @@ function render(){
   const bar=document.querySelector(".appbar"); if(bar) document.documentElement.style.setProperty("--barH", bar.offsetHeight+"px");
   keepAwake(!!(S.visit&&S.auth));
   if(!S.auth) return renderLogin();
-  if(isOutletRole()){ if(page==="avail") return renderAvail(); if(page==="profile") return renderProfile(); page="home"; return renderOutletHome(); }   // Availability only (for now)
+  if(isOutletRole()){ if(page==="avail") return renderAvail(); if(page==="profile") return renderProfile(); if(page==="issues") return renderIssues(); if(page==="issue") return renderIssue(); if(page==="raise") return renderMbRaise(); page="home"; return renderOutletHome(); }   // Availability and Megabite tickets
   if(page==="avail") return isFrontend() && can("availability")? renderAvail() : (page="home", renderHome());   // their brand's availability: Frontend POCs
   if(isPoc() && ["visit","history","done"].includes(page)) page="home";        // Reporting and Audit is done by AMs only
   if(isBackend() && ["audits","auditv","scorecard","dashboard"].includes(page)) page="home"; // Backend POCs work on tickets only
@@ -770,7 +772,7 @@ function resetState(){
   wk=null; wkP=null; av=null; ro=null; curIssue=null; rv=null; rs=null; curAud=null;
   dash={data:null, loading:false, err:null, period:"cycle", stack:"All stacks", at:0, tab:"overview", ntf:false};
   ps={data:null, loading:false, err:null, month:"", at:0, am:null, cyc:null};
-  iss={list:null, filter:"open", loading:false, err:null, type:"", late:false};
+  iss={list:null, filter:"open", loading:false, err:null, type:"", late:false, brand:""};
   aud={list:null, loading:false, err:null, filter:"all", q:"", am:"", city:""};
 }
 function logout(){ if(S.visit && !confirm("You have a visit open. Sign out anyway? You can sign back in and continue.")) return; cacheClear(); resetState(); const keep=S.remember, open=S.visit, parked=S.parked; S={remember:keep, visit:open, parked:parked}; /* the open visit stays on the phone until the same AM signs back in */ st=null; lg=null; save(); page="home"; render(); }
@@ -1061,7 +1063,7 @@ function renderPocHome(){
     w.append(hero); { const ic=installCard(renderHome); if(ic) w.append(ic); }
     w.append(h("p",{class:"sec-t", text:"What do you want to do?"}), h("div",{class:"tiles grid2"},
       audTile(false),
-      nzTile(tile("ticket","Tickets", iss.list? plural(open.length,"open ticket")+(late.length? ", "+late.length+" overdue" : "") : "Every ticket raised", ()=>{ iss.filter="open"; iss.type=""; iss.late=false; go("issues"); }, false, "amber"), "issues"),
+      ...ticketTiles(),   // one Tickets card per brand
       can("scorecard")? nzTile(tile("trophy","Scorecard","Area manager pay in 10-day cycles", ()=>go("payscore"), false, "amber"), "scorecard") : soonTile(),
       can("availability")? nzTile(tile("store","Availability", availSummary(), ()=>go("avail"), false, "mint"), "avail") : null,
       can("roster")? nzTile(tile("team","Manpower", rosterSummary(), ()=>go("staff"), false, "violet"), "staff") : null));
@@ -1071,14 +1073,8 @@ function renderPocHome(){
     hero.append(h("div",{class:"wk-stats", style:"grid-template-columns:repeat(3,1fr)"},
       statBox(n(iss.list,open),"open"), statBox(n(iss.list,late),"overdue", late.length?"late-txt":""), statBox(n(iss.list,high),"high priority")));
     w.append(hero); { const ic=installCard(renderHome); if(ic) w.append(ic); }
-    w.append(h("div",{class:"tiles grid2"},
-      nzTile(tile("ticket","Open tickets", iss.list? plural(open.length,"ticket")+" to work on" : "Loading…", ()=>{ iss.filter="open"; iss.type=""; iss.late=false; go("issues"); }, true), "issues"),
-      late.length? tile("alert","Overdue", plural(late.length,"ticket")+" past the due date", ()=>{ iss.filter="open"; iss.type=""; iss.late=true; go("issues"); }, false, "amber") : null, soonTile()));
-    if(iss.list){
-      const byType=ISSUE_CATS.map(cat=>[cat, open.filter(t=>t.category===cat).length]).filter(([,k])=>k);
-      if(byType.length) w.append(h("section",{class:"card"}, h("h3",{text:"Open by type"}),
-        h("div",{class:"chips", style:"margin-top:10px"}, ...byType.map(([cat,k])=>h("button",{class:"chip", onclick:()=>{ iss.filter="open"; iss.type=cat; iss.late=false; go("issues"); }}, cat+" · "+k)))));
-    }
+    // One card per brand (Olio++, Megabite): each shows its open and overdue tickets and its own reminders. Types are chips inside each brand's list.
+    w.append(h("div",{class:"tiles grid2"}, ...ticketTiles(), pocBrands().length%2? soonTile() : null));
   }
   $("app").replaceChildren(w);
   if(navigator.onLine && !iss.list) loadIssues(false);
@@ -1147,18 +1143,18 @@ function nzExtra(){
 }
 let nzOpen="";
 // A bell on each card's screen, like Audits: the reminders for that card (same ones as on the Home tile).
-function nzBell(w, go, redraw){
+function nzBell(w, go, redraw, brand){   // brand: a reminder tagged with another brand stays off this brand's bell
   const head=w.querySelector(".phead"); if(!head || !S.auth) return;
-  const mine=nzList().filter(x=>x.go===go), unread=nzUnread(go).length, open=nzOpen===go;
+  const mine=nzList().filter(x=>x.go===go && nzBrandOk(x,brand)), unread=nzUnread(go,brand).length, open=nzOpen===go;
   const b=h("button",{class:"btn small ghost bell"+(open?" on":""), "aria-label":"Notifications"+(unread?" ("+unread+")":""), "aria-expanded":String(open),
-    onclick:()=>{ nzOpen=open? "" : go; if(!open){ nzNew=new Set(nzUnread(go).map(nzSig)); nzMarkRead(go); } keepScroll(redraw); }}, icon("bell"), unread? h("span",{class:"badge", text:unread>9?"9+":String(unread)}) : null);
+    onclick:()=>{ nzOpen=open? "" : go; if(!open){ nzNew=new Set(nzUnread(go,brand).map(nzSig)); nzMarkRead(go,brand); } keepScroll(redraw); }}, icon("bell"), unread? h("span",{class:"badge", text:unread>9?"9+":String(unread)}) : null);
   const act=head.children[2], acts=h("div",{class:"phead-acts"}, b);
   if(act){ head.replaceChild(acts, act); acts.append(act); } else head.append(acts);
   if(open) head.after(nzPanel(mine.slice(), nzNew));
 }
 function nzHome(){ if(page!=="home") return; loadNudges(); }
 function loadNudges(){
-  if(!S.auth || isOutletRole()) return;   // Restaurant Managers get app-side reminders only
+  if(!S.auth) return;   // Restaurant Managers get their Megabite ticket reminders from the server too (availability ones are worked out in the app)
   if(nz.who!==nzWho()) nz={who:nzWho(), items:null, at:0, loading:false};
   if(nz.loading || !navigator.onLine || (nz.items && Date.now()-nz.at<600000)) return;
   nz.loading=true; const who=nz.who;
@@ -1171,12 +1167,13 @@ function loadNudges(){
 const NZ_READ="kv-nz-read";
 const nzSig=x=>nzWho()+"|"+x.id+"|"+x.title+"|"+x.text;
 function nzReadMap(){ try{ return JSON.parse(localStorage.getItem(NZ_READ)||"{}"); }catch(e){ return {}; } }
-function nzUnread(go){ const m=nzReadMap(); return nzList().filter(x=>x.go===go && !m[nzSig(x)]); }
-function nzMarkRead(go){ try{ const m=nzReadMap(), now=Date.now();
+const nzBrandOk=(x,brand)=> !brand || !x.brand || sameBrand(x.brand,brand);   // reminders without a brand belong to every brand's card
+function nzUnread(go,brand){ const m=nzReadMap(); return nzList().filter(x=>x.go===go && nzBrandOk(x,brand) && !m[nzSig(x)]); }
+function nzMarkRead(go,brand){ try{ const m=nzReadMap(), now=Date.now();
   Object.keys(m).forEach(k=>{ if(now-m[k]>14*86400000) delete m[k]; });
-  nzList().filter(x=>x.go===go).forEach(x=>{ m[nzSig(x)]=now; }); localStorage.setItem(NZ_READ, JSON.stringify(m)); }catch(e){} }
+  nzList().filter(x=>x.go===go && nzBrandOk(x,brand)).forEach(x=>{ m[nzSig(x)]=now; }); localStorage.setItem(NZ_READ, JSON.stringify(m)); }catch(e){} }
 // Colour by urgency: red = act now, amber = falling behind, blue = for your information, green = good news.
-const NZ_SEV={t_over:"red", t_raised_over:"red", t_high:"red", ai_low:"red", no_audit:"red", behind:"amber", unvisited:"amber", short_long:"amber", mp_stale:"amber", "xf:wait":"amber", av:"amber",
+const NZ_SEV={t_over:"red", t_raised_over:"red", t_high:"red", t_stale:"amber", ai_low:"red", no_audit:"red", behind:"amber", unvisited:"amber", short_long:"amber", mp_stale:"amber", "xf:wait":"amber", av:"amber",
   t_assigned:"blue", t_new:"blue", "xf:idea":"blue", t_resolved:"green", top:"green", "xf:ans":"green"};
 const NZ_ICON={red:"alert", amber:"alert", blue:"bell", green:"check"};
 function nzSev(x){ const k=String(x.id||"").split(":")[0]; return NZ_SEV[k] || NZ_SEV[String(x.id||"").slice(0,6)] || (k==="av"? "amber" : "blue"); }
@@ -1201,8 +1198,8 @@ function nzPanel(list, newSigs){
     ...(list.length? list.sort((a,b)=>nzSevOrder[nzSev(a)]-nzSevOrder[nzSev(b)]).map(x=>nzCard(x, newSigs.has(nzSig(x)))) : [h("p",{class:"small muted", style:"margin:8px 0 2px", text:"Nothing needs you here right now."})]));
 }
 let nzNew=new Set();   // reminders that were unread when the bell was opened (they get a "New" tag)
-function nzTile(el, go){
-  const mine=nzUnread(go); if(!mine.length) return el;
+function nzTile(el, go, brand){
+  const mine=nzUnread(go,brand); if(!mine.length) return el;
   const ic=el.querySelector(".tile-ic"), sub=el.querySelector(".tile-txt").lastChild, old=ic.querySelector(".badge");
   const total=mine.length+(old? (parseInt(old.textContent,10)||0) : 0);
   if(old) old.remove();
@@ -1547,11 +1544,43 @@ function renderPayAm(){
 
 /* ---------- tickets (internally "issues"): raise, track, resolve ---------- */
 const ISSUE_CATS = ["Maintenance & equipment","Pest control","IT / systems","Other"];
+// Megabite tickets (order escalations, Megabite.gs): raised by a Restaurant Manager, closed by Frontend / Backend POCs. Same lists as the server's.
+const MB_TYPES = ["Late Delivery > 45 Min","Self Delivery","Modified - OOS Issue","Cancelled - OOS Issue","Cancelled - Uengage"];
+const MB_LEVELS = ["Megabite","Uengage"];
+// The type chips on the ticket list: a Restaurant Manager sees Megabite types; POCs see the Olio++ types, plus Megabite's when there are Megabite tickets.
+function issueCats(){
+  if(isOutletRole()) return MB_TYPES;
+  if(iss.brand) return sameBrand(iss.brand,"Megabite")? MB_TYPES : ISSUE_CATS;
+  return ISSUE_CATS.concat((iss.list||[]).some(t=>t.mb)? MB_TYPES : []);
+}
+// Brand cards (user, 7 Dec 2026): wherever a Home card covers more than one brand, Home shows one card per brand so each stays short.
+// A POC with Stack "All" sees every brand; otherwise just theirs.
+function pocBrands(){ const b=S.brand; if(b && b!=="All"){ const s=stackOf(b); return [s? s.name : b]; } return (BRANDS||[]).map(s=>s.name); }
+const tkBrand=t=> t.mb? "Megabite" : ((stackOf(t.stack)||{}).name || (BRANDS&&BRANDS[0]&&BRANDS[0].name) || "Olio++");
+function brandTkSub(b){
+  if(!iss.list) return "Loading…";
+  const op=iss.list.filter(t=>t.status!=="resolved" && tkBrand(t)===b), lt=op.filter(overdue);
+  return op.length? plural(op.length,"open ticket")+(lt.length? ", "+lt.length+" overdue" : "") : "Nothing open";
+}
+/** The Tickets card(s) on a POC's Home: one per brand they cover (just "Tickets" for a single brand). */
+function ticketTiles(){
+  const bs=pocBrands(), many=bs.length>1, tints=["amber","violet","mint"];
+  return bs.map((b,i)=>nzTile(tile("ticket", many? b+" tickets" : "Tickets", many? brandTkSub(b) : (iss.list? plural(iss.list.filter(t=>t.status!=="resolved").length,"open ticket") : "Every ticket raised"),
+    ()=>{ iss.filter="open"; iss.type=""; iss.late=false; iss.brand= many? b : ""; go("issues"); }, false, tints[i%tints.length]), "issues", many? b : ""));
+}
+/** Raise is for AMs, Leads, Frontend POCs (not Megabite: only its Restaurant Managers raise those) and Restaurant Managers; never Backend POCs. */
+function canRaise(){
+  if(isOutletRole()) return true;
+  if(isBackend()) return false;
+  if(!isPoc()) return true;
+  const bs=pocBrands(), cur=iss.brand||(bs.length===1? bs[0] : "");
+  return !sameBrand(cur,"Megabite");
+}
 // Ticket filters on top of Open/Resolved/All: a type (POCs) and "overdue only".
-function inScope(t){ return (!iss.type || t.category===iss.type) && (!iss.late || overdue(t)); }
+function inScope(t){ return (!iss.type || t.category===iss.type) && (!iss.late || overdue(t)) && (!iss.brand || tkBrand(t)===iss.brand); }
 const ISSUE_PRI = ["High","Medium","Low"];
 const ST_LABEL = {open:"Open", in_progress:"In progress", resolved:"Resolved"};
-let iss = {list:null, filter:"open", loading:false, err:null, type:"", late:false};   // my tickets (every ticket for POCs)
+let iss = {list:null, filter:"open", loading:false, err:null, type:"", late:false, brand:""};   // my tickets (every ticket for POCs); brand = one brand's card ("" = all)
 let curIssue = null, rv = null;   // ticket being viewed; resolve form
 let rs = null;                    // raise form
 const isoDay = d=>{ const x=new Date(d); return x.getFullYear()+"-"+pad(x.getMonth()+1)+"-"+pad(x.getDate()); };
@@ -1582,33 +1611,37 @@ function sumRow(items){
 function renderIssues(){
   loadIssues(false);
   const w=h("div",{class:"wrap slide"});
-  w.append(pageHead(isPoc()? "All tickets" : isLead()? "Team tickets" : "Tickets",
-    isBackend()? "Problems raised at kitchens. Fix them and mark resolved." : "Raise a problem at a kitchen and follow it until it's fixed.",
-    isBackend()? null : h("button",{class:"btn small go", onclick:()=>openRaise({back:"issues"})}, icon("plus"), "Raise")));
-  nzBell(w,"issues",renderIssues);
+  const manyBrands=isPoc() && pocBrands().length>1;
+  w.append(pageHead(isPoc()? (manyBrands && iss.brand? iss.brand+" tickets" : "All tickets") : isLead()? "Team tickets" : "Tickets",
+    isBackend()? "Problems raised at kitchens. Fix them and mark resolved." : isOutletRole()? "Raise a problem with an order and follow it until it's fixed." : "Raise a problem at a kitchen and follow it until it's fixed.",
+    canRaise()? h("button",{class:"btn small go", onclick:()=>openRaise({back:"issues"})}, icon("plus"), "Raise") : null));
+  nzBell(w,"issues",renderIssues, manyBrands? iss.brand : "");
   const all=(iss.list||[]).filter(inScope);
+  // Brand cards on Home open this screen on one brand; these chips switch brand (POCs who cover more than one).
+  if(manyBrands) w.append(h("div",{class:"chips scroll", style:"margin:0 0 10px"},
+    ...[["","All brands"], ...pocBrands().map(b=>[b,b])].map(([b,l])=>h("button",{class:"chip", role:"radio", "aria-checked":String((iss.brand||"")===b), onclick:()=>{ iss.brand=b; iss.type=""; iss.late=false; renderIssues(); }}, l))));
   // Summary for everyone (tap to filter): open, overdue, high priority
   if(iss.list){
     const op=all.filter(t=>t.status!=="resolved"), lt=op.filter(overdue), hi=op.filter(t=>t.priority==="High");
     w.append(sumRow([[String(op.length),"Open","blue",()=>{ iss.filter="open"; iss.late=false; iss.type=""; renderIssues(); }, iss.filter==="open"&&!iss.late&&!iss.type],
-      [String(lt.length),"Overdue",lt.length?"red":"",()=>{ iss.filter="open"; iss.late=!iss.late; renderIssues(); }, iss.late],
-      [String(hi.length),"High priority",hi.length?"amber":"",null]]));
+      isOutletRole() || (all.length && all.every(t=>t.mb))? null : [String(lt.length),"Overdue",lt.length?"red":"",()=>{ iss.filter="open"; iss.late=!iss.late; renderIssues(); }, iss.late],
+      isOutletRole() || (all.length && all.every(t=>t.mb))? null : [String(hi.length),"High priority",hi.length?"amber":"",null]]));   // Megabite tickets have no priority
   }
   const counts={open:all.filter(t=>t.status!=="resolved").length, resolved:all.filter(t=>t.status==="resolved").length, all:all.length};
   w.append(h("div",{class:"seg", role:"tablist"}, ...[["open","Open"],["resolved","Resolved"],["all","All"]].map(([k,l])=>
     h("button",{role:"tab", "aria-selected":String(iss.filter===k), onclick:()=>{ iss.filter=k; renderIssues(); }}, l+(iss.list? " · "+counts[k] : "")))));
   const openOf=cat=> all.filter(t=>t.status!=="resolved" && t.category===cat).length;
-  if(isPoc() || isLead()) w.append(h("div",{class:"chips scroll", style:"margin-top:10px"},
+  if(isPoc() || isLead() || isOutletRole()) w.append(h("div",{class:"chips scroll", style:"margin-top:10px"},
     h("button",{class:"chip", role:"radio", "aria-checked":String(!iss.type&&!iss.late), onclick:()=>{ iss.type=""; iss.late=false; renderIssues(); }}, "All types"),
-    h("button",{class:"chip late", role:"radio", "aria-checked":String(iss.late), onclick:()=>{ iss.late=!iss.late; renderIssues(); }}, "Overdue"),
-    ...ISSUE_CATS.map(cat=>h("button",{class:"chip", role:"radio", "aria-checked":String(iss.type===cat), onclick:()=>{ iss.type= iss.type===cat? "" : cat; renderIssues(); }}, cat+(iss.list && openOf(cat)? " · "+openOf(cat) : "")))));
+    isOutletRole()? null : h("button",{class:"chip late", role:"radio", "aria-checked":String(iss.late), onclick:()=>{ iss.late=!iss.late; renderIssues(); }}, "Overdue"),
+    ...issueCats().map(cat=>h("button",{class:"chip", role:"radio", "aria-checked":String(iss.type===cat), onclick:()=>{ iss.type= iss.type===cat? "" : cat; renderIssues(); }}, cat+(iss.list && openOf(cat)? " · "+openOf(cat) : "")))));
   if(iss.err) w.append(h("p",{class:"err", style:"margin-top:12px", text:iss.err}));
   else if(!iss.list) w.append(h("p",{class:"empty", text:"Loading…"}));
   else {
     const rows=all.filter(t=> iss.filter==="all" || (iss.filter==="open"? t.status!=="resolved" : t.status==="resolved"));
     if(!rows.length) w.append(h("div",{class:"empty"}, h("p",{text: iss.filter==="open"? "No open tickets. Nice." : "Nothing here yet."}),
-      isBackend()? null : h("button",{class:"btn ghost", onclick:()=>openRaise({back:"issues"})}, "+ Raise a ticket")));
-    else w.append(h("div",{class:"hlist"}, ...rows.map(t=>h("button",{class:"icard pri-"+String(t.priority||"").toLowerCase()+(overdue(t)?" late":""), onclick:()=>{ curIssue=t; rv=null; go("issue"); }},
+      canRaise()? h("button",{class:"btn ghost", onclick:()=>openRaise({back:"issues"})}, "+ Raise a ticket") : null));
+    else w.append(h("div",{class:"hlist"}, ...rows.map(t=>t.mb? mbCard(t) : h("button",{class:"icard pri-"+String(t.priority||"").toLowerCase()+(overdue(t)?" late":""), onclick:()=>{ curIssue=t; rv=null; go("issue"); }},
       h("div",{class:"icard-top"}, h("b",{text:t.kitchen+(isPoc()&&t.city? " · "+t.city : "")}), h("span",{class:"pill "+stClass(t.status), text:ST_LABEL[t.status]||t.status})),
       h("p",{class:"icard-desc", text:t.description}),
       h("div",{class:"icard-meta"}, h("span",{class:"pill "+priClass(t.priority), text:t.priority}), h("span",{class:"pill", text:t.category}),
@@ -1622,6 +1655,7 @@ function renderIssues(){
 
 function renderIssue(){
   const t=curIssue; if(!t){ return go("issues"); }
+  if(t.mb) return renderMbIssue();
   const w=h("div",{class:"wrap slide"});
   w.append(pageHead("Ticket", t.category+" · "+(t.priority||"")+" priority", null, "issues"));
   w.append(h("section",{class:"card icard pri-"+String(t.priority||"").toLowerCase(), style:"cursor:default"},
@@ -1683,6 +1717,7 @@ async function setIssue(status){
 
 function openRaise(opts){
   opts=opts||{};
+  if(isOutletRole()) return openMbRaise(opts);   // a Restaurant Manager raises Megabite order tickets
   const r=S.remember||{};
   rs={kitchen:opts.kitchen? {c:opts.kitchen.c, city:opts.kitchen.city} : null, city:(opts.kitchen&&opts.kitchen.city)||r.city||"", visitId:opts.visitId||"",
       back:opts.back||"issues", category:"", priority:"Medium", desc:"", owner:"", due:"", photos:[], working:false, msg:null, pocs:null};
@@ -1764,6 +1799,105 @@ async function submitIssue(){
     if(iss.list) iss.list.unshift(t);
     const back=rs.back; rs=null; buzz(); toast("Ticket raised for "+t.kitchen); go(back);
   }catch(e){ rs.working=false; rs.msg=navigator.onLine? e.message : "You're offline. Raise it when you have signal; your photos and details are kept here."; renderRaiseKeep(); }
+}
+
+/* ---------- Megabite tickets (order escalations): RMs raise, Frontend and Backend POCs update and close ---------- */
+let mbs=null, mbEd=null;   // RM raise form; POC's pending-action / expense edit
+function mbCard(t){
+  return h("button",{class:"icard", onclick:()=>{ curIssue=t; rv=null; mbEd=null; go("issue"); }},
+    h("div",{class:"icard-top"}, h("b",{text:t.kitchen+(isPoc()&&t.city? " · "+t.city : "")}), h("span",{class:"pill "+stClass(t.status), text:ST_LABEL[t.status]||t.status})),
+    h("p",{class:"icard-desc", text:t.description}),
+    h("div",{class:"icard-meta"}, h("span",{class:"pill", text:t.category}), h("span",{class:"pill blue", text:"Order "+t.orderId}), t.level? h("span",{class:"pill", text:t.level}) : null,
+      t.expense!==""? h("span",{class:"pill amber", text:"₹"+t.expense}) : null),
+    h("div",{class:"icard-foot"}, h("span",null, icon("user"), t.am||"—"), h("span",null, icon("history"), t.status==="resolved"? "Fixed "+fmtDay(t.resolvedAt) : "Raised "+fmtDay(t.createdAt))));
+}
+function renderMbIssue(){
+  const t=curIssue, canEdit=isPoc();   // RMs only look; Frontend and Backend POCs update
+  const w=h("div",{class:"wrap slide"});
+  w.append(pageHead("Ticket", t.category+" · order "+t.orderId, null, "issues"));
+  w.append(h("section",{class:"card icard", style:"cursor:default"},
+    h("div",{class:"icard-top"}, h("h2",{text:t.kitchen}), h("span",{class:"pill "+stClass(t.status), text:ST_LABEL[t.status]||t.status})),
+    h("p",{class:"small muted", style:"margin:2px 0 10px", text:(t.city? t.city+" · " : "")+"raised "+fmtDT(t.createdAt)+(t.am? " by "+t.am : "")+" · "+t.id}),
+    h("div",{class:"row", style:"gap:6px"}, h("span",{class:"pill", text:t.category}), t.level? h("span",{class:"pill", text:t.level+" level"}) : null),
+    h("p",{style:"margin:12px 0 0; white-space:pre-wrap", text:t.description}),
+    h("div",{class:"kv"},
+      h("span",{text:"Order ID"}), h("b",{text:t.orderId||"—"}),
+      h("span",{text:"Order date"}), h("b",{text:t.orderDate? new Date(t.orderDate).toLocaleDateString("en-IN",{day:"numeric", month:"short", year:"numeric"}) : "—"}),
+      h("span",{text:"Pending action"}), h("b",{text:t.pending||"—"}),
+      h("span",{text:"Expense"}), h("b",{text:t.expense===""? "—" : "₹"+t.expense}),
+      h("span",{text:"Updated"}), h("b",{text:fmtDT(t.updatedAt)+(t.updatedBy? " · "+t.updatedBy : "")}))));
+  if(t.status==="resolved") w.append(h("section",{class:"card"}, h("div",{class:"card-h"}, h("span",{class:"num ok", text:"✓"}), h("h2",{text:"Resolved "+fmtDay(t.resolvedAt)})),
+    h("p",{style:"margin:0; white-space:pre-wrap", text:t.resolution||""}),
+    canEdit? h("button",{class:"btn small ghost", style:"margin-top:12px", onclick:()=>setIssue("open")}, "Reopen") : null));
+  else if(canEdit && rv){
+    w.append(h("section",{class:"card"}, h("div",{class:"card-h"}, h("h2",{text:"Mark resolved"})),
+      h("label",{class:"lab", for:"rvNote"},"How was it fixed?"),
+      h("textarea",{class:"field", id:"rvNote", placeholder:"What was done, by whom", oninput:e=>{ rv.note=e.target.value; }}, rv.note||""),
+      rv.msg? h("p",{class:"err", style:"margin:12px 0 0", text:rv.msg}) : null,
+      h("div",{class:"row", style:"margin-top:14px"}, h("button",{class:"btn ghost", onclick:()=>{ rv=null; renderIssue(); }},"Cancel"),
+        h("button",{class:"btn go", style:"flex:1", disabled:rv.working||null, onclick:()=>setIssue("resolved")}, rv.working? "Saving…" : "Mark resolved"))));
+  } else if(canEdit) w.append(h("div",{class:"row", style:"margin-top:4px"},
+    t.status==="open"? h("button",{class:"btn ghost", style:"flex:1", onclick:()=>setIssue("in_progress")}, "Start working") : h("button",{class:"btn ghost", style:"flex:1", onclick:()=>setIssue("open")}, "Back to open"),
+    h("button",{class:"btn go", style:"flex:1", onclick:()=>{ rv={note:"", photos:[], working:false, msg:null}; renderIssue(); }}, icon("check"), "Resolve")));
+  if(canEdit){
+    if(!mbEd || mbEd.id!==t.id) mbEd={id:t.id, pending:t.pending||"", expense:t.expense===""? "" : String(t.expense), working:false, msg:null};
+    const ed=mbEd;
+    w.append(h("section",{class:"card"}, h("div",{class:"card-h"}, h("h2",{text:"Pending action and expense"})),
+      h("label",{class:"lab", for:"mbPend"},"Pending action"),
+      h("textarea",{class:"field", id:"mbPend", placeholder:"What is still to be done", oninput:e=>{ ed.pending=e.target.value; }}, ed.pending),
+      h("label",{class:"lab", for:"mbExp"},"Any expense (₹)"),
+      h("input",{class:"field", id:"mbExp", type:"number", inputmode:"decimal", min:"0", value:ed.expense, oninput:e=>{ ed.expense=e.target.value; }}),
+      ed.msg? h("p",{class:"err", style:"margin:12px 0 0", text:ed.msg}) : null,
+      h("button",{class:"btn ghost block", style:"margin-top:12px", disabled:ed.working||null, onclick:saveMbEdit}, ed.working? "Saving…" : "Save")));
+  }
+  $("app").replaceChildren(w);
+}
+async function saveMbEdit(){
+  const t=curIssue, ed=mbEd; if(!t||!ed) return;
+  ed.working=true; ed.msg=null; renderIssue();
+  try{
+    const u=await call("updateIssue", S.auth, t.id, {status:t.status, resolution:t.resolution, pending:ed.pending, expense:ed.expense});
+    curIssue=u; mbEd=null; if(iss.list){ const i=iss.list.findIndex(x=>x.id===u.id); if(i>=0) iss.list[i]=u; }
+    buzz(); toast("Saved"); if(page==="issue") renderIssue();
+  }catch(e){ ed.working=false; ed.msg=navigator.onLine? e.message : "You're offline. Try again when you have signal."; if(page==="issue") renderIssue(); }
+}
+function openMbRaise(opts){
+  mbs={back:(opts&&opts.back)||"issues", type:"", level:"", orderId:"", date:isoDay(Date.now()), desc:"", pending:"", expense:"", working:false, msg:null};
+  go("raise");
+}
+function renderMbRaise(){
+  if(!mbs) return openMbRaise({});
+  const w=h("div",{class:"wrap slide"});
+  w.append(pageHead("Raise a ticket", "Add the order, pick the issue and say what happened.", null, mbs.back));
+  w.append(h("section",{class:"card"}, h("div",{class:"card-h"}, h("span",{class:"num"+(mbs.orderId.trim()&&mbs.date?" ok":""), text:"1"}), h("h2",{text:"Order"})),
+    h("p",{style:"margin:0 0 4px"}, h("b",{text:S.outlet||"Your outlet"}), h("span",{class:"muted", text:" · "+(S.brand||"Megabite")})),
+    h("label",{class:"lab", for:"mbOid"},"Order ID"),
+    h("input",{class:"field", id:"mbOid", value:mbs.orderId, placeholder:"Order number", autocomplete:"off", oninput:e=>{ mbs.orderId=e.target.value; }}),
+    h("label",{class:"lab", for:"mbOd"},"Order date"),
+    h("input",{class:"field", id:"mbOd", type:"date", max:isoDay(Date.now()), value:mbs.date, oninput:e=>{ mbs.date=e.target.value; }})));
+  w.append(h("section",{class:"card"}, h("div",{class:"card-h"}, h("span",{class:"num"+(mbs.type&&mbs.level&&mbs.desc.trim()?" ok":""), text:"2"}), h("h2",{text:"What happened"})),
+    h("p",{class:"lab"},"Issue type"), chips("Issue type", MB_TYPES, mbs.type, v=>{ mbs.type=v; keepScroll(renderMbRaise); }),
+    h("p",{class:"lab"},"Company level"), chips("Company level", MB_LEVELS, mbs.level, v=>{ mbs.level=v; keepScroll(renderMbRaise); }),
+    h("label",{class:"lab", for:"mbDesc"},"Issue in detail"),
+    h("textarea",{class:"field", id:"mbDesc", placeholder:"What went wrong with this order", oninput:e=>{ mbs.desc=e.target.value; }}, mbs.desc),
+    h("label",{class:"lab", for:"mbPend"},"Pending action (optional)"),
+    h("textarea",{class:"field", id:"mbPend", placeholder:"What is still to be done", oninput:e=>{ mbs.pending=e.target.value; }}, mbs.pending),
+    h("label",{class:"lab", for:"mbExp"},"Any expense in ₹ (optional)"),
+    h("input",{class:"field", id:"mbExp", type:"number", inputmode:"decimal", min:"0", value:mbs.expense, oninput:e=>{ mbs.expense=e.target.value; }})));
+  if(mbs.msg) w.append(h("p",{class:"err", text:mbs.msg}));
+  w.append(h("button",{class:"btn go block", style:"margin-top:4px", disabled:mbs.working||null, onclick:submitMb}, mbs.working? "Raising…" : "Raise ticket"));
+  $("app").replaceChildren(w);
+}
+async function submitMb(){
+  const miss=[]; if(!mbs.orderId.trim()) miss.push("the order ID"); if(!mbs.date) miss.push("the order date"); if(!mbs.type) miss.push("the issue type");
+  if(!mbs.level) miss.push("the company level"); if(!mbs.desc.trim()) miss.push("the details");
+  if(miss.length){ mbs.msg="Add "+miss.join(", ").replace(/, ([^,]*)$/," and $1")+"."; return keepScroll(renderMbRaise); }
+  mbs.working=true; mbs.msg=null; keepScroll(renderMbRaise);
+  try{
+    const t=await call("raiseMegabite", S.auth, {type:mbs.type, level:mbs.level, orderId:mbs.orderId.trim(), orderDate:mbs.date, description:mbs.desc.trim(), pending:mbs.pending.trim(), expense:mbs.expense});
+    if(iss.list) iss.list.unshift(t);
+    const back=mbs.back; mbs=null; buzz(); toast("Ticket raised"); go(back); loadIssues(true);
+  }catch(e){ mbs.working=false; mbs.msg=navigator.onLine? e.message : "You're offline. Raise it when you have signal; your details are kept here."; keepScroll(renderMbRaise); }
 }
 
 /* ---------- live scorecard (content to come) ---------- */
@@ -2288,7 +2422,10 @@ function renderOutletHome(){
   const o=d&&rm? d.outlets[0] : null;
   const sub= !d? "Loading…" : rm? (o&&o.sub? "Checked at "+avTime(o.sub.at)+" · next check "+d.next : d.slotLabel+" is due now · "+plural(o?o.items.length:0,"item")+" to check")
     : plural(d.outlets.filter(x=>!x.sub).length,"outlet")+" still to check · "+d.slotLabel;
-  w.append(h("div",{class:"tiles grid2"}, nzTile(tile("store", rm? "Availability check" : "Availability", sub, ()=>go("avail"), true), "avail"), soonTile()));
+  const openTk=(iss.list||[]).filter(t=>t.status!=="resolved").length;
+  w.append(h("div",{class:"tiles grid2"}, nzTile(tile("store", rm? "Availability check" : "Availability", sub, ()=>go("avail"), true), "avail"),
+    rm? nzTile(tile("ticket","Tickets", iss.list? (openTk? plural(openTk,"open ticket") : "Raise a problem with an order") : "Loading…", ()=>{ iss.filter="open"; iss.type=""; iss.late=false; go("issues"); }, false, "amber"), "issues") : soonTile()));
+  if(rm && navigator.onLine && !iss.list) loadIssues(false);
   if(d && !rm){
     const todo=d.outlets.filter(x=>!x.sub || x.stillOff.length);
     if(todo.length) w.append(h("section",{class:"card"}, h("div",{class:"card-h"}, h("span",{class:"tile-ic amber", style:"width:34px;height:34px;border-radius:10px"}, icon("alert")), h("h2",{text:"Needs attention"})),
@@ -2443,30 +2580,30 @@ function renderStaff(){
   if(cities.length>1) row2.push(h("div",{style:"flex:1; min-width:0"}, h("label",{class:"lab", for:"roCity", text:"City"}),
     h("select",{class:"field", id:"roCity", onchange:e=>{ ro.city=e.target.value; ro.open=null; renderStaff(); }},
       h("option",{value:""}, "All ("+cities.length+")"), ...cities.map(c=>h("option",{value:c, selected:ro.city===c||null}, c+" ("+cityN(c)+")")))));
+  const zones=[...new Set(d.rows.map(r=>String(r.zone||"").trim()).filter(Boolean))].sort();
+  if(ro.zone && !zones.includes(ro.zone)) ro.zone="";
+  if(zones.length>1) row2.push(h("div",{style:"flex:1; min-width:0"}, h("label",{class:"lab", for:"roZone", text:"Zone"}),
+    h("select",{class:"field", id:"roZone", onchange:e=>{ ro.zone=e.target.value; ro.open=null; renderStaff(); }},
+      h("option",{value:""}, "All ("+zones.length+")"), ...zones.map(z=>h("option",{value:z, selected:ro.zone===z||null}, z)))));
   if(hasOff) row2.push(h("div",{style:"flex:1; min-width:0"}, h("label",{class:"lab", for:"roStat", text:"Status"}),
     h("select",{class:"field", id:"roStat", onchange:e=>{ ro.stat=e.target.value; ro.open=null; renderStaff(); }},
       ...[["","All"],["live","Live"],["off","Not live"]].map(([v,l])=>h("option",{value:v, selected:(ro.stat||"")===v||null}, l)))));
   if(row2.length) w.append(h("div",{style:"display:flex; gap:8px; margin-top:12px"}, ...row2));
-  const base=d.rows.filter(r=>(!ro.am || r.am===ro.am) && (!ro.city || String(r.city||"").trim()===ro.city) && (!ro.stat || (ro.stat==="live")===!!r.live));
+  const base=d.rows.filter(r=>(!ro.am || r.am===ro.am) && (!ro.city || String(r.city||"").trim()===ro.city) && (!ro.zone || String(r.zone||"").trim()===ro.zone) && (!ro.stat || (ro.stat==="live")===!!r.live));
   const s=roStats(base);
   const setF=k=>()=>{ ro.filter= ro.filter===k? "all" : k; renderStaff(); };
-  w.append(h("div",{class:"sumgrid"}, sumRow([[String(s.missing), "people short · "+plural(s.short,"kitchen"), s.missing?"red":"", setF("short"), ro.filter==="short"],
-      [String(s.extra), "extra · "+plural(s.extraK,"kitchen"), s.extra?"blue":"", setF("extra"), ro.filter==="extra"]]),
-    sumRow([[String(s.long15), "short 2+ cycles", s.long15?"red":"", setF("short15"), ro.filter==="short15"],
-      [String(s.overdue), "not updated "+d.staleDays+"+ days", s.overdue?"amber":"", setF("late"), ro.filter==="late"]])));
+  w.append(h("div",{class:"sumgrid"}, sumRow([[String(s.missing), (s.missing===1? "person" : "people")+" short, across "+plural(s.short,"kitchen"), s.missing?"red":"", setF("short"), ro.filter==="short"],
+      [String(s.extra), "extra "+(s.extra===1? "person" : "people")+", across "+plural(s.extraK,"kitchen"), s.extra?"green":"", setF("extra"), ro.filter==="extra"]]),
+    sumRow([[String(s.long15), (s.long15===1? "kitchen" : "kitchens")+" short for 2+ cycles (20+ days)", s.long15?"red":"", setF("short15"), ro.filter==="short15"],
+      [String(s.overdue), (s.overdue===1? "kitchen" : "kitchens")+" not updated in "+d.staleDays+"+ days", s.overdue?"amber":"", setF("late"), ro.filter==="late"]])));
   // Suggested moves: within the AM's own kitchens (no pay effect) next to moves to other AMs (the giver earns the band)
   roSuggest(w, d);
   // Transfers to other AMs: waiting for me, record one, recent ones
   roTransfers(w, d);
   // (The "Nothing changed · confirm all" button was removed on 3 Dec 2026: AMs update each kitchen's numbers.)
-  if(fe && !ro.am){
-    const late=d.ams.filter(a=>a.overdue);
-    if(late.length) w.append(h("section",{class:"card"}, h("div",{class:"card-h"}, h("span",{class:"tile-ic amber", style:"width:34px;height:34px;border-radius:10px"}, icon("alert")), h("h2",{text:"Not updated for "+d.staleDays+"+ days"})),
-      ...(ro.allLate? late : late.slice(0,5)).map(a=>h("button",{class:"mini", onclick:()=>{ ro.am=a.am; ro.filter="late"; renderStaff(); window.scrollTo(0,0); }}, h("b",{text:a.am}), h("span",{class:"late-txt", text:a.overdue+" of "+plural(a.kitchens,"kitchen")+" · last update "+roAge(a.last)}))),
-      late.length>5? h("button",{class:"btn small ghost block", style:"margin-top:8px", onclick:()=>{ ro.allLate=!ro.allLate; keepScroll(renderStaff); }}, ro.allLate? "Show fewer" : "Show all "+late.length) : null));
-  }
+  // (The "Not updated for 3+ days" card per AM was removed on 7 Dec 2026: the "not updated" tile above does the same.)
   w.append(h("div",{class:"chips scroll", style:"margin-top:12px", role:"radiogroup", "aria-label":"Filter"}, ...RO_FILTERS.map(([k,l,f])=>{ const n=base.filter(f).length;
-    return h("button",{class:"chip"+(k==="short15"&&n? " late" : ""), role:"radio", "aria-checked":String(ro.filter===k), onclick:()=>{ ro.filter=k; renderStaff(); }}, l+(k==="all"? "" : " · "+n)); })));
+    return h("button",{class:"chip"+(k==="short15"&&n? " late" : "")+(k==="extra"? " xg" : ""), role:"radio", "aria-checked":String(ro.filter===k), onclick:()=>{ ro.filter=k; renderStaff(); }}, l+(k==="all"? "" : " · "+n)); })));
   if(fe) w.append(h("p",{class:"tiny", style:"margin:8px 2px 0"}, h("a",{href:d.sheetUrl, target:"_blank", rel:"noopener", text:"Open the sheet"})));
   if(ro.msg && !ro.xf) w.append(h("p",{class:"err", text:ro.msg}));
   const flt=(RO_FILTERS.find(x=>x[0]===ro.filter)||RO_FILTERS[0])[2];
@@ -2485,17 +2622,17 @@ function renderStaff(){
 /* Actual vs Ideal as a filled bar: green full, amber a little short, red very short, blue extra. */
 function roBar(r){
   const id=+r.ideal, ac=+r.actual, ok=r.ideal!=="" && r.actual!=="" && id>0;
-  const pct= ok? Math.min(100, Math.round(ac/id*100)) : 0, cls= !ok? "" : ac>id? "blue" : ac>=id? "green" : ac/id>=0.85? "amber" : "red";
+  const pct= ok? Math.min(100, Math.round(ac/id*100)) : 0, cls= !ok? "" : ac>id? "green" : ac>=id? "green" : ac/id>=0.85? "amber" : "red";
   return h("div",{class:"robar"},
     h("div",{class:"robar-txt"}, h("span",null, "Actual ", h("b",{text:r.actual===""?"—":String(r.actual)})), h("span",null, "Ideal ", h("b",{text:r.ideal===""?"—":String(r.ideal)}))),
     h("div",{class:"robar-track"}, h("i",{class:cls, style:"width:"+pct+"%"})));
 }
 function roCard(r, d){
   const dd=(n,plus)=> n? " · "+n+(plus?"+":"")+" day"+(n===1&&!plus?"":"s") : "";
-  const gp= !r.live? ["Not live",""] : r.gap===""? ["No count","amber"] : r.gap<0? [r.gap+" short"+dd(r.shortDays,r.shortPlus),"red"] : r.gap>0? ["+"+r.gap+" extra"+dd(r.extraDays,r.extraPlus),"blue"] : ["Full","green"];
+  const gp= !r.live? ["Not live",""] : r.gap===""? ["No count","amber"] : r.gap<0? [r.gap+" short"+dd(r.shortDays,r.shortPlus),"red"] : r.gap>0? ["+"+r.gap+" extra"+dd(r.extraDays,r.extraPlus),"green"] : ["Full","green"];
   const open=ro.open===r.row;
-  // short 2+ cycles: red frame; 1+ cycle: amber frame; extra staff: blue frame
-  const frame= roShort(r)&&r.shortDays>=2*RO_CYC? "border:2px solid var(--fail)" : roShort(r)&&r.shortDays>=RO_CYC? "border:2px solid #F2C46D" : roExtra(r)? "border:2px solid var(--blue-soft)" : null;
+  // short 2+ cycles: red frame; 1+ cycle: amber frame; extra staff: green frame
+  const frame= roShort(r)&&r.shortDays>=2*RO_CYC? "border:2px solid var(--fail)" : roShort(r)&&r.shortDays>=RO_CYC? "border:2px solid #F2C46D" : roExtra(r)? "border:2px solid var(--pass)" : null;
   const card=h("section",{class:"card", style:frame},
     h("button",{class:"icard-top", style:"width:100%; background:none; border:0; padding:0; text-align:left; color:inherit", "aria-expanded":String(open), onclick:()=>{ ro.open=open? null : r.row; ro.form={actual:r.actual, ideal:r.ideal, remarks:r.remarks}; ro.msg=null; keepScroll(renderStaff); }},
       h("span",null, h("b",{text:r.kitchen}), h("span",{class:"tiny muted", text:" · "+r.city})), h("span",{class:"pill "+gp[1], text:gp[0]})),
@@ -2548,9 +2685,12 @@ function roEarn(d){
   if(g && g.gain>0) return "Earn about ₹"+g.gain.toLocaleString("en-IN")+" more in "+g.cycle;
   return (SHOW_PCT && d.xferBand)? "Manpower "+d.xferBand+" for the cycle" : "Manpower bonus for the cycle";
 }
-const roCityOk=c=> !ro.city || String(c||"").trim().toLowerCase()===String(ro.city).trim().toLowerCase();
+// Zone of a transfer: matches if either kitchen is in the chosen zone (unknown zone = keep)
+const roZoneOk=(d,pairs)=>{ if(!ro.zone) return true; const zs=pairs.map(([c,k])=>{ const r=d.rows.find(r=>r.kitchen===k && String(r.city||"").trim().toLowerCase()===String(c||"").trim().toLowerCase()); return r? String(r.zone||"").trim() : null; }).filter(z=>z!==null);
+  return !zs.length || zs.includes(ro.zone); };
+const roCityOk=c=>!ro.city || String(c||"").trim().toLowerCase()===String(ro.city).trim().toLowerCase();
 function roSuggest(w, d){
-  const tr=(d.transfers||[]).filter(t=>(!ro.am || t.fromAm===ro.am || t.toAm===ro.am) && roCityOk(t.city) && ro.stat!=="off");   // suggestions only involve live kitchens
+  const tr=(d.transfers||[]).filter(t=>(!ro.am || t.fromAm===ro.am || t.toAm===ro.am) && roCityOk(t.city) && roZoneOk(d,[[t.city,t.from],[t.city,t.to]]) && ro.stat!=="off");   // suggestions only involve live kitchens
   if(!tr.length) return;
   const ins=tr.filter(t=>t.kind!=="external"), ext=tr.filter(t=>t.kind==="external");
   // Seen by an AM: moves where they give (they earn) vs where another AM can send them people (they only confirm)
@@ -2576,7 +2716,7 @@ function roSuggest(w, d){
 }
 function roTransfers(w, d){
   const liveOf=(city,k)=>{ const r=d.rows.find(r=>r.kitchen===k && String(r.city||"").trim().toLowerCase()===String(city||"").trim().toLowerCase()); return r? !!r.live : true; };
-  const moves=(d.moves||[]).filter(x=>(!ro.am || x.fromAm===ro.am || x.toAm===ro.am) && (roCityOk(x.city) || roCityOk(x.toCity))
+  const moves=(d.moves||[]).filter(x=>(!ro.am || x.fromAm===ro.am || x.toAm===ro.am) && (roCityOk(x.city) || roCityOk(x.toCity)) && roZoneOk(d,[[x.city,x.from],[x.toCity,x.to]])
     && (!ro.stat || (ro.stat==="live")===(liveOf(x.city,x.from) && liveOf(x.toCity,x.to))));
   const wait=moves.filter(x=>x.canConfirm), mineGive=d.rows.filter(r=>r.live && (isFrontend() || d.role==="lead" || roMine(r)));
   const line=x=> roPeople(x.people)+" · "+x.from+" ("+x.fromAm+") → "+x.to+" ("+x.toAm+")";
