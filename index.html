@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612071622";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612071627";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -719,16 +719,10 @@ function nav(){
   const tb=$("tabbar"), av=$("avatar");
   if(!S.auth){ tb.hidden=true; av.hidden=true; return; }
   tb.hidden=false; av.hidden=false; av.textContent=initials(S.me||S.auth.name); av.onclick=()=>go("profile");
-  const section={history:"history", profile:"profile", issues:"issues", issue:"issues", raise:"issues", audits:"dashboard", auditv:"dashboard", dashboard:"dashboard", staff:"staff", avail: isOutletRole()? "avail" : "home"}[page]||"home";
-  const cur= (role()==="am" && section==="issues")? "home" : (page==="auditv" && role()==="am")? "history" : section;
-  const dot=(isFrontend()||isLead()) && aud.list && audAlerts().news.length, dotOf=id=> id==="dashboard"? dot : (id==="issues"||id==="staff") && nzUnread(id).length;   // new audits since last looked
-  const t=(id,label,ic)=>h("button",{class:"tab", "aria-current":cur===id?"page":null, onclick:()=>{ if(id==="issues") iss.brand=""; go(id); }}, icon(ic), label, dotOf(id)? h("span",{class:"tab-dot", "aria-label":"new reminders"}) : null);
-  const mp= can("roster")? [t("staff","Manpower","team")] : [];
-  const tabs= isFrontend()? [t("home","Home","home"), t("dashboard","Audits","visit"), t("issues","Tickets","ticket"), ...mp, t("profile","Profile","user")]
-    : isBackend()? [t("home","Home","home"), t("issues","Tickets","ticket"), t("profile","Profile","user")]
-    : isOutletRole()? [t("home","Home","home"), t("issues","Tickets","ticket"), t("avail","Availability","check"), t("profile","Profile","user")]
-    : isLead()? [t("home","Home","home"), t("dashboard","Team audits","visit"), t("issues","Tickets","ticket"), ...mp, t("profile","Profile","user")]
-    : [t("home","Home","home"), t("history","History","history"), ...mp, t("profile","Profile","user")];
+  // Bottom row: Home and Profile only (7 Dec 2026). Everything else opens from the Home tiles.
+  const cur= page==="profile"? "profile" : "home";
+  const t=(id,label,ic)=>h("button",{class:"tab", "aria-current":cur===id?"page":null, onclick:()=>{ if(id==="home") iss.brand=""; go(id); }}, icon(ic), label);
+  const tabs=[t("home","Home","home"), t("profile","Profile","user")];
   $("tabbarIn").style.gridTemplateColumns="repeat("+tabs.length+",1fr)";
   $("tabbarIn").replaceChildren(...tabs);
 }
