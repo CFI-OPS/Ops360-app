@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612051518";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612071440";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -1686,10 +1686,15 @@ function openRaise(opts){
   const r=S.remember||{};
   rs={kitchen:opts.kitchen? {c:opts.kitchen.c, city:opts.kitchen.city} : null, city:(opts.kitchen&&opts.kitchen.city)||r.city||"", visitId:opts.visitId||"",
       back:opts.back||"issues", category:"", priority:"Medium", desc:"", owner:"", due:"", photos:[], working:false, msg:null, pocs:null};
-  // The people who fix each ticket type (AMs tab, "Ticket categories" column), loaded for the drop-down.
-  const mine=rs;
-  call("ticketPocs", S.auth, S.brand||"").then(p=>{ mine.pocs=p||{}; if(rs===mine && page==="raise") renderRaiseKeep(); }).catch(()=>{ mine.pocs={}; if(rs===mine && page==="raise") renderRaiseKeep(); });
+  // The people who fix each ticket type for the kitchen's city (Logins tab: "Ticket categories" + "City"), loaded for the drop-down.
+  loadPocs(rs.city);
   go("raise");
+}
+function loadPocs(city){
+  const mine=rs; if(!mine) return;
+  mine.pocs=null; mine.pocsCity=city||"";
+  if(!city) return;
+  call("ticketPocs", S.auth, S.brand||"", city).then(p=>{ if(rs===mine && mine.pocsCity===city){ mine.pocs=p||{}; if(page==="raise") renderRaiseKeep(); } }).catch(()=>{ if(rs===mine && mine.pocsCity===city){ mine.pocs={}; if(page==="raise") renderRaiseKeep(); } });
 }
 function chips(name, values, cur, onpick){
   return h("div",{class:"chips", role:"radiogroup", "aria-label":name}, ...values.map(v=>h("button",{class:"chip", role:"radio", "aria-checked":String(v===cur), onclick:()=>onpick(v)}, v)));
@@ -1703,7 +1708,7 @@ function renderRaise(){
   if(rs.kitchen && rs.visitId) kc.append(h("p",{style:"margin:0"}, h("b",{text:rs.kitchen.c}), h("span",{class:"muted", text:" · "+rs.kitchen.city+" · from your visit"})));
   else {
     const cities=[...new Set(KITCHENS.map(k=>k.city))].sort();
-    kc.append(h("label",{class:"lab", for:"rsCity"},"City"), h("select",{class:"field", id:"rsCity", onchange:e=>{ rs.city=e.target.value; rs.kitchen=null; renderRaise(); }},
+    kc.append(h("label",{class:"lab", for:"rsCity"},"City"), h("select",{class:"field", id:"rsCity", onchange:e=>{ rs.city=e.target.value; rs.kitchen=null; rs.owner=""; loadPocs(rs.city); renderRaise(); }},
       h("option",{value:""},"Choose city"), ...cities.map(c=>h("option",{value:c, selected:c===rs.city||null},c))));
     if(rs.city){
       const inCity=KITCHENS.filter(k=>k.city===rs.city), mine=stackOf(S.brand)? inCity.filter(k=>inStack(k,S.brand)) : inCity;
@@ -1734,7 +1739,8 @@ function renderRaise(){
   const names=(rs.pocs && rs.category && rs.pocs[rs.category]) || [];
   const who=h("section",{class:"card"}, h("div",{class:"card-h"}, h("span",{class:"num"+(rs.owner.trim()?" ok":""), text:"3"}), h("h2",{text:"Who should fix it"})),
     h("label",{class:"lab", for:"rsOwner"},"Owner"),
-    !rs.category? h("p",{class:"small muted", style:"margin:0", text:"Pick the type first."})
+    !(rs.kitchen||rs.city)? h("p",{class:"small muted", style:"margin:0", text:"Pick the kitchen first: the person who fixes it depends on its city."})
+    : !rs.category? h("p",{class:"small muted", style:"margin:0", text:"Pick the type first."})
     : !rs.pocs? h("p",{class:"small muted", style:"margin:0", text:"Loading names…"})
     : names.length? h("select",{class:"field", id:"rsOwner", onchange:e=>{ rs.owner=e.target.value; renderRaiseKeep(); }},
         h("option",{value:""},"Choose who fixes it"), ...names.map(n=>h("option",{value:n, selected:n===rs.owner||null}, n)))
