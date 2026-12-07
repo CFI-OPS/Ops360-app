@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612071440";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612071517";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -2434,7 +2434,20 @@ function renderStaff(){
   if(amNames.length>1) w.append(h("div",{style:"margin-top:12px"}, h("label",{class:"lab", for:"roAm", text:"Area manager"}),
     h("select",{class:"field", id:"roAm", onchange:e=>{ ro.am=e.target.value; ro.open=null; renderStaff(); }},
       h("option",{value:""}, "All area managers ("+amNames.length+")"), ...amNames.map(n=>h("option",{value:n, selected:ro.am===n||null}, n)))));
-  const base=ro.am? d.rows.filter(r=>r.am===ro.am) : d.rows;
+  // City and Status filters (7 Dec 2026)
+  const cities=[...new Set(d.rows.map(r=>String(r.city||"").trim()).filter(Boolean))].sort();
+  if(ro.city && !cities.includes(ro.city)) ro.city="";
+  const hasOff=d.rows.some(r=>!r.live); if(!hasOff && ro.stat==="off") ro.stat="";
+  const cityN=c=>d.rows.filter(r=>String(r.city||"").trim()===c).length;
+  const row2=[];
+  if(cities.length>1) row2.push(h("div",{style:"flex:1; min-width:0"}, h("label",{class:"lab", for:"roCity", text:"City"}),
+    h("select",{class:"field", id:"roCity", onchange:e=>{ ro.city=e.target.value; ro.open=null; renderStaff(); }},
+      h("option",{value:""}, "All cities ("+cities.length+")"), ...cities.map(c=>h("option",{value:c, selected:ro.city===c||null}, c+" ("+cityN(c)+")")))));
+  if(hasOff) row2.push(h("div",{style:"flex:1; min-width:0"}, h("label",{class:"lab", for:"roStat", text:"Status"}),
+    h("select",{class:"field", id:"roStat", onchange:e=>{ ro.stat=e.target.value; ro.open=null; renderStaff(); }},
+      ...[["","All"],["live","Live"],["off","Not live"]].map(([v,l])=>h("option",{value:v, selected:(ro.stat||"")===v||null}, l)))));
+  if(row2.length) w.append(h("div",{style:"display:flex; gap:10px; margin-top:12px"}, ...row2));
+  const base=d.rows.filter(r=>(!ro.am || r.am===ro.am) && (!ro.city || String(r.city||"").trim()===ro.city) && (!ro.stat || (ro.stat==="live")===!!r.live));
   const s=roStats(base);
   const setF=k=>()=>{ ro.filter= ro.filter===k? "all" : k; renderStaff(); };
   w.append(h("div",{class:"sumgrid"}, sumRow([[String(s.missing), "people short · "+plural(s.short,"kitchen"), s.missing?"red":"", setF("short"), ro.filter==="short"],
