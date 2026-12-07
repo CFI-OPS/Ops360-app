@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612071604";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612071615";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -721,8 +721,8 @@ function nav(){
   tb.hidden=false; av.hidden=false; av.textContent=initials(S.me||S.auth.name); av.onclick=()=>go("profile");
   const section={history:"history", profile:"profile", issues:"issues", issue:"issues", raise:"issues", audits:"dashboard", auditv:"dashboard", dashboard:"dashboard", staff:"staff", avail: isOutletRole()? "avail" : "home"}[page]||"home";
   const cur= (role()==="am" && section==="issues")? "home" : (page==="auditv" && role()==="am")? "history" : section;
-  const dot=(isFrontend()||isLead()) && aud.list && audAlerts().news.length;   // new audits since last looked
-  const t=(id,label,ic)=>h("button",{class:"tab", "aria-current":cur===id?"page":null, onclick:()=>{ if(id==="issues") iss.brand=""; go(id); }}, icon(ic), label, id==="dashboard"&&dot? h("span",{class:"tab-dot", "aria-label":"new audits"}) : null);
+  const dot=(isFrontend()||isLead()) && aud.list && audAlerts().news.length, dotOf=id=> id==="dashboard"? dot : (id==="issues"||id==="staff") && nzUnread(id).length;   // new audits since last looked
+  const t=(id,label,ic)=>h("button",{class:"tab", "aria-current":cur===id?"page":null, onclick:()=>{ if(id==="issues") iss.brand=""; go(id); }}, icon(ic), label, dotOf(id)? h("span",{class:"tab-dot", "aria-label":"new reminders"}) : null);
   const mp= can("roster")? [t("staff","Manpower","team")] : [];
   const tabs= isFrontend()? [t("home","Home","home"), t("dashboard","Audits","visit"), t("issues","Tickets","ticket"), ...mp, t("profile","Profile","user")]
     : isBackend()? [t("home","Home","home"), t("issues","Tickets","ticket"), t("profile","Profile","user")]
@@ -1085,9 +1085,9 @@ function renderPocHome(){
   const w=h("div",{class:"wrap slide"});
   // Greeting and brand only: audit numbers live in the Audit dashboard (asked for on 3 Dec 2026).
   w.append(homeHero([h("span",{class:"hp", text:ROLE_LABEL[role()]||"Area Manager"}),
-    h("button",{class:"hp soft", onclick:()=>go("profile"), text:(S.brand||"—")+" · Change"})]));
+    h("span",{class:"hp soft", text:S.brand||"—"})]));
   const ic=installCard(renderHome); if(ic) w.append(ic);
-  if(can("roster")){ const rm=rosterReminder(); if(rm) w.append(rm); if(!ro || (!ro.loading && !ro.data && !ro.err)) loadRoster(); }   // manpower not updated for 3+ days
+  if(can("roster")){ if(!ro || (!ro.loading && !ro.data && !ro.err)) loadRoster(); }   // manpower not updated for 3+ days
   w.append(h("p",{class:"sec-t", text:"What do you want to do?"}), h("div",{class:"tiles grid2"},
     S.visit? tile("visit","Continue Reporting and Audit", S.visit.kitchen.c+" · in progress", ()=>go("visit"), true)
            : nzTile(tile("visit","Reporting and Audit","Check in at a kitchen and run the audit", ()=>go("visit")), "visit"),
@@ -1811,12 +1811,53 @@ async function submitIssue(){
 
 /* ---------- Megabite tickets (order escalations): RMs raise, Frontend and Backend POCs update and close ---------- */
 let mbs=null, mbEd=null;   // RM raise form; POC's pending-action / expense edit
+/* Invoice (PDF or image) under the expense. st = mbs or mbEd; it keeps {inv:{url,name}, invBusy, invMsg}. The file is saved to Drive as soon as it's picked. */
+const INV_MAX=8*1048576;
+async function invShrink(file){   // a photo of a bill: 1800px JPEG is plenty to read it
+  try{
+    const img=await createImageBitmap(file,{imageOrientation:"from-image"}), sc=Math.min(1,1800/Math.max(img.width,img.height));
+    const cv=document.createElement("canvas"); cv.width=Math.round(img.width*sc); cv.height=Math.round(img.height*sc);
+    cv.getContext("2d").drawImage(img,0,0,cv.width,cv.height);
+    const b=await new Promise(r=>cv.toBlob(r,"image/jpeg",.82));
+    return b&&b.size<file.size? b : file;
+  }catch(e){ return file; }
+}
+function invMime(f){ const t=(f.type||"").toLowerCase(); if(t) return t; const n=(f.name||"").toLowerCase(); return /\.pdf$/.test(n)?"application/pdf" : /\.png$/.test(n)?"image/png" : /\.(jpe?g)$/.test(n)?"image/jpeg" : /\.heic$/.test(n)?"image/heic" : ""; }
+async function invPick(st, file, redraw){
+  st.invMsg=null;
+  let mime=invMime(file);
+  if(!(mime==="application/pdf" || /^image\//.test(mime))){ st.invMsg="Add the invoice as a PDF or an image."; return redraw(); }
+  st.invBusy=true; redraw();
+  try{
+    let blob=file;
+    if(/^image\/(jpeg|jpg|png|webp)$/.test(mime)){ blob=await invShrink(file); if(blob!==file) mime="image/jpeg"; }
+    if(blob.size>INV_MAX) throw new Error("That file is over 8 MB. Pick a smaller one.");
+    const r=await call("uploadMbInvoice", S.auth, {b64:await toB64(blob), mime, name:file.name||""});
+    st.inv={url:r.url, name:r.name||file.name||"Invoice"};
+  }catch(e){ st.invMsg=navigator.onLine? (e.message||"Couldn't add the invoice. Try again.") : "You're offline. Add the invoice when you have signal."; }
+  st.invBusy=false; redraw();
+}
+function invoiceField(st, redraw){
+  const box=h("div",null, h("p",{class:"lab"},"Invoice (optional)"));
+  if(st.invBusy) box.append(h("p",{class:"small muted", style:"margin:0", text:"Uploading the invoice…"}));
+  else if(st.inv) box.append(h("div",{class:"row", style:"gap:8px; align-items:center"},
+    h("a",{class:"pill blue", href:st.inv.url, target:"_blank", rel:"noopener"}, icon("check"), st.inv.name.length>28? st.inv.name.slice(0,25)+"…" : st.inv.name),
+    h("button",{class:"btn small ghost", onclick:()=>{ st.inv=null; st.invMsg=null; redraw(); }}, "Remove")));
+  else {
+    const b=h("label",{class:"btn ghost block", style:"cursor:pointer"}, "Add invoice (PDF or photo)");
+    const inp=h("input",{type:"file", accept:"application/pdf,image/*", style:"display:none", "aria-label":"Add invoice"});
+    inp.addEventListener("change",()=>{ const f=inp.files&&inp.files[0]; inp.value=""; if(f) invPick(st,f,redraw); });
+    b.append(inp); box.append(b);
+  }
+  if(st.invMsg) box.append(h("p",{class:"err", style:"margin:8px 0 0", text:st.invMsg}));
+  return box;
+}
 function mbCard(t){
   return h("button",{class:"icard", onclick:()=>{ curIssue=t; rv=null; mbEd=null; go("issue"); }},
     h("div",{class:"icard-top"}, h("b",{text:t.kitchen+(isPoc()&&t.city? " · "+t.city : "")}), h("span",{class:"pill "+stClass(t.status), text:ST_LABEL[t.status]||t.status})),
     h("p",{class:"icard-desc", text:t.description}),
     h("div",{class:"icard-meta"}, h("span",{class:"pill", text:t.category}), h("span",{class:"pill blue", text:"Order "+t.orderId}), t.level? h("span",{class:"pill", text:t.level}) : null,
-      t.expense!==""? h("span",{class:"pill amber", text:"₹"+t.expense}) : null),
+      t.expense!==""? h("span",{class:"pill amber", text:"₹"+t.expense}) : null, t.invoice? h("span",{class:"pill", text:"Invoice"}) : null),
     h("div",{class:"icard-foot"}, h("span",null, icon("user"), t.am||"—"), h("span",null, icon("history"), t.status==="resolved"? "Fixed "+fmtDay(t.resolvedAt) : "Raised "+fmtDay(t.createdAt))));
 }
 function renderMbIssue(){
@@ -1833,6 +1874,7 @@ function renderMbIssue(){
       h("span",{text:"Order date"}), h("b",{text:t.orderDate? new Date(t.orderDate).toLocaleDateString("en-IN",{day:"numeric", month:"short", year:"numeric"}) : "—"}),
       h("span",{text:"Pending action"}), h("b",{text:t.pending||"—"}),
       h("span",{text:"Expense"}), h("b",{text:t.expense===""? "—" : "₹"+t.expense}),
+      h("span",{text:"Invoice"}), h("b",null, t.invoice? h("a",{href:t.invoice, target:"_blank", rel:"noopener", text:"Open invoice"}) : "—"),
       h("span",{text:"Updated"}), h("b",{text:fmtDT(t.updatedAt)+(t.updatedBy? " · "+t.updatedBy : "")}))));
   if(t.status==="resolved") w.append(h("section",{class:"card"}, h("div",{class:"card-h"}, h("span",{class:"num ok", text:"✓"}), h("h2",{text:"Resolved "+fmtDay(t.resolvedAt)})),
     h("p",{style:"margin:0; white-space:pre-wrap", text:t.resolution||""}),
@@ -1848,15 +1890,16 @@ function renderMbIssue(){
     t.status==="open"? h("button",{class:"btn ghost", style:"flex:1", onclick:()=>setIssue("in_progress")}, "Start working") : h("button",{class:"btn ghost", style:"flex:1", onclick:()=>setIssue("open")}, "Back to open"),
     h("button",{class:"btn go", style:"flex:1", onclick:()=>{ rv={note:"", photos:[], working:false, msg:null}; renderIssue(); }}, icon("check"), "Resolve")));
   if(canEdit){
-    if(!mbEd || mbEd.id!==t.id) mbEd={id:t.id, pending:t.pending||"", expense:t.expense===""? "" : String(t.expense), working:false, msg:null};
+    if(!mbEd || mbEd.id!==t.id) mbEd={id:t.id, pending:t.pending||"", expense:t.expense===""? "" : String(t.expense), inv:t.invoice? {url:t.invoice, name:"Invoice"} : null, invBusy:false, invMsg:null, working:false, msg:null};
     const ed=mbEd;
     w.append(h("section",{class:"card"}, h("div",{class:"card-h"}, h("h2",{text:"Pending action and expense"})),
       h("label",{class:"lab", for:"mbPend"},"Pending action"),
       h("textarea",{class:"field", id:"mbPend", placeholder:"What is still to be done", oninput:e=>{ ed.pending=e.target.value; }}, ed.pending),
       h("label",{class:"lab", for:"mbExp"},"Any expense (₹)"),
       h("input",{class:"field", id:"mbExp", type:"number", inputmode:"decimal", min:"0", value:ed.expense, oninput:e=>{ ed.expense=e.target.value; }}),
+      invoiceField(ed, ()=>{ if(page==="issue") keepScroll(renderIssue); }),
       ed.msg? h("p",{class:"err", style:"margin:12px 0 0", text:ed.msg}) : null,
-      h("button",{class:"btn ghost block", style:"margin-top:12px", disabled:ed.working||null, onclick:saveMbEdit}, ed.working? "Saving…" : "Save")));
+      h("button",{class:"btn ghost block", style:"margin-top:12px", disabled:ed.working||ed.invBusy||null, onclick:saveMbEdit}, ed.working? "Saving…" : "Save")));
   }
   $("app").replaceChildren(w);
 }
@@ -1864,13 +1907,13 @@ async function saveMbEdit(){
   const t=curIssue, ed=mbEd; if(!t||!ed) return;
   ed.working=true; ed.msg=null; renderIssue();
   try{
-    const u=await call("updateIssue", S.auth, t.id, {status:t.status, resolution:t.resolution, pending:ed.pending, expense:ed.expense});
+    const u=await call("updateIssue", S.auth, t.id, {status:t.status, resolution:t.resolution, pending:ed.pending, expense:ed.expense, invoice:ed.inv? ed.inv.url : ""});
     curIssue=u; mbEd=null; if(iss.list){ const i=iss.list.findIndex(x=>x.id===u.id); if(i>=0) iss.list[i]=u; }
     buzz(); toast("Saved"); if(page==="issue") renderIssue();
   }catch(e){ ed.working=false; ed.msg=navigator.onLine? e.message : "You're offline. Try again when you have signal."; if(page==="issue") renderIssue(); }
 }
 function openMbRaise(opts){
-  mbs={back:(opts&&opts.back)||"issues", type:"", level:"", orderId:"", date:isoDay(Date.now()), desc:"", pending:"", expense:"", working:false, msg:null};
+  mbs={back:(opts&&opts.back)||"issues", type:"", level:"", orderId:"", date:isoDay(Date.now()), desc:"", pending:"", expense:"", inv:null, invBusy:false, invMsg:null, working:false, msg:null};
   go("raise");
 }
 function renderMbRaise(){
@@ -1891,9 +1934,10 @@ function renderMbRaise(){
     h("label",{class:"lab", for:"mbPend"},"Pending action (optional)"),
     h("textarea",{class:"field", id:"mbPend", placeholder:"What is still to be done", oninput:e=>{ mbs.pending=e.target.value; }}, mbs.pending),
     h("label",{class:"lab", for:"mbExp"},"Any expense in ₹ (optional)"),
-    h("input",{class:"field", id:"mbExp", type:"number", inputmode:"decimal", min:"0", value:mbs.expense, oninput:e=>{ mbs.expense=e.target.value; }})));
+    h("input",{class:"field", id:"mbExp", type:"number", inputmode:"decimal", min:"0", value:mbs.expense, oninput:e=>{ mbs.expense=e.target.value; }}),
+    invoiceField(mbs, ()=>{ if(page==="raise") keepScroll(renderMbRaise); })));
   if(mbs.msg) w.append(h("p",{class:"err", text:mbs.msg}));
-  w.append(h("button",{class:"btn go block", style:"margin-top:4px", disabled:mbs.working||null, onclick:submitMb}, mbs.working? "Raising…" : "Raise ticket"));
+  w.append(h("button",{class:"btn go block", style:"margin-top:4px", disabled:mbs.working||mbs.invBusy||null, onclick:submitMb}, mbs.working? "Raising…" : "Raise ticket"));
   $("app").replaceChildren(w);
 }
 async function submitMb(){
@@ -1902,7 +1946,7 @@ async function submitMb(){
   if(miss.length){ mbs.msg="Add "+miss.join(", ").replace(/, ([^,]*)$/," and $1")+"."; return keepScroll(renderMbRaise); }
   mbs.working=true; mbs.msg=null; keepScroll(renderMbRaise);
   try{
-    const t=await call("raiseMegabite", S.auth, {type:mbs.type, level:mbs.level, orderId:mbs.orderId.trim(), orderDate:mbs.date, description:mbs.desc.trim(), pending:mbs.pending.trim(), expense:mbs.expense});
+    const t=await call("raiseMegabite", S.auth, {type:mbs.type, level:mbs.level, orderId:mbs.orderId.trim(), orderDate:mbs.date, description:mbs.desc.trim(), pending:mbs.pending.trim(), expense:mbs.expense, invoice:mbs.inv? mbs.inv.url : ""});
     if(iss.list) iss.list.unshift(t);
     const back=mbs.back; mbs=null; buzz(); toast("Ticket raised"); go(back); loadIssues(true);
   }catch(e){ mbs.working=false; mbs.msg=navigator.onLine? e.message : "You're offline. Raise it when you have signal; your details are kept here."; keepScroll(renderMbRaise); }
