@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612071520";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612071537";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -2591,8 +2591,7 @@ function roTransfers(w, d){
         h("button",{class:"btn small ghost", disabled:ro.saving||null, onclick:()=>roXAnswer(x,false)}, ro.saving===x.id+"n"? "Saving…" : "Reject"))))));
   const f=ro.xf;
   if(!f){
-    if(mineGive.length && (d.sendTo||[]).length) w.append(h("button",{class:"btn block ghost", style:"margin:10px 0 2px", onclick:()=>{ ro.xf={from:"", to:"", people:1, note:"", names:[]}; ro.msg=null; keepScroll(renderStaff); }},
-      icon("team"), "Give staff to another AM"));
+    // (The manual "Give staff to another AM" button was removed on 7 Dec 2026: transfers are recorded from the suggestions.)
   } else {
     const from=mineGive.find(r=>String(r.row)===String(f.from)), city=from&&from.city;
     // receiving kitchens: same city first, then the most short; never the giver's own AM
