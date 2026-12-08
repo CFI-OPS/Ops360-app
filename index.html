@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612081335";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612081348";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -751,6 +751,7 @@ function render(){
   if(isBackend() && ["audits","auditv","scorecard","dashboard"].includes(page)) page="home"; // Backend POCs work on tickets only
   if(role()==="am" && page==="audits") page="history";
   if(page==="dashboard") return isFrontend() || isLead()? renderDashboard() : renderHome();   // AM Lead: their team only
+  if(SC_SOON && ["payscore","payam","mysc","topperf"].includes(page)) page="home";   // Scorecard hidden for now
   if(page==="payscore") return isFrontend() && can("scorecard")? renderPayScore() : renderHome();   // Scorecard: Olio++ Frontend POCs only
   if(page==="payam") return isFrontend() && can("scorecard")? renderPayAm() : renderHome();
   if(page==="topperf") return isFrontend()? renderTopPerf() : renderHome();   // full ranked list: Frontend POCs only
@@ -1021,6 +1022,7 @@ function homeHero(pills){
     h("div",{class:"hero-pills"}, ...pills.filter(Boolean)));
 }
 // "Scorecard · Coming soon" on every Home (user, 3 Dec 2026). Frontend POCs with Scorecard access keep the real tile.
+const SC_SOON=true;   // 8 Dec 2026: the Scorecard is hidden for everyone (shown as "Coming soon") while the numbers are checked. Set false to show it again.
 function soonTile(){
   if(S.brand && sameBrand(S.brand,"Megabite")) return null;   // no Scorecard for Megabite
   const b=tile("trophy","Scorecard","Your performance score, KPIs and pay impact", ()=>toast("Scorecard is coming soon. You'll see your scores here."), false, "amber");
@@ -1072,7 +1074,7 @@ function renderPocHome(){
     w.append(h("p",{class:"sec-t", text:"What do you want to do?"}), h("div",{class:"tiles grid2"},
       audTile(false),
       ticketTile(),
-      can("scorecard")? nzTile(tile("trophy","Scorecard","AM pay in 10-day cycles", ()=>go("payscore"), false, "amber"), "scorecard") : soonTile(),
+      can("scorecard") && !SC_SOON? nzTile(tile("trophy","Scorecard","AM pay in 10-day cycles", ()=>go("payscore"), false, "amber"), "scorecard") : soonTile(),
       can("availability")? nzTile(tile("store","Availability", availSummary(), ()=>go("avail"), false, "mint"), "avail") : null,
       can("roster")? nzTile(tile("team","Manpower", rosterSummary(), ()=>go("staff"), false, "violet"), "staff") : null));
     if(can("availability") && (!av || (!av.loading && !av.data && !av.err))) loadAvail();
@@ -1102,7 +1104,7 @@ function renderPocHome(){
     nzTile(tile("ticket","Tickets", iss.list? plural(iss.list.filter(t=>t.status!=="resolved").length,"open ticket") : "Raise and track problems at kitchens", ()=>go("issues"), false, "amber"), "issues"),
     tile("scorecard","Audit dashboard","Your visits and average score", ()=>go("scorecard"), false, "mint"),
     can("roster")? nzTile(tile("team", isLead()? "Manpower · my team" : "Manpower", rosterSummary(), ()=>go("staff"), false, "violet"), "staff") : null,
-    (S.brand && sameBrand(S.brand,"Megabite"))? null : nzTile(tile("trophy","Scorecard","Your pay impact in ₹ and the top 3", ()=>{ ps.am=null; ps.cyc=null; go("mysc"); }, false, "amber"), "scorecard")));
+    (S.brand && sameBrand(S.brand,"Megabite"))? null : SC_SOON? soonTile() : nzTile(tile("trophy","Scorecard","Your pay impact in ₹ and the top 3", ()=>{ ps.am=null; ps.cyc=null; go("mysc"); }, false, "amber"), "scorecard")));
   if(isLead()){   // AM Lead: their team
     const team=(S.team||[]).filter(n=>n!==S.me);
     w.append(h("p",{class:"sec-t", text:"My team"+(team.length? " · "+team.join(", ") : "")}),
