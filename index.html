@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612081212";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612081236";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -706,7 +706,7 @@ setTimeout(async function(){
 /* ---------- app frame: app bar, bottom tabs ---------- */
 // Designations: "am" (Area Manager), "frontend" (Frontend POC: ops heads, see everything), "backend" (Backend POC: tickets only).
 // "rm" (Restaurant Manager): one outlet of one brand (e.g. Megabite). Frontend POCs cover every brand.
-const ROLE_LABEL = {am:"Area Manager", lead:"AM Lead", rm:"Restaurant Manager", frontend:"Frontend POC", backend:"Backend POC"};
+const ROLE_LABEL = {am:"AM", lead:"AM Lead", rm:"Restaurant Manager", frontend:"Frontend POC", backend:"Backend POC"};
 // AM Lead: an Area Manager (own audits) who also sees their team's audits, tickets and dashboard (Lead column, Logins tab).
 function isLead(){ return !!S.auth && role()==="lead"; }
 function role(){ const r=S.auth&&S.auth.role; return r==="central"? "backend" : (r||"am"); }
@@ -1040,7 +1040,7 @@ function audTile(primary){
   const al=aud.list? audAlerts() : null, bits=[];
   if(al && al.news.length) bits.push(plural(al.news.length,"new audit"));
   if(al && al.live.length) bits.push(al.live.length+" on site now");
-  const el=tile("visit", isLead()? "Team audits" : "Audits", bits.length? bits.join(" · ") : "Numbers, area managers and every report", ()=>{ dash.tab="overview"; go("dashboard"); }, primary, primary? null : "mint");
+  const el=tile("visit", isLead()? "Team audits" : "Audits", bits.length? bits.join(" · ") : "Numbers, AMs and every report", ()=>{ dash.tab="overview"; go("dashboard"); }, primary, primary? null : "mint");
   if(al && al.news.length) el.querySelector(".tile-ic").append(h("span",{class:"badge", text:al.news.length>9?"9+":String(al.news.length)}));
   return nzTile(el, "dashboard");
 }
@@ -1058,7 +1058,7 @@ function renderPocHome(){
     w.append(h("p",{class:"sec-t", text:"What do you want to do?"}), h("div",{class:"tiles grid2"},
       audTile(false),
       ticketTile(),
-      can("scorecard")? nzTile(tile("trophy","Scorecard","Area manager pay in 10-day cycles", ()=>go("payscore"), false, "amber"), "scorecard") : soonTile(),
+      can("scorecard")? nzTile(tile("trophy","Scorecard","AM pay in 10-day cycles", ()=>go("payscore"), false, "amber"), "scorecard") : soonTile(),
       can("availability")? nzTile(tile("store","Availability", availSummary(), ()=>go("avail"), false, "mint"), "avail") : null,
       can("roster")? nzTile(tile("team","Manpower", rosterSummary(), ()=>go("staff"), false, "violet"), "staff") : null));
     if(can("availability") && (!av || (!av.loading && !av.data && !av.err))) loadAvail();
@@ -1078,7 +1078,7 @@ function renderPocHome(){
   if(isPoc()) return renderPocHome();
   const w=h("div",{class:"wrap slide"});
   // Greeting and brand only: audit numbers live in the Audit dashboard (asked for on 3 Dec 2026).
-  w.append(homeHero([h("span",{class:"hp", text:ROLE_LABEL[role()]||"Area Manager"}),
+  w.append(homeHero([h("span",{class:"hp", text:ROLE_LABEL[role()]||"AM"}),
     h("span",{class:"hp soft", text:S.brand||"—"})]));
   const ic=installCard(renderHome); if(ic) w.append(ic);
   if(can("roster")){ if(!ro || (!ro.loading && !ro.data && !ro.err)) loadRoster(); }   // manpower not updated for 3+ days
@@ -1275,7 +1275,7 @@ function renderDashboard(){
   const acts=h("div",{class:"phead-acts"},
     h("button",{class:"btn small ghost bell"+(dash.ntf?" on":""), "aria-label":"Notifications"+(nb?" ("+nb+")":""), "aria-expanded":String(!!dash.ntf), onclick:()=>{ dash.ntf=!dash.ntf; if(dash.ntf){ nzNew=new Set(nzUnread("dashboard").map(nzSig)); nzMarkRead("dashboard"); } keepScroll(renderDashboard); }}, icon("bell"), nb? h("span",{class:"badge", text:nb>9?"9+":String(nb)}) : null),
     h("button",{class:"btn small ghost", "aria-label":"Refresh", onclick:()=>{ dash.data=null; loadDash(true); loadAudits(true); renderDashboard(); }}, icon("refresh")));
-  w.append(pageHead(isLead()? "Team audits" : "Audits", "Audit numbers, area managers and every report in one place.", acts));
+  w.append(pageHead(isLead()? "Team audits" : "Audits", "Audit numbers, AMs and every report in one place.", acts));
   if(dash.ntf) w.append(ntfPanel(al, nzd));
   // Filters: period and brand
   const mine=S.brand && S.brand!=="All"? S.brand : "";
@@ -1286,7 +1286,7 @@ function renderDashboard(){
   // Layers
   const [p0,p1]=periodRange(dash.period), inPer=v=>{ const t=v.checkInAt||0; return t>=p0 && t<p1; };
   const plist=audScope().filter(inPer);
-  w.append(h("div",{class:"seg seg-ic", role:"tablist"}, ...[["overview","Overview","scorecard"],["ams","Area managers","team"],["audits","Audits","visit"]].map(([k,l,ic])=>
+  w.append(h("div",{class:"seg seg-ic", role:"tablist"}, ...[["overview","Overview","scorecard"],["ams","AMs","team"],["audits","Audits","visit"]].map(([k,l,ic])=>
     h("button",{role:"tab", "aria-selected":String(dash.tab===k), onclick:()=>{ dashTab(k); renderDashboard(); window.scrollTo(0,0); }}, icon(ic), h("span",{text:l+(k==="audits"&&aud.list? " · "+plist.length : "")})))));
   if(dash.tab==="audits"){ dashAudits(w, plist); $("app").replaceChildren(w); return; }
   if(dash.err){ w.append(h("p",{class:"err", style:"margin-top:12px", text:dash.err})); $("app").replaceChildren(w); return; }
@@ -1322,7 +1322,7 @@ function renderDashboard(){
     h("i",{style:"height:"+(t.avg==null?2:Math.max(6,t.avg))+"%; background:"+(t.avg==null?"var(--line)": t.avg>=85?"var(--pass)": t.avg>=70?"#E0A100":"var(--fail)")}),
     h("span",{text:(t.label? t.label+" · " : "")+new Date(t.from).toLocaleDateString("en-IN",{day:"numeric", month:"short"})}))));
   w.append(h("section",{class:"card"}, h("h3",{text:"Average score · last 4 cycles"}), tr, h("p",{class:"tiny muted", style:"margin:6px 0 0", text:"Each bar is a pay cycle (26–5, 6–15, 16–25). Green 85+, amber 70–84, red under 70."})));
-  w.append(h("p",{class:"tiny muted", style:"text-align:center", text:"Updated "+fmtT(dash.at)+" · target "+(d.perCycle||7)+" audits per area manager per cycle"}));
+  w.append(h("p",{class:"tiny muted", style:"text-align:center", text:"Updated "+fmtT(dash.at)+" · target "+(d.perCycle||7)+" audits per AM per cycle"}));
   $("app").replaceChildren(w);
 }
 function dashAms(w, d, openAm){
@@ -1330,10 +1330,10 @@ function dashAms(w, d, openAm){
   const list=d.ams.slice().sort(sort==="score"? (a,b)=>(a.score==null?999:a.score)-(b.score==null?999:b.score) : sort==="name"? (a,b)=>a.name.localeCompare(b.name) : (a,b)=>a.audits-b.audits);
   w.append(h("div",{class:"fbar"}, pick("Sort by", sort, [["fewest","Fewest audits first"],["score","Lowest score first"],["name","Name A–Z"]], v=>{ dash.amSort=v; keepScroll(renderDashboard); })));
   const behind=d.ams.filter(x=>x.audits<d.expected).length;
-  w.append(sumRow([[String(d.ams.length), "area managers", "blue"], [String(behind), "behind target", behind?"amber":"green"], [String(d.target), "target each", ""]]));
-  const am=h("section",{class:"card"}, h("div",{class:"card-h", style:"margin-bottom:4px; justify-content:space-between"}, h("h2",{text:"Area managers"}),
+  w.append(sumRow([[String(d.ams.length), "AMs", "blue"], [String(behind), "behind target", behind?"amber":"green"], [String(d.target), "target each", ""]]));
+  const am=h("section",{class:"card"}, h("div",{class:"card-h", style:"margin-bottom:4px; justify-content:space-between"}, h("h2",{text:"AMs"}),
     h("span",{class:"tiny muted", text:d.expected+" due by now"})));
-  if(!list.length) am.append(h("p",{class:"small muted", text:"No active area managers for this brand."}));
+  if(!list.length) am.append(h("p",{class:"small muted", text:"No active AMs for this brand."}));
   list.forEach(x=>{
     const f=Math.min(1, d.target? x.audits/d.target : 0), col= x.audits>=d.expected? "var(--pass)" : x.audits>0? "#E0A100" : "var(--fail)";
     const idle=!x.last || x.last < Date.now()-10*86400000;
@@ -1351,10 +1351,10 @@ function dashAudits(w, plist){
   const q=aud.q.trim().toLowerCase(), seen=dash.prevSeen||audSeen();
   const groups={all:x=>true, submitted:x=>x.status==="submitted", live:onSiteNow, flagged:x=>x.status==="submitted"&&(x.flags||(x.score!==""&&+x.score<80))};
   const ams=[...new Set(plist.map(v=>v.am))].sort(), cities=[...new Set(plist.map(v=>v.city).filter(Boolean))].sort();
-  w.append(h("input",{class:"field", type:"search", style:"margin-top:12px", value:aud.q, placeholder:"Search kitchen, area manager or city", oninput:e=>{ aud.q=e.target.value; keepScroll(renderDashboard); const f=document.querySelector('input[type=search]'); if(f){ f.focus(); f.setSelectionRange(f.value.length,f.value.length); } }}));
+  w.append(h("input",{class:"field", type:"search", style:"margin-top:12px", value:aud.q, placeholder:"Search kitchen, AM or city", oninput:e=>{ aud.q=e.target.value; keepScroll(renderDashboard); const f=document.querySelector('input[type=search]'); if(f){ f.focus(); f.setSelectionRange(f.value.length,f.value.length); } }}));
   w.append(h("div",{class:"fbar three"},
     pick("Status", aud.filter, [["all","All"],["submitted","Done"],["live","On site now"],["flagged","Needs attention"]], v=>{ aud.filter=v; keepScroll(renderDashboard); }),
-    pick("Area manager", aud.am||"", [["","Everyone"]].concat(ams.map(n=>[n,n])), v=>{ aud.am=v; keepScroll(renderDashboard); }),
+    pick("AM", aud.am||"", [["","Everyone"]].concat(ams.map(n=>[n,n])), v=>{ aud.am=v; keepScroll(renderDashboard); }),
     pick("City", aud.city||"", [["","All cities"]].concat(cities.map(c=>[c,c])), v=>{ aud.city=v; keepScroll(renderDashboard); })));
   const rows=plist.filter(groups[aud.filter]).filter(v=>(!aud.am || v.am===aud.am) && (!aud.city || v.city===aud.city) && (!q || (v.am+" "+v.kitchen+" "+v.city+" "+(v.stack||"")).toLowerCase().includes(q)));
   const any=aud.filter!=="all"||aud.am||aud.city||q;
@@ -1398,7 +1398,7 @@ function cycleChips(d, am, onpick){
 function renderPayScore(){
   loadPay(false);
   const d=ps.data, w=h("div",{class:"wrap slide"});
-  w.append(pageHead("Scorecard", "Each area manager's Ops360 variable: pay above or below in-hand, worked out every 10 days.",
+  w.append(pageHead("Scorecard", "Each AM's Ops360 variable: pay above or below in-hand, worked out every 10 days.",
     h("button",{class:"btn small ghost", "aria-label":"Refresh", disabled:ps.loading||null, onclick:()=>{ loadPay(true, true); toast("Updating the Scorecard with the latest numbers…"); renderPayScore(); }}, icon("refresh"))));
   nzBell(w,"scorecard",renderPayScore);
   if(d) w.append(h("div",{class:"chips scroll", style:"margin-top:10px", role:"radiogroup", "aria-label":"Pay month"}, ...d.months.map(m=>
@@ -1420,7 +1420,7 @@ function renderPayScore(){
   if(notes.length && !d.sample) w.append(h("div",{class:"info", style:"margin-top:12px"}, h("b",{text:"Data status"}),
     ...notes.map(c=>h("p",{class:"small", style:"margin:4px 0 0", text:"C"+c.n+": "+[gapText(c)? "waiting for "+gapText(c)+(c.status==="waiting"?" (locks once it arrives)":"") : "",
       c.closedDays? c.closedDays+" closed outlet-day"+(c.closedDays===1?"":"s")+" skipped" : ""].filter(Boolean).join(" · ")}))));
-  const list=h("section",{class:"card"}, h("div",{class:"card-h", style:"margin-bottom:2px; justify-content:space-between"}, h("h2",{text:"Area managers"}), h("span",{class:"tiny muted", text:"lowest first"})));
+  const list=h("section",{class:"card"}, h("div",{class:"card-h", style:"margin-bottom:2px; justify-content:space-between"}, h("h2",{text:"AMs"}), h("span",{class:"tiny muted", text:"lowest first"})));
   d.ams.forEach(a=>{
     const cyc=a.cycles.map((c,i)=>"C"+(i+1)+" "+(c.assumed? "—" : pctS(c.impact))).join(" · ");
     list.append(h("button",{class:"payrow", onclick:()=>{ ps.am=a.payName; ps.cyc=null; go("payam"); }},
@@ -2394,7 +2394,7 @@ function renderAuditView(){
       d.dist!==""&&d.dist!=null? h("span",{class:"pill", text:fmtDist(+d.dist)+" from kitchen at check-in"}) : null) : null));
   if(curAud.err) w.append(h("p",{class:"err", text:curAud.err}));
   else if(!d) w.append(h("p",{class:"empty", text:"Loading answers…"}));
-  else if(!d.checks.length) w.append(h("p",{class:"empty", text: done? "No answers were recorded for this audit." : "Answers appear here once the area manager checks out."}));
+  else if(!d.checks.length) w.append(h("p",{class:"empty", text: done? "No answers were recorded for this audit." : "Answers appear here once the AM checks out."}));
   else {
     // AI photo check (Frontend POCs and AM Leads only: the server sends it only to them)
     const ai=d.ai, aiBy={};
@@ -2625,7 +2625,7 @@ function renderStaff(){
     return h("div",{style:"flex:1; min-width:0"}, h("label",{class:"lab", for:id, text:label}),
       h("select",{class:"field", id:id, onchange:e=>{ ro[k]=e.target.value; ro.open=null; renderStaff(); }},
         h("option",{value:""}, "All ("+o.length+")"), ...o.map(([v,n])=>h("option",{value:v, selected:ro[k]===v||null}, v+" ("+n+")")))); };
-  const row2=[fsel("zone","roZone","Zone"), fsel("city","roCity","City"), fsel("am","roAm","Area manager")].filter(Boolean);
+  const row2=[fsel("zone","roZone","Zone"), fsel("city","roCity","City"), fsel("am","roAm","AM")].filter(Boolean);
   if(hasOff) row2.push(h("div",{style:"flex:1; min-width:0"}, h("label",{class:"lab", for:"roStat", text:"Status"}),
     h("select",{class:"field", id:"roStat", onchange:e=>{ ro.stat=e.target.value; ro.open=null; renderStaff(); }},
       ...[["","All"],["live","Live"],["off","Not live"]].map(([v,l])=>h("option",{value:v, selected:(ro.stat||"")===v||null}, l)))));
@@ -2854,7 +2854,7 @@ function renderProfile(){
     isOutletRole()? h("section",{class:"card"}, h("h3",{text:"Your access"}),
       h("p",{class:"small muted", style:"margin:6px 0 0", text: role()==="rm"? (S.brand||"")+" · "+(S.outlet||"your outlet")+". You check which items are not live, twice a day (11 AM and 6 PM)." : "Every "+(S.brand||"")+" outlet: availability checks and items not live."}))
     : isPoc()? h("section",{class:"card"}, h("h3",{text:"Your access"}),
-      h("p",{class:"small muted", style:"margin:6px 0 0", text: isFrontend()? "You can see every area manager's audits (numbers, people and reports in Audits), the Scorecard and all tickets, and update any ticket. Your name is recorded on each update." : "You can see every ticket raised by area managers and update or resolve any of them. Your name is recorded on each update."}))
+      h("p",{class:"small muted", style:"margin:6px 0 0", text: isFrontend()? "You can see every AM's audits (numbers, people and reports in Audits), the Scorecard and all tickets, and update any ticket. Your name is recorded on each update." : "You can see every ticket raised by AMs and update or resolve any of them. Your name is recorded on each update."}))
     : h("section",{class:"card"}, h("label",{class:"lab", for:"pfBrand"},"Brand"),
       brandSelect("pfBrand", S.brand, e=>{ if(!e.target.value) return; S.brand=e.target.value; if(!S.visit) applyQuestions(); S.remember=Object.assign({}, S.remember, {brand:S.brand}); st=null; save(); tick(); toast("Brand changed to "+S.brand); }),
       h("p",{class:"tiny muted", style:"margin:8px 0 0", text:"Reporting and Audit shows this brand's kitchens first. An audit already in progress keeps its kitchen."})),
