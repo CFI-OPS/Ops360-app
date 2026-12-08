@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612081317";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612081333";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -43,7 +43,7 @@ h3{font-size:16px; margin:0; font-weight:700}
 .muted{color:var(--ink-2)} .small{font-size:14px} .tiny{font-size:12px}
 .wrap{max-width:640px; margin:0 auto; padding:14px 14px calc(var(--tabH) + 40px)}
 .slide{animation:slideIn .28s ease both}
-@keyframes slideIn{from{opacity:0; transform:translateX(14px)} to{opacity:1; transform:none}}
+@keyframes slideIn{from{opacity:0; transform:translateY(8px)} to{opacity:1; transform:none}}   /* up, not sideways: a sideways slide made the page wobble left-right on phones */
 
 /* App bar */
 .appbar{position:sticky; top:0; z-index:10; background:var(--panel); box-shadow:0 1px 0 var(--line); padding-top:env(safe-area-inset-top,0px)}
@@ -290,7 +290,7 @@ body{background:linear-gradient(180deg,#E8F4F2 0,var(--bg) 280px) no-repeat, var
 .sumrow{display:grid; grid-template-columns:repeat(auto-fit,minmax(0,1fr)); gap:10px; margin-top:14px}
 .sum{background:var(--panel); border:1px solid rgba(225,233,232,.8); border-radius:16px; box-shadow:var(--shadow); padding:12px 12px 10px; text-align:left; color:var(--ink); font:inherit; min-width:0}
 .sum b{display:block; font-size:26px; font-weight:780; line-height:1.1; font-variant-numeric:tabular-nums}
-.sum span{display:block; font-size:12px; font-weight:600; color:var(--ink-2); margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.sum span{display:block; font-size:12.5px; font-weight:600; color:var(--ink-2); margin-top:3px; line-height:1.3; overflow-wrap:anywhere}
 .sum.blue b{color:var(--blue-deep)} .sum.red b{color:var(--fail)} .sum.amber b{color:#B7791F} .sum.green b{color:var(--pass)} .sum.violet b{color:#6941C6}
 .sum.on{border-color:var(--blue); box-shadow:0 0 0 3px rgba(47,111,222,.12)}
 .sum.green.on{border-color:var(--pass); box-shadow:0 0 0 3px rgba(31,157,85,.14)}
@@ -385,18 +385,32 @@ select.field[disabled]{opacity:.75}
 @keyframes up{from{opacity:0; transform:translateY(10px)} to{opacity:1; transform:none}}
 .net{display:none; background:#FFF4D6; color:#6B4E00; font-size:13px; font-weight:600; text-align:center; padding:6px 12px}
 .net.on{display:block}
+/* Phones (most people use the app on one): nothing is cut off, two columns at most, big tap targets */
+html{-webkit-text-size-adjust:100%; text-size-adjust:100%}
+body{overflow-x:hidden; overflow-x:clip}
+button,.tile,.sum,.chip,.tab{touch-action:manipulation; -webkit-tap-highlight-color:transparent}
+.twocol{display:grid; grid-template-columns:1fr 1fr; gap:10px; align-items:start}
+@media (max-width:560px){ .twocol{grid-template-columns:1fr} }
+@media (max-width:480px){
+  .fbar.three{grid-template-columns:1fr 1fr}
+  .fbar.three > .pick:last-child:nth-child(odd){grid-column:1 / -1}
+  .sumrow{gap:8px} .sum{padding:11px 11px 10px} .sum b{font-size:24px}
+  .phead-t h1{font-size:22px}
+  .pick .field{font-size:16px}   /* 16px: iPhones zoom in on smaller text in a drop-down */
+  .btn.small{min-height:40px}
+}
 @media (prefers-reduced-motion: reduce){*{transition:none!important; animation:none!important}}
 /* Dashboard (Frontend POCs) */
 .att{display:flex; align-items:center; gap:10px; width:100%; text-align:left; border:0; background:var(--soft); border-radius:12px; padding:10px 12px; margin-top:8px; color:var(--ink); border-left:4px solid #E0A100}
 .att.red{border-left-color:var(--fail); background:var(--fail-bg)}
-.att div{flex:1; min-width:0} .att b{display:block; font-size:14px} .att span{display:block; font-size:12px; color:var(--ink-2); overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.att div{flex:1; min-width:0} .att b{display:block; font-size:14px} .att span{display:block; font-size:12px; color:var(--ink-2); overflow-wrap:anywhere}
 .att .ico{width:18px; height:18px; color:var(--ink-3); flex:none}
 .kpis{display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-top:12px}
 .kpis>*{background:var(--panel); border-radius:12px; box-shadow:var(--shadow); padding:10px; border:0; text-align:left; color:inherit; font:inherit}
 .kpis b{display:block; font-size:20px; font-weight:750; font-variant-numeric:tabular-nums} .kpis b small{font-size:12px; color:var(--ink-2); font-weight:600}
 .kpis span{display:block; font-size:11px; color:var(--ink-2)} .kpis em{display:block; font-style:normal; font-size:11px; margin-top:2px}
 .amrow{display:grid; grid-template-columns:minmax(0,1fr) 84px 48px; align-items:center; gap:10px; width:100%; text-align:left; border:0; border-top:1px solid var(--line); background:none; padding:10px 2px; color:var(--ink)}
-.amrow b{font-size:14px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap} .amrow small{display:block; font-size:11px; color:var(--ink-2)}
+.amrow b{font-size:14px; overflow-wrap:anywhere} .amrow small{display:block; font-size:11px; color:var(--ink-2)}
 .meter{height:7px; border-radius:4px; background:var(--na-bg); overflow:hidden} .meter i{display:block; height:100%; border-radius:4px}
 .trend{display:flex; align-items:flex-end; gap:12px; height:90px; margin-top:8px}
 .trend div{flex:1; display:flex; flex-direction:column; justify-content:flex-end; align-items:center; height:100%; gap:4px; font-size:11px; color:var(--ink-2)}
@@ -2622,14 +2636,10 @@ function renderStaff(){
   for(let n=0;n<3;n++) ["zone","city","am"].forEach(k=>{ if(ro[k] && !fopts(k).some(([v])=>v===ro[k])) ro[k]=""; });   // drop a choice that no longer fits
   const hasOff=d.rows.some(r=>!r.live); if(!hasOff && ro.stat==="off") ro.stat="";
   const fsel=(k,id,label)=>{ if(new Set(d.rows.map(r=>FK[k](r)).filter(Boolean)).size<=1) return null; const o=fopts(k);
-    return h("div",{style:"flex:1; min-width:0"}, h("label",{class:"lab", for:id, text:label}),
-      h("select",{class:"field", id:id, onchange:e=>{ ro[k]=e.target.value; ro.open=null; renderStaff(); }},
-        h("option",{value:""}, "All ("+o.length+")"), ...o.map(([v,n])=>h("option",{value:v, selected:ro[k]===v||null}, v+" ("+n+")")))); };
+    return pick(label, ro[k]||"", [["","All ("+o.length+")"]].concat(o.map(([v,n])=>[v, v+" ("+n+")"])), v=>{ ro[k]=v; ro.open=null; renderStaff(); }); };
   const row2=[fsel("zone","roZone","Zone"), fsel("city","roCity","City"), fsel("am","roAm","AM")].filter(Boolean);
-  if(hasOff) row2.push(h("div",{style:"flex:1; min-width:0"}, h("label",{class:"lab", for:"roStat", text:"Status"}),
-    h("select",{class:"field", id:"roStat", onchange:e=>{ ro.stat=e.target.value; ro.open=null; renderStaff(); }},
-      ...[["","All"],["live","Live"],["off","Not live"]].map(([v,l])=>h("option",{value:v, selected:(ro.stat||"")===v||null}, l)))));
-  if(row2.length) w.append(h("div",{style:"display:flex; gap:8px; margin-top:12px"}, ...row2));
+  if(hasOff) row2.push(pick("Status", ro.stat||"", [["","All"],["live","Live"],["off","Not live"]], v=>{ ro.stat=v; ro.open=null; renderStaff(); }));
+  if(row2.length) w.append(h("div",{class:"fbar"+(row2.length===3?" three":"")}, ...row2));
   const base=d.rows.filter(r=>fits(r,""));
   const s=roStats(base);
   const setF=k=>()=>{ ro.filter= ro.filter===k? "all" : k; renderStaff(); };
@@ -2750,7 +2760,7 @@ function roSuggest(w, d){
     ...(list.length? (ro[key]? list : list.slice(0,3)).map(item) : [h("p",{class:"tiny muted", style:"margin:6px 0 0", text:"Nothing to suggest"})]),
     list.length>3? h("button",{class:"btn small ghost block", style:"margin-top:6px", onclick:()=>{ ro[key]=!ro[key]; keepScroll(renderStaff); }}, ro[key]? "Fewer" : "All "+list.length) : null);
   w.append(h("h3",{style:"margin:16px 2px 6px", text:"Suggested transfers"}),
-    h("div",{style:"display:grid; grid-template-columns:1fr 1fr; gap:10px; align-items:start"},
+    h("div",{class:"twocol"},
       col("Within team", "Same AM, same city · no pay change", ins, "", "allTr"),
       col(amView && ext.length && !ext.some(gives)? "From other AMs" : "Between AMs", extSub||"Nothing to suggest", ext, ext.length? "border:2px solid var(--pass)" : "", "allTrX")));
 }
