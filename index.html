@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612081837";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612081902";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -301,6 +301,8 @@ body{background:linear-gradient(180deg,#E8F4F2 0,var(--bg) 280px) no-repeat, var
 .kpi .kv{font-size:23px; font-weight:780; line-height:1.1; font-variant-numeric:tabular-nums}
 .kpi .kd{font-size:12px; font-weight:650; color:var(--ink-3)}
 .kd.good{color:var(--pass)} .kd.bad{color:var(--fail)}
+.kpi .kp{font-size:11.5px; color:var(--ink-2); line-height:1.3; min-height:15px}
+.kv.t-ok{color:var(--pass)} .kv.t-warn{color:#B7791F} .kv.t-bad{color:var(--fail)}
 .kpi svg{width:100%; height:26px; margin-top:4px}
 .mchart svg{width:100%; height:auto; display:block}
 .mleg{display:flex; gap:14px; flex-wrap:wrap; font-size:12px; color:var(--ink-2); margin-top:6px}
@@ -774,6 +776,7 @@ function render(){
   if(!S.auth) return renderLogin();
   if(page==="mbrep") return can("mbReports")? renderMbr() : (page="home", renderHome());   // Megabite Reports
   if(isOutletRole()){ if(page==="avail") return renderAvail(); if(page==="profile") return renderProfile(); if(page==="issues") return renderIssues(); if(page==="issue") return renderIssue(); if(page==="raise") return renderMbRaise(); page="home"; return renderOutletHome(); }   // Availability and Megabite tickets
+  if(page==="avrep") return isFrontend() && can("availability")? renderAvRep() : (page="home", renderHome());   // Availability report: Frontend POCs
   if(page==="avail") return isFrontend() && can("availability")? renderAvail() : (page="home", renderHome());   // their brand's availability: Frontend POCs
   if(isPoc() && ["visit","history","done"].includes(page)) page="home";        // Reporting and Audit is done by AMs only
   if(isBackend() && ["audits","auditv","scorecard","dashboard"].includes(page)) page="home"; // Backend POCs work on tickets only
@@ -1105,9 +1108,10 @@ function renderPocHome(){
       can("scorecard") && !SC_SOON? nzTile(tile("trophy","Scorecard","AM pay in 10-day cycles", ()=>go("payscore"), false, "amber"), "scorecard") : soonTile(),
       can("availability")? nzTile(tile("store","Availability", availSummary(), ()=>go("avail"), false, "mint"), "avail") : null,
       can("roster")? nzTile(tile("team","Manpower", rosterSummary(), ()=>go("staff"), false, "violet"), "staff") : null,
-      can("mbReports")? tile("scorecard","Reports", mbrSummary(), ()=>go("mbrep"), false, "violet") : null));
+      can("mbReports")? nzTile(tile("scorecard","Reports", mbrSummary(), ()=>go("mbrep"), false, "violet"),"mbrep") : null));
     if(can("availability") && (!av || (!av.loading && !av.data && !av.err))) loadAvail();
     if(can("roster") && (!ro || (!ro.loading && !ro.data && !ro.err))) loadRoster();
+    if(can("mbReports") && navigator.onLine) loadMbr(false);   // the Reports tile shows last 7 days' orders
   } else {
     hero.append(h("div",{class:"wk-stats", style:"grid-template-columns:repeat(3,1fr)"},
       statBox(n(iss.list,open),"open"), statBox(n(iss.list,late),"overdue", late.length?"late-txt":""), statBox(n(iss.list,high),"high priority")));
@@ -1212,7 +1216,7 @@ function nzMarkRead(go,brand){ try{ const m=nzReadMap(), now=Date.now();
   nzList().filter(x=>x.go===go && nzBrandOk(x,brand)).forEach(x=>{ m[nzSig(x)]=now; }); localStorage.setItem(NZ_READ, JSON.stringify(m)); }catch(e){} }
 // Colour by urgency: red = act now, amber = falling behind, blue = for your information, green = good news.
 const NZ_SEV={t_over:"red", t_raised_over:"red", t_high:"red", t_stale:"amber", ai_low:"red", no_audit:"red", behind:"amber", unvisited:"amber", short_long:"amber", mp_stale:"amber", "xf:wait":"amber", av:"amber",
-  t_assigned:"blue", t_new:"blue", "xf:idea":"blue", t_resolved:"green", top:"green", "xf:ans":"green"};
+  t_assigned:"blue", t_new:"blue", "xf:idea":"blue", t_resolved:"green", top:"green", rep_target:"amber", "xf:ans":"green"};
 const NZ_ICON={red:"alert", amber:"alert", blue:"bell", green:"check"};
 function nzSev(x){ const k=String(x.id||"").split(":")[0]; return NZ_SEV[k] || NZ_SEV[String(x.id||"").slice(0,6)] || (k==="av"? "amber" : "blue"); }
 const nzSevOrder={red:0, amber:1, blue:2, green:3};
@@ -2520,7 +2524,7 @@ function renderOutletHome(){
   const openTk=(iss.list||[]).filter(t=>t.status!=="resolved").length;
   w.append(h("div",{class:"tiles grid2"}, nzTile(tile("store", rm? "Availability check" : "Availability", sub, ()=>go("avail"), true), "avail"),
     rm? nzTile(tile("ticket","Tickets", iss.list? (openTk? plural(openTk,"open ticket") : "Raise a problem with an order") : "Loading…", ()=>{ iss.filter="open"; iss.type=""; iss.late=false; go("issues"); }, false, "amber"), "issues") : soonTile(),
-    can("mbReports")? tile("scorecard","Reports", mbrSummary(), ()=>go("mbrep"), false, "violet") : null));   // Restaurant Managers: once MBR_RM_ON is true on the server
+    can("mbReports")? nzTile(tile("scorecard","Reports", mbrSummary(), ()=>go("mbrep"), false, "violet"),"mbrep") : null));   // Restaurant Managers see their own outlet (simpler view)
   if(rm && navigator.onLine && !iss.list) loadIssues(false);
   if(d && !rm){
     const todo=d.outlets.filter(x=>!x.sub || x.stillOff.length);
@@ -2528,6 +2532,202 @@ function renderOutletHome(){
       ...todo.slice(0,8).map(x=>h("button",{class:"mini", onclick:()=>go("avail")}, h("b",{text:x.outlet+(x.rms.length? " · "+x.rms.join(", ") : "")}),
         h("span",{class:"late-txt", text: !x.sub? "Not checked yet · "+plural(x.items.length,"item")+" not live" : plural(x.stillOff.length,"item")+" marked live, still off"})))));
   }
+  $("app").replaceChildren(w);
+}
+/* ---------- Megabite Reports (8 Dec 2026, MbReports.gs): own-website orders from UrbanPiper (kitchen) and uEngage Flash (delivery).
+   Yesterday / last 7 days / month to date with comparisons, 7- and 28-day moving figures, partners, busy hours, what changed. ---------- */
+let mbr={data:null, loading:false, err:null, outlet:"All", per:"week", metric:"o2d", at:0};
+function loadMbr(force){
+  if(mbr.loading) return;
+  if(!force && mbr.data && mbr.data.outlet===mbr.outlet && Date.now()-mbr.at<600000) return;
+  if(!force && mbr.err && Date.now()-(mbr.errAt||0)<120000) return;   // after a failure, wait before asking again (Home redraws often)
+  if(!mbr.data){ const c=cacheGet("mbr"); if(c && c.outlet===mbr.outlet) mbr.data=c; }
+  mbr.loading=true; mbr.err=null;
+  call("mbReports", S.auth, mbr.outlet).then(d=>{ mbr.data=d; mbr.at=Date.now(); mbr.outlet=d.outlet; cacheSet("mbr", d); })
+    .catch(e=>{ mbr.errAt=Date.now(); mbr.err= navigator.onLine? e.message : "You're offline. Reports show when you have signal."; })
+    .finally(()=>{ mbr.loading=false; if(page==="mbrep") keepScroll(renderMbr); else if(page==="home" && S.auth && !S.visit) keepScroll(renderHome); });
+}
+function mbrSummary(){
+  const d=mbr.data; if(!d||!d.r) return "Orders, KPT, delivery times and trends";
+  const w=d.r.periods.week.cur, f=d.metrics.find(m=>m.k==="o2d");
+  return w.orders+" orders in 7 days · "+mbrFmt(f,w.o2d)+" to deliver";
+}
+function mbrFmt(m,v){
+  if(v==null||!isFinite(v)) return "—";
+  if(m.u==="₹") return "₹"+Math.round(v).toLocaleString("en-IN");
+  if(m.u==="%") return (v<10&&v>0? v.toFixed(1) : Math.round(v))+"%";
+  if(m.u==="min") return (v<10? v.toFixed(1) : Math.round(v))+" min";
+  return Math.round(v).toLocaleString("en-IN");
+}
+/** Change against the comparison period: "▲ 12%" (or points for % figures), green when it moved the good way. */
+function mbrDelta(m,cur,prev){
+  if(cur==null||prev==null) return {t:"no earlier data", c:""};
+  const diff=cur-prev; if(Math.abs(diff)<1e-9) return {t:"no change", c:""};
+  const better=(diff<0)===(m.good==="down"), arrow=diff>0? "▲ " : "▼ ";
+  const t= m.u==="%"? arrow+Math.abs(diff).toFixed(1)+" pts" : prev? arrow+Math.round(Math.abs(diff)/Math.abs(prev)*100)+"%" : arrow+mbrFmt(m,Math.abs(diff));
+  return {t:t, c: better? "good" : "bad"};
+}
+const SVGNS="http://www.w3.org/2000/svg";
+function svgEl(tag, attrs, ...kids){ const e=document.createElementNS(SVGNS,tag); for(const k in attrs||{}) if(attrs[k]!=null) e.setAttribute(k,attrs[k]); kids.flat().forEach(c=>c&&e.append(c)); return e; }
+/** A small line for a KPI card: the 7-day moving figure over the last 28 days. */
+function mbrSpark(vals){
+  const v=vals.slice(-28), pts=v.map((y,i)=>[i,y]).filter(p=>p[1]!=null);
+  const s=svgEl("svg",{viewBox:"0 0 100 26", preserveAspectRatio:"none", "aria-hidden":"true"});
+  if(pts.length<2) return s;
+  const lo=Math.min(...pts.map(p=>p[1])), hi=Math.max(...pts.map(p=>p[1])), rg=hi-lo||1;
+  const d=pts.map((p,i)=>(i?"L":"M")+(p[0]/(v.length-1)*100).toFixed(1)+","+(23-(p[1]-lo)/rg*20).toFixed(1)).join(" ");
+  s.append(svgEl("path",{d:d, fill:"none", stroke:"#2F6FDE", "stroke-width":"1.6", "vector-effect":"non-scaling-stroke"}));
+  return s;
+}
+/** The trend chart: each day (dots), the 7-day moving figure (blue) and the 28-day one (teal, dashed). */
+function mbrChart(m, days, s){
+  const W=340, H=170, L=34, R=8, T=10, B=24, n=days.length;
+  const all=[].concat(s.d,s.ma7,s.ma28).filter(x=>x!=null&&isFinite(x));
+  const svg=svgEl("svg",{viewBox:"0 0 "+W+" "+H, role:"img", "aria-label":m.l+" trend, last 60 days"});
+  if(!all.length){ svg.append(svgEl("text",{x:W/2, y:H/2, "text-anchor":"middle", "font-size":"12", fill:"#8A94A3"}, document.createTextNode("No data yet"))); return svg; }
+  let lo=Math.min(...all), hi=Math.max(...all); if(m.u!=="₹"||lo>0) lo=Math.min(lo,0); if(hi===lo) hi=lo+1;
+  const x=i=>L+i/(n-1)*(W-L-R), y=v=>T+(1-(v-lo)/(hi-lo))*(H-T-B);
+  [lo,(lo+hi)/2,hi].forEach(v=>{ svg.append(svgEl("line",{x1:L, x2:W-R, y1:y(v), y2:y(v), stroke:"#E1E9E8", "stroke-width":"1"}));
+    svg.append(svgEl("text",{x:L-4, y:y(v)+4, "text-anchor":"end", "font-size":"10", fill:"#8A94A3"}, document.createTextNode(mbrFmt(m,v).replace(" min","")))); });
+  [0, Math.floor((n-1)/2), n-1].forEach(i=>{ const dt=new Date(days[i]+"T12:00:00"); svg.append(svgEl("text",{x:x(i), y:H-6, "text-anchor": i===0?"start": i===n-1?"end":"middle", "font-size":"10", fill:"#8A94A3"}, document.createTextNode(dt.toLocaleDateString("en-IN",{day:"numeric",month:"short"})))); });
+  s.d.forEach((v,i)=>{ if(v!=null) svg.append(svgEl("circle",{cx:x(i), cy:y(v), r:"2.2", fill:"#B8C2CF"})); });
+  const line=(vals,col,dash)=>{ let d="", on=false; vals.forEach((v,i)=>{ if(v==null){ on=false; return; } d+=(on?"L":"M")+x(i).toFixed(1)+","+y(v).toFixed(1)+" "; on=true; }); if(d) svg.append(svgEl("path",{d:d, fill:"none", stroke:col, "stroke-width":"2.2", "stroke-dasharray":dash||null, "stroke-linejoin":"round"})); };
+  line(s.ma28,"#0F8A6C","5 4"); line(s.ma7,"#2F6FDE");
+  return svg;
+}
+/** Orders by hour of day (last 28 days); hours with more late deliveries are red. */
+function mbrHours(hours, lateMin){
+  const W=340, H=120, B=18, T=6;
+  const svg=svgEl("svg",{viewBox:"0 0 "+W+" "+H, role:"img", "aria-label":"Orders by hour of day"});
+  if(!hours.length) return svg;
+  const max=Math.max(...hours.map(x=>x.orders)), bw=W/24;
+  hours.forEach(x=>{ const bh=(x.orders/max)*(H-B-T); svg.append(svgEl("rect",{x:x.h*bw+1.5, y:H-B-bh, width:bw-3, height:bh, rx:"2", fill: x.late>=10? "#D93B30" : x.late>=5? "#E8A33D" : "#2F6FDE"}, svgEl("title",null, document.createTextNode(x.h+":00 · "+x.orders+" orders · "+Math.round(x.late||0)+"% over "+lateMin+" min")))); });
+  [0,6,12,18,23].forEach(hr=>svg.append(svgEl("text",{x:hr*bw+bw/2, y:H-4, "text-anchor":"middle", "font-size":"10", fill:"#8A94A3"}, document.createTextNode(hr===0?"12a":hr<12?hr+"a":hr===12?"12p":(hr-12)+"p"))));
+  return svg;
+}
+function renderMbr(){
+  loadMbr(false);
+  const d=mbr.data, w=h("div",{class:"wrap slide"});
+  const upd=d&&d.pulls? Math.max(d.pulls.up||0, d.pulls.fl||0) : 0;
+  w.append(pageHead("Reports", "Megabite own-website orders"+(upd? " · updated "+fmtDT(upd) : ""),
+    h("button",{class:"btn small ghost", "aria-label":"Refresh", disabled:mbr.loading||null, onclick:()=>{ loadMbr(true); renderMbr(); }}, icon("refresh"))));
+  if(mbr.err && !d){ w.append(h("section",{class:"card"}, h("p",{class:"err", style:"margin:0", text:mbr.err}))); $("app").replaceChildren(w); return; }
+  if(!d){ w.append(h("p",{class:"muted", style:"margin-top:16px", text:"Loading reports…"})); $("app").replaceChildren(w); return; }
+  nzBell(w,"mbrep",renderMbr);
+  const r=d.r, P=r.periods[mbr.per], simple=!!d.simple, TG=d.targets||{};
+  const M=simple? d.metrics.filter(m=>["orders","sales","aov","cancel","kpt","o2d","late"].indexOf(m.k)>=0) : d.metrics;   // Restaurant Managers: the simpler set
+  const tstat=(m,v)=>{ const t=TG[m.k]; if(t==null||v==null||m.good!=="down") return ""; return v<=t? "t-ok" : v<=t*1.15? "t-warn" : "t-bad"; };
+  if(d.outlets.length>2) w.append(h("div",{style:"margin-top:12px"}, chips("Outlet", d.outlets, mbr.outlet, v=>{ mbr.outlet=v; mbr.data=null; loadMbr(true); renderMbr(); })));
+  w.append(h("div",{class:"seg", role:"tablist"}, ...[["day","Yesterday"],["week","7 days"],["month","Month"]].map(([k,l])=>
+    h("button",{role:"tab", "aria-selected":String(mbr.per===k), onclick:()=>{ mbr.per=k; keepScroll(renderMbr); }}, l))));
+  const span= P.from===P.to? new Date(P.from+"T12:00:00").toLocaleDateString("en-IN",{weekday:"short", day:"numeric", month:"short"})
+    : new Date(P.from+"T12:00:00").toLocaleDateString("en-IN",{day:"numeric", month:"short"})+" – "+new Date(P.to+"T12:00:00").toLocaleDateString("en-IN",{day:"numeric", month:"short"});
+  w.append(h("p",{class:"tiny muted", style:"margin:10px 2px 0", text:P.label+" · "+span+" · arrows "+P.vs}));
+  // KPI cards: tap one to see its trend
+  w.append(h("div",{class:"kgrid"}, ...M.map(m=>{
+    const dl=mbrDelta(m, P.cur[m.k], P.prev[m.k]);
+    return h("button",{class:"kpi"+(mbr.metric===m.k?" on":""), onclick:()=>{ mbr.metric=m.k; keepScroll(renderMbr); const t=$("mbrTrend"); if(t) t.scrollIntoView({behavior:"smooth", block:"start"}); }},
+      h("span",{class:"kl", text:m.l}), h("span",{class:"kv "+tstat(m,P.cur[m.k]), text:mbrFmt(m, P.cur[m.k])}), h("span",{class:"kd "+dl.c, text:dl.t}),
+      h("span",{class:"kp", text:[m.p? "P80 "+mbrFmt(m, P.cur[m.k+"P"]) : "", TG[m.k]!=null? "target "+mbrFmt(m,TG[m.k]) : ""].filter(Boolean).join(" · ")}), mbrSpark(r.series[m.k].ma7));
+  })));
+  // What changed
+  w.append(h("section",{class:"card"}, h("div",{class:"card-h"}, h("h2",{text:"What changed"})),
+    ...r.insights.map(x=>h("div",{class:"insight"+(x.good?"":" bad")}, h("span",{class:"dot"}), h("span",{text:x.text})))));
+  // Trend
+  const tm=M.find(m=>m.k===mbr.metric)||M[0], ts=r.series[tm.k], last=a=>{ for(let i=a.length-1;i>=0;i--) if(a[i]!=null) return a[i]; return null; };
+  w.append(h("section",{class:"card", id:"mbrTrend"}, h("div",{class:"card-h"}, h("h2",{text:tm.l})),
+    h("p",{class:"tiny muted", style:"margin:-6px 0 8px", text:"Last 60 days · 7-day figure now "+mbrFmt(tm,last(ts.ma7))+" · 28-day "+mbrFmt(tm,last(ts.ma28))+((tm.k==="orders"||tm.k==="sales")? " (per day)" : "")}),
+    h("div",{class:"mchart"}, mbrChart(tm, r.days, ts)),
+    h("div",{class:"mleg"}, h("span",null,h("i",{style:"background:#B8C2CF;height:6px;width:6px;border-radius:50%"}),"Each day"), h("span",null,h("i",{style:"background:#2F6FDE"}),"7-day"), h("span",null,h("i",{style:"background:#0F8A6C"}),"28-day")),
+    h("div",{class:"chips scroll", style:"margin-top:10px"}, ...M.map(m=>h("button",{class:"chip", role:"radio", "aria-checked":String(m.k===tm.k), onclick:()=>{ mbr.metric=m.k; keepScroll(renderMbr); }}, m.l.replace(/ \(.*\)$/,""))))));
+  // Outlets (when there are several)
+  if(r.outlets && r.outlets.length>1){
+    const f=k=>M.find(m=>m.k===k);
+    w.append(h("section",{class:"card"}, h("div",{class:"card-h"}, h("h2",{text:"Outlets · last 7 days"})),
+      h("table",{class:"ptbl"}, h("thead",null,h("tr",null,...["Outlet","Orders","KPT","To deliver","Late"].map(t=>h("th",{text:t})))),
+        h("tbody",null,...r.outlets.map(o=>h("tr",null, h("td",{text:o.name}), h("td",{text:String(o.orders)}), h("td",{text:mbrFmt(f("kpt"),o.kpt)}), h("td",{text:mbrFmt(f("o2d"),o.o2d)}), h("td",{class:o.late>=10?"late-txt":"", text:mbrFmt(f("late"),o.late)})))))));
+  }
+  // Delivery partners
+  if(r.partners.length && !simple){
+    const f=k=>M.find(m=>m.k===k);
+    w.append(h("section",{class:"card"}, h("div",{class:"card-h"}, h("h2",{text:"Delivery partners · last 28 days"})),
+      h("table",{class:"ptbl"}, h("thead",null,h("tr",null,...["Partner","Orders","To deliver","Late","Cost"].map(t=>h("th",{text:t})))),
+        h("tbody",null,...r.partners.map(p=>h("tr",null, h("td",{text:p.name}), h("td",{text:String(p.orders)}), h("td",{text:mbrFmt(f("o2d"),p.o2d)}), h("td",{class:p.late>=10?"late-txt":"", text:mbrFmt(f("late"),p.late)}), h("td",{text:mbrFmt(f("cost"),p.cost)})))))));
+  }
+  // Busy hours
+  w.append(h("section",{class:"card"}, h("div",{class:"card-h"}, h("h2",{text:"Orders by hour · last 28 days"})),
+    h("div",{class:"mchart"}, mbrHours(r.hours, d.lateMin)),
+    h("div",{class:"mleg"}, h("span",null,h("i",{style:"background:#2F6FDE"}),"On time"), h("span",null,h("i",{style:"background:#E8A33D"}),"5%+ late"), h("span",null,h("i",{style:"background:#D93B30"}),"10%+ late"))));
+  // Top items
+  if(r.items.length && !simple) w.append(h("section",{class:"card"}, h("div",{class:"card-h"}, h("h2",{text:"Top items · last 7 days"})),
+    ...r.items.map(x=>h("div",{class:"mini"}, h("b",{text:x.name}), h("span",{text:x.qty+" sold"})))));
+  w.append(h("p",{class:"tiny muted", style:"margin:14px 4px 24px", text:"Kitchen times (KPT, food ready) come from UrbanPiper"+(d.upFrom? " from "+d.upFrom : "")+"; delivery times from uEngage"+(d.flFrom? " from "+d.flFrom : "")+". Times are averages; P80 means 8 in 10 orders were that fast or faster. Late = more than "+d.lateMin+" minutes from order to delivery. Green, amber and red compare a figure with its target (amber = within 15%)."}));
+  $("app").replaceChildren(w);
+}
+/* ---------- Availability report (8 Dec 2026, Availability.gs availReport): trends and patterns from the sheet's report history ---------- */
+let avr={data:null, loading:false, err:null, at:0, errAt:0};
+function loadAvr(force){
+  if(avr.loading) return;
+  if(!force && avr.data && Date.now()-avr.at<600000) return;
+  if(!force && avr.err && Date.now()-avr.errAt<120000) return;
+  if(!avr.data){ const c=cacheGet("avr"); if(c) avr.data=c; }
+  avr.loading=true; avr.err=null;
+  call("availReport", S.auth).then(d=>{ avr.data=d; avr.at=Date.now(); cacheSet("avr", d); })
+    .catch(e=>{ avr.errAt=Date.now(); avr.err= navigator.onLine? e.message : "You're offline. The report shows when you have signal."; })
+    .finally(()=>{ avr.loading=false; if(page==="avrep") keepScroll(renderAvRep); });
+}
+const avrHr=hr=> hr===0? "12 AM" : hr<12? hr+" AM" : hr===12? "12 PM" : (hr-12)+" PM";
+const avrPc=v=> v==null||!isFinite(v)? "—" : Math.round(v)+"%";
+/** Share of the menu that is off, by hour of day (last 28 days). */
+function avrHours(hours){
+  const W=340, H=120, B=18, T=6, bw=W/24, svg=svgEl("svg",{viewBox:"0 0 "+W+" "+H, role:"img", "aria-label":"Items off by hour of day"});
+  if(!hours.length) return svg;
+  const max=Math.max(10, ...hours.map(x=>x.off));
+  hours.forEach(x=>{ const bh=(x.off/max)*(H-B-T); svg.append(svgEl("rect",{x:x.h*bw+1.5, y:H-B-bh, width:bw-3, height:Math.max(bh,1), rx:"2", fill: x.off>=35? "#D93B30" : x.off>=20? "#E8A33D" : "#2F6FDE"},
+    svgEl("title",null, document.createTextNode(avrHr(x.h)+" · "+Math.round(x.off)+"% of the menu off (avg of "+x.runs+" reports)")))); });
+  [0,6,12,18,23].forEach(hr=>svg.append(svgEl("text",{x:hr*bw+bw/2, y:H-4, "text-anchor":"middle", "font-size":"10", fill:"#8A94A3"}, document.createTextNode(hr===0?"12a":hr<12?hr+"a":hr===12?"12p":(hr-12)+"p"))));
+  return svg;
+}
+function renderAvRep(){
+  loadAvr(false);
+  const d=avr.data, w=h("div",{class:"wrap slide"});
+  w.append(pageHead("Availability report", "Items off over time, from the report fetched every 2 hours",
+    h("button",{class:"btn small ghost", "aria-label":"Refresh", disabled:avr.loading||null, onclick:()=>{ loadAvr(true); renderAvRep(); }}, icon("refresh")), "avail"));
+  if(avr.err && !d){ w.append(h("section",{class:"card"}, h("p",{class:"err", style:"margin:0", text:avr.err}))); $("app").replaceChildren(w); return; }
+  if(!d){ w.append(h("p",{class:"muted", style:"margin-top:16px", text:"Loading the report…"})); $("app").replaceChildren(w); return; }
+  if(d.empty){ w.append(h("p",{class:"muted", style:"margin-top:16px", text:"There is no report history yet."})); $("app").replaceChildren(w); return; }
+  const pct={u:"%", good:"up"}, dl=mbrDelta(pct, d.d7, d.p7), since=new Date(d.since).toLocaleDateString("en-IN",{day:"numeric",month:"short"});
+  w.append(h("p",{class:"tiny muted", style:"margin:8px 2px 0", text:"Items not live on Swiggy and Zomato · report of "+(d.reportLabel||"—")+" · history since "+since}));
+  w.append(h("div",{class:"kgrid"},
+    h("div",{class:"kpi"}, h("span",{class:"kl", text:"Live now"}), h("span",{class:"kv "+(d.now.live>=90?"t-ok":d.now.live>=75?"t-warn":"t-bad"), text:avrPc(d.now.live)}), h("span",{class:"kd", text:(d.now.total-d.now.off)+" of "+d.now.total+" items"})),
+    h("div",{class:"kpi"}, h("span",{class:"kl", text:"Live, last 7 days"}), h("span",{class:"kv", text:avrPc(d.d7)}), h("span",{class:"kd "+dl.c, text:dl.t+" vs the 7 before"})),
+    h("div",{class:"kpi"}, h("span",{class:"kl", text:"Items off now"}), h("span",{class:"kv", text:String(d.now.off)}), h("span",{class:"kd", text:"listed below"})),
+    h("div",{class:"kpi"}, h("span",{class:"kl", text:"Reports in history"}), h("span",{class:"kv", text:String(d.runs)}), h("span",{class:"kd", text:"about every 2 hours"}))));
+  w.append(h("section",{class:"card"}, h("div",{class:"card-h"}, h("h2",{text:"What stands out"})),
+    ...d.insights.map(x=>h("div",{class:"insight"+(x.good?"":" bad")}, h("span",{class:"dot"}), h("span",{text:x.text})))));
+  const lm={l:"Live items", u:"%", good:"up"}, last=a=>{ for(let i=a.length-1;i>=0;i--) if(a[i]!=null) return a[i]; return null; };
+  w.append(h("section",{class:"card"}, h("div",{class:"card-h"}, h("h2",{text:"Share of the menu that is live"})),
+    h("p",{class:"tiny muted", style:"margin:-6px 0 8px", text:"Last 60 days · 7-day figure now "+avrPc(last(d.series.ma7))+" · 28-day "+avrPc(last(d.series.ma28))}),
+    h("div",{class:"mchart"}, mbrChart(lm, d.days, d.series)),
+    h("div",{class:"mleg"}, h("span",null,h("i",{style:"background:#B8C2CF;height:6px;width:6px;border-radius:50%"}),"Each day"), h("span",null,h("i",{style:"background:#2F6FDE"}),"7-day"), h("span",null,h("i",{style:"background:#0F8A6C"}),"28-day"))));
+  if(d.categories.length) w.append(h("section",{class:"card"}, h("div",{class:"card-h"}, h("h2",{text:"Categories most often off · last 14 days"})),
+    h("table",{class:"ptbl"}, h("thead",null,h("tr",null,...["Category","Avg off","Fully off","Worst at"].map(t=>h("th",{text:t})))),
+      h("tbody",null,...d.categories.map(c=>h("tr",null, h("td",{text:c.name}), h("td",{class:c.avgOff>=50?"late-txt":"", text:avrPc(c.avgOff)}), h("td",{text:avrPc(c.fullyOff)}), h("td",{text:c.worstHour==null? "—" : avrHr(c.worstHour)}))))),
+    h("p",{class:"tiny muted", style:"margin:8px 0 0", text:"Avg off = share of the category's items off, averaged over every report. Fully off = reports where every item in it was off."})));
+  if(d.brands.length) w.append(h("section",{class:"card"}, h("div",{class:"card-h"}, h("h2",{text:"Brands in this kitchen"})),
+    h("table",{class:"ptbl"}, h("thead",null,h("tr",null,...["Brand","Live now","7 days","Before"].map(t=>h("th",{text:t})))),
+      h("tbody",null,...d.brands.map(b=>h("tr",null, h("td",{text:b.name+" ("+b.total+")"}), h("td",{class:b.now<50?"late-txt":"", text:avrPc(b.now)}), h("td",{text:avrPc(b.d7)}), h("td",{text:avrPc(b.p7)})))))));
+  w.append(h("section",{class:"card"}, h("div",{class:"card-h"}, h("h2",{text:"When items are off · by hour"})),
+    h("p",{class:"tiny muted", style:"margin:-6px 0 8px", text:"Average share of the menu off in each report, last 28 days."}),
+    h("div",{class:"mchart"}, avrHours(d.hours)),
+    h("div",{class:"mleg"}, h("span",null,h("i",{style:"background:#2F6FDE"}),"Under 20%"), h("span",null,h("i",{style:"background:#E8A33D"}),"20%+ off"), h("span",null,h("i",{style:"background:#D93B30"}),"35%+ off")),
+    h("div",{class:"chips scroll", style:"margin-top:10px"}, ...d.dow.filter(x=>x.off!=null).map(x=>h("span",{class:"chip", text:x.d+" "+Math.round(x.off)+"% off"})))));
+  w.append(h("section",{class:"card"}, h("div",{class:"card-h"}, h("h2",{text:"Items off now"})),
+    d.tracked? h("p",{class:"tiny muted", style:"margin:-6px 0 8px", text:"Item history started "+fmtDT(d.tracked.from)+" ("+d.tracked.runs+" reports so far), so \"off since\" and \"off in\" fill in as it builds."})
+      : h("p",{class:"tiny muted", style:"margin:-6px 0 8px", text:"Item history starts with the next report; until then only the current list shows."}),
+    ...(d.items.length? d.items.map(i=>h("div",{class:"mini"}, h("b",{text:i.item}), h("span",{text:[i.brand, i.category].filter(Boolean).join(" · ")+(i.since? " · off "+(i.sinceStart? "since before "+fmtDT(d.tracked.from) : "since "+fmtDT(i.since))+(i.offPct!=null? " · off in "+i.offPct+"% of reports" : "") : "")}))) : [h("p",{class:"muted", style:"margin:0", text:"Everything is live."})]),
+    d.backHours && d.backHours.length? h("p",{class:"tiny muted", style:"margin:10px 0 0", text:"Items came back live most around "+d.backHours.slice().sort((a,b)=>b.n-a.n).slice(0,3).map(x=>avrHr(x.h)+" ("+x.n+")").join(", ")+"."}) : null));
+  w.append(h("p",{class:"tiny muted", style:"margin:14px 4px 24px", text:"Trends come from the availability sheet's own history (every report since "+since+"). Item-level history is saved by Ops360 from each new report. Tapping \"Live now\" in a check changes nothing in UrbanPiper."}));
   $("app").replaceChildren(w);
 }
 function renderAvail(){
@@ -2590,6 +2790,8 @@ async function submitAvail(){
 }
 function renderAvailOps(w, d){
   const outs=d.outlets||[];
+  w.append(h("button",{class:"tile", style:"width:100%;flex-direction:row;align-items:center;margin-top:12px", onclick:()=>go("avrep")}, h("span",{class:"tile-ic violet"}, icon("scorecard")),
+    h("span",{class:"tile-txt"}, h("b",{text:"Report · trends and patterns"}), h("span",{text:"Which items and categories are often off, when, and how it is changing"}))));
   if(!outs.length) w.append(h("p",{class:"muted", text:"No outlets yet. Add Restaurant Managers with their Outlet in the AMs tab."}));
   let lastStack=null;
   outs.forEach(o=>{
