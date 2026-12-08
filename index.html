@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612081902";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612081951";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -749,7 +749,7 @@ setTimeout(async function(){
 /* ---------- app frame: app bar, bottom tabs ---------- */
 // Designations: "am" (Area Manager), "frontend" (Frontend POC: ops heads, see everything), "backend" (Backend POC: tickets only).
 // "rm" (Restaurant Manager): one outlet of one brand (e.g. Megabite). Frontend POCs cover every brand.
-const ROLE_LABEL = {am:"AM", lead:"AM Lead", rm:"Restaurant Manager", frontend:"Frontend POC", backend:"Backend POC"};
+const ROLE_LABEL = {master:"Master", am:"AM", lead:"AM Lead", rm:"Restaurant Manager", frontend:"Frontend POC", backend:"Backend POC"};
 // AM Lead: an Area Manager (own audits) who also sees their team's audits, tickets and dashboard (Lead column, Logins tab).
 function isLead(){ return !!S.auth && role()==="lead"; }
 function role(){ const r=S.auth&&S.auth.role; return r==="central"? "backend" : (r||"am"); }
@@ -770,10 +770,11 @@ function nav(){
   $("tabbarIn").replaceChildren(...tabs);
 }
 function render(){
-  nav(); tick();
+  nav(); tick(); masterBar();
   const bar=document.querySelector(".appbar"); if(bar) document.documentElement.style.setProperty("--barH", bar.offsetHeight+"px");
   keepAwake(!!(S.visit&&S.auth));
   if(!S.auth) return renderLogin();
+  if(role()==="master") return page==="profile"? renderProfile() : renderMaster();   // Master: picks a person to use the app as
   if(page==="mbrep") return can("mbReports")? renderMbr() : (page="home", renderHome());   // Megabite Reports
   if(isOutletRole()){ if(page==="avail") return renderAvail(); if(page==="profile") return renderProfile(); if(page==="issues") return renderIssues(); if(page==="issue") return renderIssue(); if(page==="raise") return renderMbRaise(); page="home"; return renderOutletHome(); }   // Availability and Megabite tickets
   if(page==="avrep") return isFrontend() && can("availability")? renderAvRep() : (page="home", renderHome());   // Availability report: Frontend POCs
@@ -833,6 +834,7 @@ function tick(){
   } else {
     el.textContent= !S.auth? "Curefoods" : isPoc()? (isFrontend() && S.brand && S.brand!=="All"? S.brand+" · " : "")+ROLE_LABEL[role()]+" · "+(S.me||S.auth.name)
       : isOutletRole()? (S.brand||"")+" · "+(role()==="rm" && S.outlet? S.outlet : ROLE_LABEL[role()])+" · "+(S.me||S.auth.name) : (S.brand? S.brand+" · " : "")+(S.me||S.auth.name); el.classList.remove("live");
+    if(S.auth&&S.auth.m) el.textContent="Master view · "+el.textContent;
   }
 }function greeting(){ const hr=new Date().getHours(); return hr<12? "Good morning" : hr<17? "Good afternoon" : "Good evening"; }
 /* ---------- install the app (GitHub-hosted page) / move over from Google's page ---------- */
@@ -906,7 +908,7 @@ const ROLE_HINT = {
   backend: "Maintenance, pest control and vendors: see and resolve this brand's tickets.",
   lead: "Your own Reporting and Audit, plus your team's audits, tickets and dashboard."
 };
-const ROLE_ICON = {am:["visit",""], lead:["crown","mint"], rm:["store",""], frontend:["scorecard","mint"], backend:["wrench","amber"]};
+const ROLE_ICON = {master:["crown","mint"], am:["visit",""], lead:["crown","mint"], rm:["store",""], frontend:["scorecard","mint"], backend:["wrench","amber"]};
 const STACK_ROLE = r=> !!r;   // every designation picks its name from the AMs tab list and uses its own PIN
 let lg=null;   // login form state
 function renderLogin(){
@@ -922,9 +924,10 @@ function renderLogin(){
   const gCard=h("section",{class:"card lg-card"}, h("h2",{text:"Sign in"}),
     h("p",{class:"small muted", style:"margin:4px 0 0", text:"Use your Curefoods Google account. No PIN needed."}), googleBox());
   w.append(gCard);
+  w.append(lg.master? masterLoginCard() : h("button",{class:"lg-more", onclick:()=>{ lg.master=true; lg.msg=null; renderLogin(); }}, "Master sign-in"));
   if(!lg.more){
     w.append(h("button",{class:"lg-more", onclick:()=>{ lg.more=true; renderLogin(); }}, "No Curefoods email? ", h("b",{text:"Sign in with a PIN"})));
-    if(lg.msg) gCard.append(h("p",{class:"err", style:"margin:14px 0 0", text:lg.msg}));
+    if(lg.msg && !lg.master) gCard.append(h("p",{class:"err", style:"margin:14px 0 0", text:lg.msg}));
     w.append(h("p",{class:"small muted", style:"text-align:center; margin-top:18px", text:"You stay signed in on this phone until you sign out."}));
     const ic0=installCard(renderLogin); if(ic0) w.append(ic0);
     $("app").replaceChildren(w); return;
@@ -957,6 +960,71 @@ function renderLogin(){
   w.append(card, h("p",{class:"small muted", style:"text-align:center", text:"You stay signed in on this phone until you sign out."}));
   const ic=installCard(renderLogin); if(ic) w.append(ic);
   $("app").replaceChildren(w);
+}
+/* ---------- Master (Role "Master" in the Logins tab): signs in with Google or a PIN, then uses the app as anyone ---------- */
+function masterLoginCard(){
+  const nm=h("input",{class:"field", id:"lgMName", autocomplete:"username", placeholder:"Your name as in the Logins tab", value:lg.mname||"", oninput:e=>{ lg.mname=e.target.value; }});
+  const pin=h("input",{class:"field", id:"lgMPin", type:"password", inputmode:"numeric", autocomplete:"current-password", placeholder:"••••", value:lg.mpin||"", oninput:e=>{ lg.mpin=e.target.value; }, onkeydown:e=>{ if(e.key==="Enter") doMasterLogin(); }});
+  return h("section",{class:"card"}, h("div",{class:"row", style:"justify-content:space-between; align-items:center"}, h("h2",{text:"Master sign-in"}),
+      h("button",{class:"btn small ghost", onclick:()=>{ lg.master=false; lg.msg=null; renderLogin(); }}, "Hide")),
+    h("label",{class:"lab", for:"lgMName"}, "Name"), nm, h("label",{class:"lab", for:"lgMPin"}, "Master PIN"), pin,
+    lg.msg? h("p",{class:"err", style:"margin:14px 0 0", text:lg.msg}) : null,
+    h("button",{class:"btn go block", style:"margin-top:18px", disabled:lg.working||null, onclick:doMasterLogin}, lg.working? "Signing in…" : "Sign in"));
+}
+async function doMasterLogin(){
+  const name=(lg.mname||"").trim(), pin=(lg.mpin||"").trim();
+  if(!name||!pin){ lg.msg="Enter your name and Master PIN."; return renderLogin(); }
+  lg.working=true; lg.msg=null; renderLogin();
+  const auth={role:"master", name:name, pin:pin};
+  try{ await finishLogin(auth, await call("login", auth), ""); }
+  catch(e){ lg.working=false; lg.msg= navigator.onLine? e.message : "You're offline. Sign in when you have signal."; renderLogin(); }
+}
+let mst={list:null, loading:false, err:null, q:""};
+function loadMaster(){
+  if(mst.loading || mst.list) return;
+  mst.loading=true; mst.err=null;
+  call("masterPeople", S.auth).then(l=>{ mst.list=l; }).catch(e=>{ mst.err=e.message; })
+    .finally(()=>{ mst.loading=false; if(S.auth && role()==="master" && page!=="profile") renderMaster(); });
+}
+function renderMaster(){
+  loadMaster();
+  const w=h("div",{class:"wrap slide"});
+  w.append(homeHero([h("span",{class:"hp", text:"Master"})]));
+  const box=h("div",null);
+  const paint=()=>{
+    const q=mst.q.trim().toLowerCase(), order=["frontend","backend","rm","lead","am"];
+    const list=(mst.list||[]).filter(p=>!q || (p.name+" "+p.stack+" "+p.outlet+" "+p.city+" "+ROLE_LABEL[p.role]).toLowerCase().includes(q));
+    if(!mst.list){ box.replaceChildren(mst.err? h("p",{class:"err", text:mst.err}) : h("p",{class:"muted", text:"Loading people…"})); return; }
+    if(!list.length){ box.replaceChildren(h("p",{class:"muted", text:"No one matches."})); return; }
+    box.replaceChildren(...order.flatMap(r=>{ const g=list.filter(p=>p.role===r); if(!g.length) return [];
+      return [h("p",{class:"lab", style:"margin:16px 2px 6px", text:ROLE_LABEL[r]+" · "+g.length}),
+        ...g.map(p=>h("button",{class:"mini", onclick:()=>masterEnter(p)}, h("b",{text:p.name}), h("span",{text:[p.stack, p.outlet, p.city].filter(Boolean).join(" · ")})))]; }));
+  };
+  w.append(h("section",{class:"card"}, h("h2",{text:"Use the app as…"}),
+    h("p",{class:"small muted", style:"margin:4px 0 10px", text:"Pick anyone from the Logins tab. You see and do exactly what they can until you tap Exit at the top. Each start is written to the Master log tab."}),
+    h("input",{class:"field", type:"search", placeholder:"Search name, brand, outlet or city", "aria-label":"Search people", value:mst.q, oninput:e=>{ mst.q=e.target.value; paint(); }}), box));
+  paint();
+  $("app").replaceChildren(w);
+}
+async function masterEnter(p){
+  const m=S.auth&&(S.auth.m||S.auth); if(!m || m.role!=="master") return;
+  const keep=S.remember, auth={role:p.role, name:p.name, m:m};
+  try{ const r=await call("login", Object.assign({}, auth, {start:1})); await finishLogin(auth, r, p.stack||""); S.remember=keep; save(); }
+  catch(e){ toast(e.message, true); }
+}
+async function masterExit(){
+  const m=S.auth&&S.auth.m; if(!m) return;
+  const keep=S.remember;
+  try{ const r=await call("login", m); await finishLogin(m, r, ""); S.remember=keep; save(); }
+  catch(e){ toast(e.message, true); }
+}
+/** The purple strip under the top bar while a Master is using someone's account. */
+function masterBar(){
+  let b=$("mbar"); const bar=document.querySelector(".appbar");
+  if(!(S.auth&&S.auth.m) || !bar){ if(b) b.remove(); return; }
+  if(!b){ b=h("div",{id:"mbar", style:"display:flex; justify-content:space-between; align-items:center; gap:8px; background:#6941C6; color:#fff; font-size:13px; font-weight:600; padding:6px 14px"}); bar.append(b); }
+  b.replaceChildren(h("span",{text:"Master view: using "+(S.me||S.auth.name)+"'s account"}),
+    h("button",{style:"background:rgba(255,255,255,.2); color:#fff; border:0; border-radius:8px; min-height:32px; padding:0 12px; font-weight:650", onclick:masterExit}, "Exit"));
 }
 async function doLogin(){
   if(!lg.brand||!lg.name||!lg.pin.trim()){ lg.msg="Choose your brand and name, and enter your PIN."; return renderLogin(); }
@@ -3088,7 +3156,7 @@ async function roConfirm(rows){
 
 function renderProfile(){
   const name=S.me||(S.auth&&S.auth.name)||"";
-  const how= S.auth&&S.auth.tok? "Signed in with Google" : "Signed in with PIN";
+  const how= S.auth&&S.auth.m? "Master view: using this account as "+S.auth.m.name : S.auth&&S.auth.tok? "Signed in with Google" : "Signed in with PIN";
   $("app").replaceChildren(h("div",{class:"wrap slide"},
     h("section",{class:"hero", style:"text-align:center; padding:24px 18px"},
       h("div",{class:"hero-av", style:"width:64px; height:64px; font-size:22px; margin:0 auto 10px", text:initials(name)}),
