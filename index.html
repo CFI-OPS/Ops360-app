@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612081449";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612081837";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -293,6 +293,26 @@ body{background:linear-gradient(180deg,#E8F4F2 0,var(--bg) 280px) no-repeat, var
 .sum span{display:block; font-size:12.5px; font-weight:600; color:var(--ink-2); margin-top:3px; line-height:1.3; overflow-wrap:anywhere}
 .sum.blue b{color:var(--blue-deep)} .sum.red b{color:var(--fail)} .sum.amber b{color:#B7791F} .sum.green b{color:var(--pass)} .sum.violet b{color:#6941C6}
 .sum.on{border-color:var(--blue); box-shadow:0 0 0 3px rgba(47,111,222,.12)}
+/* Megabite Reports (8 Dec 2026) */
+.kgrid{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin-top:12px}
+.kpi{background:var(--panel); border:1px solid rgba(225,233,232,.8); border-radius:16px; box-shadow:var(--shadow); padding:11px 12px 9px; text-align:left; font:inherit; color:var(--ink); min-width:0; display:flex; flex-direction:column; gap:2px}
+.kpi.on{border-color:var(--blue); box-shadow:0 0 0 3px rgba(47,111,222,.12)}
+.kpi .kl{font-size:12.5px; font-weight:650; color:var(--ink-2); line-height:1.25; min-height:31px}
+.kpi .kv{font-size:23px; font-weight:780; line-height:1.1; font-variant-numeric:tabular-nums}
+.kpi .kd{font-size:12px; font-weight:650; color:var(--ink-3)}
+.kd.good{color:var(--pass)} .kd.bad{color:var(--fail)}
+.kpi svg{width:100%; height:26px; margin-top:4px}
+.mchart svg{width:100%; height:auto; display:block}
+.mleg{display:flex; gap:14px; flex-wrap:wrap; font-size:12px; color:var(--ink-2); margin-top:6px}
+.mleg i{display:inline-block; width:14px; height:3px; border-radius:2px; vertical-align:middle; margin-right:5px}
+.ptbl{width:100%; border-collapse:collapse; font-size:13.5px; font-variant-numeric:tabular-nums}
+.ptbl th{font-size:11.5px; font-weight:650; color:var(--ink-3); text-align:right; padding:4px 4px 6px; border-bottom:1px solid var(--line)}
+.ptbl td{text-align:right; padding:8px 4px; border-bottom:1px solid var(--line)}
+.ptbl th:first-child,.ptbl td:first-child{text-align:left}
+.insight{display:flex; gap:8px; align-items:flex-start; font-size:14px; padding:7px 0; border-top:1px solid var(--line)}
+.insight:first-of-type{border-top:0}
+.insight .dot{width:8px; height:8px; border-radius:50%; margin-top:7px; flex:none; background:var(--pass)}
+.insight.bad .dot{background:var(--fail)}
 .sum.green.on{border-color:var(--pass); box-shadow:0 0 0 3px rgba(31,157,85,.14)}
 .icard{border:1px solid rgba(225,233,232,.8); border-left:4px solid #CBD5E1; padding:14px 14px 12px}
 .icard.pri-high{border-left-color:var(--fail)} .icard.pri-medium{border-left-color:#E0A100} .icard.pri-low{border-left-color:#94A3B8}
@@ -687,9 +707,16 @@ setTimeout(async function(){
     }
   }
   // Re-checks the sign-in with the server and picks up an audit that is open on the server.
+  let roleSwitched=false;
   async function checkSignIn(){
     const r=await call("login", S.auth);
     S.me=r.name;
+    // An AM who was made an AM Lead (or the other way round) while signed in: the sign-in pass keeps working, so switch the view too.
+    const amLikeR=x=> x==="am" || x==="lead";
+    if(r.role!==S.auth.role && amLikeR(r.role) && amLikeR(S.auth.role)){
+      S.auth.role=r.role; roleSwitched=true;
+      if(r.role==="lead") dash={data:null, loading:false, err:null, period:"cycle", stack:S.brand||"Olio++", at:0};
+    }
     if(r.role==="rm"){ S.outlet=r.outlet||""; if(r.stack) S.brand=r.stack; }   // picks up outlet changes made in the AMs tab
     if(r.role==="frontend" && r.stack) S.brand=r.stack;   // the brand this Frontend POC covers
     if(r.role==="lead") S.team=r.team||[];   // picks up Lead column changes
@@ -712,7 +739,7 @@ setTimeout(async function(){
     // Nothing open: show Home straight away and re-check the sign-in quietly (saves a ~2 s wait on every open).
     render(); pump();
     const accBefore=JSON.stringify(S.access||null);
-    checkSignIn().then(()=>{ if(S.visit){ page="visit"; render(); } else if(JSON.stringify(S.access||null)!==accBefore && page==="home") render(); else tick(); })   // new tiles (e.g. Staff) show at once
+    checkSignIn().then(()=>{ if(S.visit){ page="visit"; render(); } else if((roleSwitched || JSON.stringify(S.access||null)!==accBefore) && page==="home") render(); else tick(); })   // new tiles (e.g. Staff) show at once
       .catch(e=>{ if(SIGNED_OUT.test(e.message)){ S.auth=null; save(); cacheClear(); resetState(); render(); } });
   } else { render(); pump(); }
 }, 0);
@@ -745,6 +772,7 @@ function render(){
   const bar=document.querySelector(".appbar"); if(bar) document.documentElement.style.setProperty("--barH", bar.offsetHeight+"px");
   keepAwake(!!(S.visit&&S.auth));
   if(!S.auth) return renderLogin();
+  if(page==="mbrep") return can("mbReports")? renderMbr() : (page="home", renderHome());   // Megabite Reports
   if(isOutletRole()){ if(page==="avail") return renderAvail(); if(page==="profile") return renderProfile(); if(page==="issues") return renderIssues(); if(page==="issue") return renderIssue(); if(page==="raise") return renderMbRaise(); page="home"; return renderOutletHome(); }   // Availability and Megabite tickets
   if(page==="avail") return isFrontend() && can("availability")? renderAvail() : (page="home", renderHome());   // their brand's availability: Frontend POCs
   if(isPoc() && ["visit","history","done"].includes(page)) page="home";        // Reporting and Audit is done by AMs only
@@ -1076,7 +1104,8 @@ function renderPocHome(){
       ticketTile(),
       can("scorecard") && !SC_SOON? nzTile(tile("trophy","Scorecard","AM pay in 10-day cycles", ()=>go("payscore"), false, "amber"), "scorecard") : soonTile(),
       can("availability")? nzTile(tile("store","Availability", availSummary(), ()=>go("avail"), false, "mint"), "avail") : null,
-      can("roster")? nzTile(tile("team","Manpower", rosterSummary(), ()=>go("staff"), false, "violet"), "staff") : null));
+      can("roster")? nzTile(tile("team","Manpower", rosterSummary(), ()=>go("staff"), false, "violet"), "staff") : null,
+      can("mbReports")? tile("scorecard","Reports", mbrSummary(), ()=>go("mbrep"), false, "violet") : null));
     if(can("availability") && (!av || (!av.loading && !av.data && !av.err))) loadAvail();
     if(can("roster") && (!ro || (!ro.loading && !ro.data && !ro.err))) loadRoster();
   } else {
@@ -2490,7 +2519,8 @@ function renderOutletHome(){
     : plural(d.outlets.filter(x=>!x.sub).length,"outlet")+" still to check · "+d.slotLabel;
   const openTk=(iss.list||[]).filter(t=>t.status!=="resolved").length;
   w.append(h("div",{class:"tiles grid2"}, nzTile(tile("store", rm? "Availability check" : "Availability", sub, ()=>go("avail"), true), "avail"),
-    rm? nzTile(tile("ticket","Tickets", iss.list? (openTk? plural(openTk,"open ticket") : "Raise a problem with an order") : "Loading…", ()=>{ iss.filter="open"; iss.type=""; iss.late=false; go("issues"); }, false, "amber"), "issues") : soonTile()));
+    rm? nzTile(tile("ticket","Tickets", iss.list? (openTk? plural(openTk,"open ticket") : "Raise a problem with an order") : "Loading…", ()=>{ iss.filter="open"; iss.type=""; iss.late=false; go("issues"); }, false, "amber"), "issues") : soonTile(),
+    can("mbReports")? tile("scorecard","Reports", mbrSummary(), ()=>go("mbrep"), false, "violet") : null));   // Restaurant Managers: once MBR_RM_ON is true on the server
   if(rm && navigator.onLine && !iss.list) loadIssues(false);
   if(d && !rm){
     const todo=d.outlets.filter(x=>!x.sub || x.stillOff.length);
