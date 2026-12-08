@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612071708";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612081212";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -1804,6 +1804,8 @@ async function submitIssue(){
 }
 
 /* ---------- Megabite tickets (order escalations): RMs raise, Frontend and Backend POCs update and close ---------- */
+const MB_SELF="Self Delivery";
+function clock12(s){ const m=/^([0-9]{2}):([0-9]{2})$/.exec(s||""); if(!m) return s||"—"; const hh=+m[1]; return (hh%12||12)+":"+m[2]+" "+(hh<12?"am":"pm"); }
 let mbs=null, mbEd=null;   // RM raise form; POC's pending-action / expense edit
 /* Invoice (PDF or image) under the expense. st = mbs or mbEd; it keeps {inv:{url,name}, invBusy, invMsg}. The file is saved to Drive as soon as it's picked. */
 const INV_MAX=8*1048576;
@@ -1851,7 +1853,7 @@ function mbCard(t){
     h("div",{class:"icard-top"}, h("b",{text:t.kitchen+(isPoc()&&t.city? " · "+t.city : "")}), h("span",{class:"pill "+stClass(t.status), text:ST_LABEL[t.status]||t.status})),
     h("p",{class:"icard-desc", text:t.description}),
     h("div",{class:"icard-meta"}, h("span",{class:"pill", text:t.category}), h("span",{class:"pill blue", text:"Order "+t.orderId}), t.level? h("span",{class:"pill", text:t.level}) : null,
-      t.expense!==""? h("span",{class:"pill amber", text:"₹"+t.expense}) : null, t.invoice? h("span",{class:"pill", text:"Invoice"}) : null),
+      t.expense!==""? h("span",{class:"pill amber", text:"₹"+t.expense}) : null, t.deliveryTime? h("span",{class:"pill", text:"Delivered "+clock12(t.deliveryTime)}) : null, t.invoice? h("span",{class:"pill", text:"Invoice"}) : null),
     h("div",{class:"icard-foot"}, h("span",null, icon("user"), t.am||"—"), h("span",null, icon("history"), t.status==="resolved"? "Fixed "+fmtDay(t.resolvedAt) : "Raised "+fmtDay(t.createdAt))));
 }
 function renderMbIssue(){
@@ -1866,6 +1868,7 @@ function renderMbIssue(){
     h("div",{class:"kv"},
       h("span",{text:"Order ID"}), h("b",{text:t.orderId||"—"}),
       h("span",{text:"Order date"}), h("b",{text:t.orderDate? new Date(t.orderDate).toLocaleDateString("en-IN",{day:"numeric", month:"short", year:"numeric"}) : "—"}),
+      t.deliveryTime? h("span",{text:"Delivery time"}) : null, t.deliveryTime? h("b",{text:clock12(t.deliveryTime)}) : null,
       h("span",{text:"Pending action"}), h("b",{text:t.pending||"—"}),
       h("span",{text:"Expense"}), h("b",{text:t.expense===""? "—" : "₹"+t.expense}),
       h("span",{text:"Invoice"}), h("b",null, t.invoice? h("a",{href:t.invoice, target:"_blank", rel:"noopener", text:"Open invoice"}) : "—"),
@@ -1907,7 +1910,7 @@ async function saveMbEdit(){
   }catch(e){ ed.working=false; ed.msg=navigator.onLine? e.message : "You're offline. Try again when you have signal."; if(page==="issue") renderIssue(); }
 }
 function openMbRaise(opts){
-  mbs={back:(opts&&opts.back)||"issues", type:"", level:"", orderId:"", date:isoDay(Date.now()), desc:"", pending:"", expense:"", inv:null, invBusy:false, invMsg:null, working:false, msg:null};
+  mbs={back:(opts&&opts.back)||"issues", type:"", level:"", orderId:"", date:isoDay(Date.now()), desc:"", pending:"", expense:"", delTime:"", inv:null, invBusy:false, invMsg:null, working:false, msg:null};
   go("raise");
 }
 function renderMbRaise(){
@@ -1920,8 +1923,9 @@ function renderMbRaise(){
     h("input",{class:"field", id:"mbOid", value:mbs.orderId, placeholder:"Order number", autocomplete:"off", oninput:e=>{ mbs.orderId=e.target.value; }}),
     h("label",{class:"lab", for:"mbOd"},"Order date"),
     h("input",{class:"field", id:"mbOd", type:"date", max:isoDay(Date.now()), value:mbs.date, oninput:e=>{ mbs.date=e.target.value; }})));
-  w.append(h("section",{class:"card"}, h("div",{class:"card-h"}, h("span",{class:"num"+(mbs.type&&mbs.level&&mbs.desc.trim()?" ok":""), text:"2"}), h("h2",{text:"What happened"})),
+  w.append(h("section",{class:"card"}, h("div",{class:"card-h"}, h("span",{class:"num"+(mbs.type&&mbs.level&&mbs.desc.trim()&&(mbs.type!==MB_SELF||mbs.delTime)?" ok":""), text:"2"}), h("h2",{text:"What happened"})),
     h("p",{class:"lab"},"Issue type"), chips("Issue type", MB_TYPES, mbs.type, v=>{ mbs.type=v; keepScroll(renderMbRaise); }),
+    mbs.type===MB_SELF? h("div",null, h("label",{class:"lab", for:"mbDt"},"Delivery time (when it reached the customer)"), h("input",{class:"field", id:"mbDt", type:"time", value:mbs.delTime, oninput:e=>{ mbs.delTime=e.target.value; }})) : null,
     h("p",{class:"lab"},"Company level"), chips("Company level", MB_LEVELS, mbs.level, v=>{ mbs.level=v; keepScroll(renderMbRaise); }),
     h("label",{class:"lab", for:"mbDesc"},"Issue in detail"),
     h("textarea",{class:"field", id:"mbDesc", placeholder:"What went wrong with this order", oninput:e=>{ mbs.desc=e.target.value; }}, mbs.desc),
@@ -1936,11 +1940,11 @@ function renderMbRaise(){
 }
 async function submitMb(){
   const miss=[]; if(!mbs.orderId.trim()) miss.push("the order ID"); if(!mbs.date) miss.push("the order date"); if(!mbs.type) miss.push("the issue type");
-  if(!mbs.level) miss.push("the company level"); if(!mbs.desc.trim()) miss.push("the details");
+  if(mbs.type===MB_SELF&&!mbs.delTime) miss.push("the delivery time"); if(!mbs.level) miss.push("the company level"); if(!mbs.desc.trim()) miss.push("the details");
   if(miss.length){ mbs.msg="Add "+miss.join(", ").replace(/, ([^,]*)$/," and $1")+"."; return keepScroll(renderMbRaise); }
   mbs.working=true; mbs.msg=null; keepScroll(renderMbRaise);
   try{
-    const t=await call("raiseMegabite", S.auth, {type:mbs.type, level:mbs.level, orderId:mbs.orderId.trim(), orderDate:mbs.date, description:mbs.desc.trim(), pending:mbs.pending.trim(), expense:mbs.expense, invoice:mbs.inv? mbs.inv.url : ""});
+    const t=await call("raiseMegabite", S.auth, {type:mbs.type, level:mbs.level, orderId:mbs.orderId.trim(), orderDate:mbs.date, description:mbs.desc.trim(), pending:mbs.pending.trim(), expense:mbs.expense, deliveryTime:mbs.type===MB_SELF? mbs.delTime : "", invoice:mbs.inv? mbs.inv.url : ""});
     if(iss.list) iss.list.unshift(t);
     const back=mbs.back; mbs=null; buzz(); toast("Ticket raised"); go(back); loadIssues(true);
   }catch(e){ mbs.working=false; mbs.msg=navigator.onLine? e.message : "You're offline. Raise it when you have signal; your details are kept here."; keepScroll(renderMbRaise); }
