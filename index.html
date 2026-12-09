@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612091847";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612091854";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -775,6 +775,7 @@ function render(){
   keepAwake(!!(S.visit&&S.auth));
   if(!S.auth) return renderLogin();
   if(role()==="master") return page==="profile"? renderProfile() : renderMaster();   // Master: picks a person to use the app as
+  if(page==="rep") return can("mbReports")? renderRep() : (page="home", renderHome());   // Reports landing: Escalations and Kitchen insights
   if(page==="esc") return can("mbReports")? renderEsc() : (page="home", renderHome());   // Megabite Escalations
   if(page==="mbrep") return can("mbReports")? renderMbr() : (page="home", renderHome());   // Megabite Reports
   if(isOutletRole()){ if(page==="avail") return renderAvail(); if(page==="profile") return renderProfile(); if(page==="issues") return renderIssues(); if(page==="issue") return renderIssue(); if(page==="raise") return renderMbRaise(); page="home"; return renderOutletHome(); }   // Availability and Megabite tickets
@@ -1167,7 +1168,7 @@ function audTile(primary){
 function renderPocHome(){
   const first=(S.me||"").split(" ")[0], fe=isFrontend();
   const w=h("div",{class:"wrap slide"});
-  const tl=iss.list||[], open=tl.filter(t=>t.status!=="resolved"), late=open.filter(overdue), high=open.filter(t=>t.priority==="High");
+  const tl=(iss.list||[]).filter(t=>!t.mb), open=tl.filter(t=>t.status!=="resolved"), late=open.filter(overdue), high=open.filter(t=>t.priority==="High");
   const n=(list,x)=> list? String(x.length) : "…";
   const hero=homeHero([h("span",{class:"hp", text:ROLE_LABEL[role()]}),
     h("span",{class:"hp soft", text: fe? (S.brand && S.brand!=="All"? S.brand : "All brands") : "Every ticket"})]);
@@ -1181,8 +1182,7 @@ function renderPocHome(){
       can("scorecard") && !SC_SOON? nzTile(tile("trophy","Scorecard","AM pay in 10-day cycles", ()=>go("payscore"), false, "amber"), "scorecard") : soonTile(),
       can("availability")? nzTile(tile("store","Availability", availSummary(), ()=>go("avail"), false, "mint"), "avail") : null,
       can("roster")? nzTile(tile("team","Manpower", rosterSummary(), ()=>go("staff"), false, "violet"), "staff") : null,
-      can("mbReports")? nzTile(tile("ticket","Megabite escalations", escSummary(), ()=>{ esc.tab="tickets"; esc.touched=false; go("esc"); }, false, "amber"),"esc") : null,
-      can("mbReports")? nzTile(tile("scorecard","Kitchen insights", mbrSummary(), ()=>go("mbrep"), false, "violet"),"mbrep") : null));
+      can("mbReports")? nzTile(tile("scorecard","Reports", repSummary(), ()=>go("rep"), false, "violet"),"mbrep") : null));
     if(can("availability") && (!av || (!av.loading && !av.data && !av.err))) loadAvail();
     if(can("roster") && (!ro || (!ro.loading && !ro.data && !ro.err))) loadRoster();
     if(can("mbReports") && navigator.onLine){ loadEsc(false); loadMbr(false); }   // the Reports tile shows last 7 days' orders
@@ -1672,6 +1672,7 @@ function issueCats(){
 // Brand cards (user, 7 Dec 2026): wherever a Home card covers more than one brand, Home shows one card per brand so each stays short.
 // A POC with Stack "All" sees every brand; otherwise just theirs.
 function pocBrands(){ const b=S.brand; if(b && b!=="All"){ const s=stackOf(b); return [s? s.name : b]; } return (BRANDS||[]).map(s=>s.name); }
+const ticketBrands=()=>pocBrands().filter(b=>!sameBrand(b,"Megabite"));   // Megabite has no Tickets card: its escalations live under Reports
 const tkBrand=t=> t.mb? "Megabite" : ((stackOf(t.stack)||{}).name || (BRANDS&&BRANDS[0]&&BRANDS[0].name) || "Olio++");
 function brandTkSub(b){
   if(!iss.list) return "Loading…";
@@ -1680,7 +1681,8 @@ function brandTkSub(b){
 }
 /** The one Tickets card on a POC's Home (all brands). With more than one brand it opens the brand cards (renderTicketBrands). */
 function ticketTile(){
-  const op=iss.list? iss.list.filter(t=>t.status!=="resolved") : null, lt=op? op.filter(overdue) : [];
+  if(isPoc() && !ticketBrands().length) return null;
+  const op=iss.list? iss.list.filter(t=>t.status!=="resolved" && !t.mb) : null, lt=op? op.filter(overdue) : [];
   return nzTile(tile("ticket", isLead()? "Team tickets" : "Tickets", op? plural(op.length,"open ticket")+(lt.length? ", "+lt.length+" overdue" : "") : "Every ticket raised",
     ()=>{ iss.filter="open"; iss.type=""; iss.late=false; iss.brand=""; go("issues"); }, false, "amber"), "issues");
 }
@@ -1689,7 +1691,7 @@ function renderTicketBrands(){
   const w=h("div",{class:"wrap slide"}), tints=["amber","violet","mint"];
   w.append(pageHead("Tickets", "Pick a brand to see its tickets."));
   nzBell(w,"issues",renderIssues,"");
-  w.append(h("div",{class:"tiles grid2"}, ...pocBrands().map((b,i)=>nzTile(tile("ticket", b+" tickets", brandTkSub(b),
+  w.append(h("div",{class:"tiles grid2"}, ...ticketBrands().map((b,i)=>nzTile(tile("ticket", b+" tickets", brandTkSub(b),
     ()=>{ iss.filter="open"; iss.type=""; iss.late=false; iss.brand=b; renderIssues(); }, false, tints[i%tints.length]), "issues", b))));
   if(iss.err) w.append(h("p",{class:"err", style:"margin-top:12px", text:iss.err}));
   $("app").replaceChildren(w);
@@ -1703,7 +1705,7 @@ function canRaise(){
   return !sameBrand(cur,"Megabite");
 }
 // Ticket filters on top of Open/Resolved/All: a type (POCs) and "overdue only".
-function inScope(t){ return (!iss.type || t.category===iss.type) && (!iss.late || overdue(t)) && (!iss.brand || tkBrand(t)===iss.brand); }
+function inScope(t){ return !t.mb && (!iss.type || t.category===iss.type) && (!iss.late || overdue(t)) && (!iss.brand || tkBrand(t)===iss.brand); }
 const ISSUE_PRI = ["High","Medium","Low"];
 const ST_LABEL = {open:"Open", in_progress:"In progress", resolved:"Resolved"};
 let iss = {list:null, filter:"open", loading:false, err:null, type:"", late:false, brand:""};   // my tickets (every ticket for POCs); brand = one brand's card ("" = all)
@@ -1736,7 +1738,7 @@ function sumRow(items){
 }
 function renderIssues(){
   loadIssues(false);
-  const manyBrands=isPoc() && pocBrands().length>1;
+  const manyBrands=isPoc() && ticketBrands().length>1;
   if(manyBrands && !iss.brand) return renderTicketBrands();
   const w=h("div",{class:"wrap slide"});
   w.append(pageHead(isPoc()? (manyBrands && iss.brand? iss.brand+" tickets" : "All tickets") : isLead()? "Team tickets" : "Tickets",
@@ -1974,18 +1976,18 @@ function invoiceField(st, redraw){
 let issBack="issues";   // where a Megabite ticket's Back goes: the ticket list, or Escalations
 function mbCard(t){
   return h("button",{class:"icard", onclick:()=>{ curIssue=t; rv=null; mbEd=null; issBack=page==="esc"? "esc" : "issues"; go("issue"); }},
-    h("div",{class:"icard-top"}, h("b",{text:t.kitchen+(isPoc()&&t.city? " · "+t.city : "")}), h("span",{class:"pill "+stClass(t.status), text:ST_LABEL[t.status]||t.status})),
+    h("div",{class:"icard-top"}, h("b",{text:t.kitchen+(isPoc()&&t.city? " · "+t.city : "")})),
     h("p",{class:"icard-desc", text:t.description}),
     h("div",{class:"icard-meta"}, h("span",{class:"pill", text:t.category}), h("span",{class:"pill blue", text:"Order "+t.orderId}), t.level? h("span",{class:"pill", text:t.level}) : null,
       t.expense!==""? h("span",{class:"pill amber", text:"₹"+t.expense}) : null, t.deliveryTime? h("span",{class:"pill", text:"Delivered "+clock12(t.deliveryTime)}) : null, t.invoice? h("span",{class:"pill", text:"Invoice"}) : null),
-    h("div",{class:"icard-foot"}, h("span",null, icon("user"), t.am||"—"), h("span",null, icon("history"), t.status==="resolved"? "Fixed "+fmtDay(t.resolvedAt) : "Raised "+fmtDay(t.createdAt))));
+    h("div",{class:"icard-foot"}, h("span",null, icon("user"), t.am||"—"), h("span",null, icon("history"), "Raised "+fmtDay(t.createdAt))));
 }
 function renderMbIssue(){
   const t=curIssue, canEdit=isPoc();   // RMs only look; Frontend and Backend POCs update
   const w=h("div",{class:"wrap slide"});
-  w.append(pageHead("Ticket", t.category+" · order "+t.orderId, null, issBack));
+  w.append(pageHead("Escalation", t.category+" · order "+t.orderId, null, issBack));
   w.append(h("section",{class:"card icard", style:"cursor:default"},
-    h("div",{class:"icard-top"}, h("h2",{text:t.kitchen}), h("span",{class:"pill "+stClass(t.status), text:ST_LABEL[t.status]||t.status})),
+    h("div",{class:"icard-top"}, h("h2",{text:t.kitchen})),
     h("p",{class:"small muted", style:"margin:2px 0 10px", text:(t.city? t.city+" · " : "")+"raised "+fmtDT(t.createdAt)+(t.am? " by "+t.am : "")+" · "+t.id}),
     h("div",{class:"row", style:"gap:6px"}, h("span",{class:"pill", text:t.category}), t.level? h("span",{class:"pill", text:t.level+" level"}) : null),
     h("p",{style:"margin:12px 0 0; white-space:pre-wrap", text:t.description}),
@@ -1997,19 +1999,6 @@ function renderMbIssue(){
       h("span",{text:"Expense"}), h("b",{text:t.expense===""? "—" : "₹"+t.expense}),
       h("span",{text:"Invoice"}), h("b",null, t.invoice? h("a",{href:t.invoice, target:"_blank", rel:"noopener", text:"Open invoice"}) : "—"),
       h("span",{text:"Updated"}), h("b",{text:fmtDT(t.updatedAt)+(t.updatedBy? " · "+t.updatedBy : "")}))));
-  if(t.status==="resolved") w.append(h("section",{class:"card"}, h("div",{class:"card-h"}, h("span",{class:"num ok", text:"✓"}), h("h2",{text:"Resolved "+fmtDay(t.resolvedAt)})),
-    h("p",{style:"margin:0; white-space:pre-wrap", text:t.resolution||""}),
-    canEdit? h("button",{class:"btn small ghost", style:"margin-top:12px", onclick:()=>setIssue("open")}, "Reopen") : null));
-  else if(canEdit && rv){
-    w.append(h("section",{class:"card"}, h("div",{class:"card-h"}, h("h2",{text:"Mark resolved"})),
-      h("label",{class:"lab", for:"rvNote"},"How was it fixed?"),
-      h("textarea",{class:"field", id:"rvNote", placeholder:"What was done, by whom", oninput:e=>{ rv.note=e.target.value; }}, rv.note||""),
-      rv.msg? h("p",{class:"err", style:"margin:12px 0 0", text:rv.msg}) : null,
-      h("div",{class:"row", style:"margin-top:14px"}, h("button",{class:"btn ghost", onclick:()=>{ rv=null; renderIssue(); }},"Cancel"),
-        h("button",{class:"btn go", style:"flex:1", disabled:rv.working||null, onclick:()=>setIssue("resolved")}, rv.working? "Saving…" : "Mark resolved"))));
-  } else if(canEdit) w.append(h("div",{class:"row", style:"margin-top:4px"},
-    t.status==="open"? h("button",{class:"btn ghost", style:"flex:1", onclick:()=>setIssue("in_progress")}, "Start working") : h("button",{class:"btn ghost", style:"flex:1", onclick:()=>setIssue("open")}, "Back to open"),
-    h("button",{class:"btn go", style:"flex:1", onclick:()=>{ rv={note:"", photos:[], working:false, msg:null}; renderIssue(); }}, icon("check"), "Resolve")));
   if(canEdit){
     if(!mbEd || mbEd.id!==t.id) mbEd={id:t.id, pending:t.pending||"", expense:t.expense===""? "" : String(t.expense), inv:t.invoice? {url:t.invoice, name:"Invoice"} : null, invBusy:false, invMsg:null, working:false, msg:null};
     const ed=mbEd;
@@ -2035,14 +2024,14 @@ async function saveMbEdit(){
 }
 function openMbRaise(opts){
   const o=opts&&opts.order;   // from Escalations: the flagged order fills the form
-  mbs={back:(opts&&opts.back)||"issues", type:"", level:"", orderId:o? o.id : "", date:o? o.day : isoDay(Date.now()), desc:o? "Flagged: "+escReasons(o) : "", pending:"", expense:"", delTime:"", inv:null, invBusy:false, invMsg:null, working:false, msg:null, escId:o? o.id : ""};
+  mbs={back:(opts&&opts.back)||"issues", type:"", level:"", orderId:o? o.id : "", date:o? o.day : isoDay(Date.now()), desc:o? "Flagged: "+escReasons(o)+". Root cause: " : "", pending:"", expense:"", delTime:"", inv:null, invBusy:false, invMsg:null, working:false, msg:null, escId:o? o.id : ""};
   if(o){ const f=o.flags.find(x=>x.k==="o2d"); if(f && f.v>45) mbs.type="Late Delivery > 45 Min"; }
   go("raise");
 }
 function renderMbRaise(){
   if(!mbs) return openMbRaise({});
   const w=h("div",{class:"wrap slide"});
-  w.append(pageHead("Raise a ticket", "Add the order, pick the issue and say what happened.", null, mbs.back));
+  w.append(pageHead("Do RCA", "Add the order, pick the issue and write the root cause.", null, mbs.back));
   w.append(h("section",{class:"card"}, h("div",{class:"card-h"}, h("span",{class:"num"+(mbs.orderId.trim()&&mbs.date?" ok":""), text:"1"}), h("h2",{text:"Order"})),
     h("p",{style:"margin:0 0 4px"}, h("b",{text:S.outlet||"Your outlet"}), h("span",{class:"muted", text:" · "+(S.brand||"Megabite")})),
     h("label",{class:"lab", for:"mbOid"},"Order ID"),
@@ -2053,15 +2042,15 @@ function renderMbRaise(){
     h("p",{class:"lab"},"Issue type"), chips("Issue type", MB_TYPES, mbs.type, v=>{ mbs.type=v; keepScroll(renderMbRaise); }),
     mbs.type===MB_SELF? h("div",null, h("label",{class:"lab", for:"mbDt"},"Delivery time (when it reached the customer)"), h("input",{class:"field", id:"mbDt", type:"time", value:mbs.delTime, oninput:e=>{ mbs.delTime=e.target.value; }})) : null,
     h("p",{class:"lab"},"Company level"), chips("Company level", MB_LEVELS, mbs.level, v=>{ mbs.level=v; keepScroll(renderMbRaise); }),
-    h("label",{class:"lab", for:"mbDesc"},"Issue in detail"),
-    h("textarea",{class:"field", id:"mbDesc", placeholder:"What went wrong with this order", oninput:e=>{ mbs.desc=e.target.value; }}, mbs.desc),
+    h("label",{class:"lab", for:"mbDesc"},"Root cause (RCA)"),
+    h("textarea",{class:"field", id:"mbDesc", placeholder:"Why did this happen, and what will you change", oninput:e=>{ mbs.desc=e.target.value; }}, mbs.desc),
     h("label",{class:"lab", for:"mbPend"},"Pending action (optional)"),
     h("textarea",{class:"field", id:"mbPend", placeholder:"What is still to be done", oninput:e=>{ mbs.pending=e.target.value; }}, mbs.pending),
     h("label",{class:"lab", for:"mbExp"},"Any expense in ₹ (optional, numbers only)"),
     h("input",{class:"field", id:"mbExp", type:"text", inputmode:"numeric", maxlength:"6", placeholder:"Whole rupees, numbers only", autocomplete:"off", value:mbs.expense, oninput:e=>{ e.target.value=mbs.expense=e.target.value.replace(/[^0-9]/g,"").slice(0,6); }}),
     invoiceField(mbs, ()=>{ if(page==="raise") keepScroll(renderMbRaise); })));
   if(mbs.msg) w.append(h("p",{class:"err", text:mbs.msg}));
-  w.append(h("button",{class:"btn go block", style:"margin-top:4px", disabled:mbs.working||mbs.invBusy||null, onclick:submitMb}, mbs.working? "Raising…" : "Raise ticket"));
+  w.append(h("button",{class:"btn go block", style:"margin-top:4px", disabled:mbs.working||mbs.invBusy||null, onclick:submitMb}, mbs.working? "Submitting…" : "Submit RCA"));
   $("app").replaceChildren(w);
 }
 async function submitMb(){
@@ -2073,7 +2062,7 @@ async function submitMb(){
     const t=await call("raiseMegabite", S.auth, {type:mbs.type, level:mbs.level, orderId:mbs.orderId.trim(), orderDate:mbs.date, description:mbs.desc.trim(), pending:mbs.pending.trim(), expense:mbs.expense, deliveryTime:mbs.type===MB_SELF? mbs.delTime : "", invoice:mbs.inv? mbs.inv.url : ""});
     if(iss.list) iss.list.unshift(t);
     if(mbs.escId && esc.data) esc.data.items=esc.data.items.filter(x=>x.id!==mbs.escId);   // a raised order leaves the Escalations list
-    const back=mbs.back; mbs=null; buzz(); toast("Ticket raised"); go(back); loadIssues(true);
+    const back=mbs.back; mbs=null; buzz(); toast("RCA submitted"); go(back); loadIssues(true);
   }catch(e){ mbs.working=false; mbs.msg=navigator.onLine? e.message : "You're offline. Raise it when you have signal; your details are kept here."; keepScroll(renderMbRaise); }
 }
 
@@ -2601,8 +2590,7 @@ function renderOutletHome(){
     : plural(d.outlets.filter(x=>!x.sub).length,"outlet")+" still to check · "+d.slotLabel;
   const openTk=(iss.list||[]).filter(t=>t.status!=="resolved").length;
   w.append(h("div",{class:"tiles grid2"}, nzTile(tile("store", rm? "Availability check" : "Availability", sub, ()=>go("avail"), true), "avail"),
-    can("mbReports")? nzTile(tile("ticket","Escalations", escSummary()+(openTk? " · "+plural(openTk,"open ticket") : ""), ()=>{ esc.tab="review"; esc.touched=true; go("esc"); }, false, "amber"),"esc") : (rm? soonTile() : null),
-    can("mbReports")? nzTile(tile("scorecard","Kitchen insights", mbrSummary(), ()=>go("mbrep"), false, "violet"),"mbrep") : null));   // Restaurant Managers see their own outlet (simpler view); the Tickets tile moved into Escalations
+    can("mbReports")? nzTile(tile("scorecard","Reports", repSummary(), ()=>go("rep"), false, "violet"),"mbrep") : (rm? soonTile() : null)));   // Restaurant Managers see their own outlet (simpler view); the Tickets tile moved into Escalations
   if(rm && navigator.onLine && !iss.list) loadIssues(false);
   if(can("mbReports") && navigator.onLine) loadEsc(false);
   if(d && !rm){
@@ -2626,6 +2614,18 @@ function loadEsc(force){
 function escReasons(o){
   return o.flags.map(f=> f.k==="cancel"? "cancelled" : f.k==="o2d"? "delivered in "+f.v+" min (over "+f.t+")" : f.k==="kpt"? "kitchen time "+f.v+" min (over "+f.t+")" : "handover "+f.v+" min (over "+f.t+")").join(", ");
 }
+function repSummary(){ const o=esc.data? esc.data.items.length : 0; return o? plural(o,"order")+" to review · kitchen insights" : "Escalations and kitchen insights"; }
+function renderRep(){
+  loadEsc(false); if(navigator.onLine) loadMbr(false); if(isOutletRole() && !iss.list) loadIssues(false);
+  const w=h("div",{class:"wrap slide"}), rm=isOutletRole();
+  w.append(pageHead("Reports","Escalations and kitchen insights for Megabite."));
+  nzBell(w,"mbrep",renderRep);
+  const openTk=(iss.list||[]).filter(t=>t.mb && t.status!=="resolved").length;
+  w.append(h("div",{class:"tiles grid2"},
+    nzTile(tile("ticket","Escalations", escSummary(), ()=>{ esc.tab=rm? "review" : "tickets"; esc.touched=rm; go("esc"); }, false, "amber"),"esc"),
+    nzTile(tile("scorecard","Kitchen insights", mbrSummary(), ()=>go("mbrep"), false, "violet"),"mbrep")));
+  $("app").replaceChildren(w);
+}
 function escSummary(){
   const d=esc.data; if(!d) return "Orders to raise a ticket for";
   return d.items.length? plural(d.items.length,"order")+" to review" : "Nothing to review";
@@ -2648,7 +2648,7 @@ function escCard(o, canAct, reasons){
     o.items? h("p",{class:"small", style:"margin:8px 0 0", text:o.items}) : null,
     canAct && !sk? h("div",{class:"row", style:"margin-top:12px"},
       h("button",{class:"btn ghost", style:"flex:1", onclick:()=>{ esc.skip={id:o.id, reason:"", note:"", working:false, msg:null}; keepScroll(renderEsc); }}, "Skip"),
-      h("button",{class:"btn go", style:"flex:1", onclick:()=>openMbRaise({back:"esc", order:o})}, icon("plus"), "Raise ticket")) : null,
+      h("button",{class:"btn go", style:"flex:1", onclick:()=>openMbRaise({back:"esc", order:o})}, icon("plus"), "Do RCA")) : null,
     sk? h("div",{style:"margin-top:12px"}, h("label",{class:"lab", for:"skWhy"},"Why are you skipping this order?"),
       h("textarea",{class:"field", id:"skWhy", maxlength:"300", placeholder:"Write the reason", oninput:e=>{ sk.reason=e.target.value; }}, sk.reason),
       sk.msg? h("p",{class:"err", style:"margin:8px 0 0", text:sk.msg}) : null,
@@ -2658,21 +2658,21 @@ function escCard(o, canAct, reasons){
 function renderEsc(){
   loadEsc(false); loadIssues(false);
   const d=esc.data, w=h("div",{class:"wrap slide"});
-  w.append(pageHead("Escalations", "Orders that were late, cancelled or slow. Raise a ticket or skip.",
+  w.append(pageHead("Escalations", "Orders that were late, cancelled or slow. Do RCA or skip.",
     h("div",{class:"row", style:"gap:6px"},
       h("button",{class:"btn small ghost", "aria-label":"Refresh", disabled:esc.loading||null, onclick:()=>{ loadEsc(true); renderEsc(); }}, icon("refresh")),
-      isOutletRole()? h("button",{class:"btn small go", onclick:()=>openMbRaise({back:"esc"})}, icon("plus"), "Raise") : null)));   // any other issue: self delivery, modifications, etc.
+      isOutletRole()? h("button",{class:"btn small go", onclick:()=>openMbRaise({back:"esc"})}, icon("plus"), "Do RCA") : null), "rep"));   // any other issue: self delivery, modifications, etc.
   nzBell(w,"esc",renderEsc);
   const tk=(iss.list||[]).filter(t=>t.mb), openTk=tk.filter(t=>t.status!=="resolved");
   if(!isOutletRole() && esc.tab==="review" && !esc.touched) esc.tab="tickets";   // POCs mostly come to update tickets
-  w.append(h("div",{class:"seg", role:"tablist"}, ...[["review","To review"+(d? " · "+d.items.length : "")],["tickets","Tickets"+(iss.list? " · "+openTk.length+" open" : "")]].map(([k,l])=>
+  w.append(h("div",{class:"seg", role:"tablist"}, ...[["review","To review"+(d? " · "+d.items.length : "")],["tickets","Escalations"+(iss.list? " · "+tk.length : "")]].map(([k,l])=>
     h("button",{role:"tab", "aria-selected":String(esc.tab===k), onclick:()=>{ esc.tab=k; esc.touched=true; keepScroll(renderEsc); }}, l))));
   if(esc.tab==="tickets"){
     if(iss.err) w.append(h("p",{class:"err", style:"margin-top:12px", text:iss.err}));
     else if(!iss.list) w.append(h("p",{class:"empty", text:"Loading…"}));
     else {
-      const rows=tk.filter(t=>t.status!=="resolved").concat(tk.filter(t=>t.status==="resolved").slice(0,20));
-      w.append(rows.length? h("div",{class:"hlist"}, ...rows.map(mbCard)) : h("div",{class:"empty"}, h("p",{text:"No tickets yet."})));
+      const rows=tk.slice(0,60);
+      w.append(rows.length? h("div",{class:"hlist"}, ...rows.map(mbCard)) : h("div",{class:"empty"}, h("p",{text:"No escalations yet."})));
     }
     $("app").replaceChildren(w); return;
   }
@@ -2764,7 +2764,7 @@ function renderMbr(){
   const d=mbr.data, w=h("div",{class:"wrap slide"});
   const upd=d&&d.pulls? Math.max(d.pulls.up||0, d.pulls.fl||0) : 0;
   w.append(pageHead("Kitchen insights", "Megabite own-website orders"+(upd? " · updated "+fmtDT(upd) : ""),
-    h("button",{class:"btn small ghost", "aria-label":"Refresh", disabled:mbr.loading||null, onclick:()=>{ loadMbr(true); renderMbr(); }}, icon("refresh"))));
+    h("button",{class:"btn small ghost", "aria-label":"Refresh", disabled:mbr.loading||null, onclick:()=>{ loadMbr(true); renderMbr(); }}, icon("refresh")), "rep"));
   if(mbr.err && !d){ w.append(h("section",{class:"card"}, h("p",{class:"err", style:"margin:0", text:mbr.err}))); $("app").replaceChildren(w); return; }
   if(!d){ w.append(h("p",{class:"muted", style:"margin-top:16px", text:"Loading reports…"})); $("app").replaceChildren(w); return; }
   nzBell(w,"mbrep",renderMbr);
