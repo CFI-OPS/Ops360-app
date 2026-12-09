@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612081951";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612091159";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -963,7 +963,11 @@ function renderLogin(){
 }
 /* ---------- Master (Role "Master" in the Logins tab): signs in with Google or a PIN, then uses the app as anyone ---------- */
 function masterLoginCard(){
-  const nm=h("input",{class:"field", id:"lgMName", autocomplete:"username", placeholder:"Your name as in the Logins tab", value:lg.mname||"", oninput:e=>{ lg.mname=e.target.value; }});
+  const masters=AMS.map(x=>typeof x==="string"? {name:x} : x).filter(x=>x.role==="master").map(x=>x.name);   // Masters set in the Logins tab
+  if(masters.length===1 && !lg.mname) lg.mname=masters[0];
+  const nm= masters.length? h("select",{class:"field", id:"lgMName", onchange:e=>{ lg.mname=e.target.value; lg.msg=null; }},
+      h("option",{value:""}, "Choose your name"), ...masters.map(n=>h("option",{value:n, selected:n===lg.mname||null}, n)))
+    : h("input",{class:"field", id:"lgMName", autocomplete:"username", placeholder:"Your name as in the Logins tab", value:lg.mname||"", oninput:e=>{ lg.mname=e.target.value; }});
   const pin=h("input",{class:"field", id:"lgMPin", type:"password", inputmode:"numeric", autocomplete:"current-password", placeholder:"••••", value:lg.mpin||"", oninput:e=>{ lg.mpin=e.target.value; }, onkeydown:e=>{ if(e.key==="Enter") doMasterLogin(); }});
   return h("section",{class:"card"}, h("div",{class:"row", style:"justify-content:space-between; align-items:center"}, h("h2",{text:"Master sign-in"}),
       h("button",{class:"btn small ghost", onclick:()=>{ lg.master=false; lg.msg=null; renderLogin(); }}, "Hide")),
