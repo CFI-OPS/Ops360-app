@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612091858";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612091903";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -1662,7 +1662,6 @@ function renderPayAm(){
 const ISSUE_CATS = ["Maintenance & equipment","Pest control","IT / systems","Other"];
 // Megabite tickets (order escalations, Megabite.gs): raised by a Restaurant Manager, closed by Frontend / Backend POCs. Same lists as the server's.
 const MB_TYPES = ["Late Delivery > 45 Min","Self Delivery","Modified - OOS Issue","Cancelled - OOS Issue","Cancelled - Uengage"];
-const MB_LEVELS = ["Megabite","Uengage"];
 // The type chips on the ticket list: a Restaurant Manager sees Megabite types; POCs see the Olio++ types, plus Megabite's when there are Megabite tickets.
 function issueCats(){
   if(isOutletRole()) return MB_TYPES;
@@ -1721,9 +1720,10 @@ function photoChips(urls){ return h("div",{class:"row", style:"gap:6px; margin-t
 
 function loadIssues(force){
   if(iss.loading || (iss.list && !force)) return;
+  if(!force && iss.err && Date.now()-(iss.errAt||0)<120000) return;
   if(!iss.list) iss.list=cacheGet("iss");   // last list from this phone, shown while the fresh one loads
   iss.loading=true; iss.err=null;
-  call("myIssues", S.auth).then(l=>{ iss.list=l; cacheSet("iss", l); }).catch(e=>{ iss.err= navigator.onLine? e.message : "You're offline. Your tickets show when you have signal."; })
+  call("myIssues", S.auth).then(l=>{ iss.list=l; cacheSet("iss", l); }).catch(e=>{ iss.errAt=Date.now(); iss.err= navigator.onLine? e.message : "You're offline. Your tickets show when you have signal."; })
     .finally(()=>{ iss.loading=false; if(page==="issues") renderIssues(); else if(page==="home" && S.auth && !S.visit) keepScroll(renderHome); });
 }
 /* Page header used by the redesigned tabs (3 Dec 2026): back, title, one-line explanation, optional action. */
@@ -1978,7 +1978,7 @@ function mbCard(t){
   return h("button",{class:"icard", onclick:()=>{ curIssue=t; rv=null; mbEd=null; issBack=page==="esc"? "esc" : "issues"; go("issue"); }},
     h("div",{class:"icard-top"}, h("b",{text:t.kitchen+(isPoc()&&t.city? " · "+t.city : "")})),
     h("p",{class:"icard-desc", text:t.description}),
-    h("div",{class:"icard-meta"}, h("span",{class:"pill", text:t.category}), h("span",{class:"pill blue", text:"Order "+t.orderId}), t.level? h("span",{class:"pill", text:t.level}) : null,
+    h("div",{class:"icard-meta"}, h("span",{class:"pill", text:t.category}), h("span",{class:"pill blue", text:"Order "+t.orderId}),
       t.expense!==""? h("span",{class:"pill amber", text:"₹"+t.expense}) : null, t.deliveryTime? h("span",{class:"pill", text:"Delivered "+clock12(t.deliveryTime)}) : null, t.invoice? h("span",{class:"pill", text:"Invoice"}) : null),
     h("div",{class:"icard-foot"}, h("span",null, icon("user"), t.am||"—"), h("span",null, icon("history"), "Raised "+fmtDay(t.createdAt))));
 }
@@ -1989,7 +1989,7 @@ function renderMbIssue(){
   w.append(h("section",{class:"card icard", style:"cursor:default"},
     h("div",{class:"icard-top"}, h("h2",{text:t.kitchen})),
     h("p",{class:"small muted", style:"margin:2px 0 10px", text:(t.city? t.city+" · " : "")+"raised "+fmtDT(t.createdAt)+(t.am? " by "+t.am : "")+" · "+t.id}),
-    h("div",{class:"row", style:"gap:6px"}, h("span",{class:"pill", text:t.category}), t.level? h("span",{class:"pill", text:t.level+" level"}) : null),
+    h("div",{class:"row", style:"gap:6px"}, h("span",{class:"pill", text:t.category})),
     h("p",{style:"margin:12px 0 0; white-space:pre-wrap", text:t.description}),
     h("div",{class:"kv"},
       h("span",{text:"Order ID"}), h("b",{text:t.orderId||"—"}),
@@ -2024,7 +2024,7 @@ async function saveMbEdit(){
 }
 function openMbRaise(opts){
   const o=opts&&opts.order;   // from Escalations: the flagged order fills the form
-  mbs={back:(opts&&opts.back)||"issues", type:"", level:"", orderId:o? o.id : "", date:o? o.day : isoDay(Date.now()), desc:o? "Flagged: "+escReasons(o)+". Root cause: " : "", pending:"", expense:"", delTime:"", inv:null, invBusy:false, invMsg:null, working:false, msg:null, escId:o? o.id : ""};
+  mbs={back:(opts&&opts.back)||"issues", type:"", orderId:o? o.id : "", date:o? o.day : isoDay(Date.now()), desc:o? "Flagged: "+escReasons(o)+". Root cause: " : "", pending:"", expense:"", delTime:"", inv:null, invBusy:false, invMsg:null, working:false, msg:null, escId:o? o.id : ""};
   if(o){ const f=o.flags.find(x=>x.k==="o2d"); if(f && f.v>45) mbs.type="Late Delivery > 45 Min"; }
   go("raise");
 }
@@ -2038,10 +2038,9 @@ function renderMbRaise(){
     h("input",{class:"field", id:"mbOid", value:mbs.orderId, placeholder:"Order number", autocomplete:"off", oninput:e=>{ mbs.orderId=e.target.value; }}),
     h("label",{class:"lab", for:"mbOd"},"Order date"),
     h("input",{class:"field", id:"mbOd", type:"date", max:isoDay(Date.now()), value:mbs.date, oninput:e=>{ mbs.date=e.target.value; }})));
-  w.append(h("section",{class:"card"}, h("div",{class:"card-h"}, h("span",{class:"num"+(mbs.type&&mbs.level&&mbs.desc.trim()&&(mbs.type!==MB_SELF||mbs.delTime)?" ok":""), text:"2"}), h("h2",{text:"What happened"})),
+  w.append(h("section",{class:"card"}, h("div",{class:"card-h"}, h("span",{class:"num"+(mbs.type&&mbs.desc.trim()&&(mbs.type!==MB_SELF||mbs.delTime)?" ok":""), text:"2"}), h("h2",{text:"What happened"})),
     h("p",{class:"lab"},"Issue type"), chips("Issue type", MB_TYPES, mbs.type, v=>{ mbs.type=v; keepScroll(renderMbRaise); }),
     mbs.type===MB_SELF? h("div",null, h("label",{class:"lab", for:"mbDt"},"Delivery time (when it reached the customer)"), h("input",{class:"field", id:"mbDt", type:"time", value:mbs.delTime, oninput:e=>{ mbs.delTime=e.target.value; }})) : null,
-    h("p",{class:"lab"},"Company level"), chips("Company level", MB_LEVELS, mbs.level, v=>{ mbs.level=v; keepScroll(renderMbRaise); }),
     h("label",{class:"lab", for:"mbDesc"},"Root cause (RCA)"),
     h("textarea",{class:"field", id:"mbDesc", placeholder:"Why did this happen, and what will you change", oninput:e=>{ mbs.desc=e.target.value; }}, mbs.desc),
     h("label",{class:"lab", for:"mbPend"},"Pending action (optional)"),
@@ -2055,11 +2054,11 @@ function renderMbRaise(){
 }
 async function submitMb(){
   const miss=[]; if(!mbs.orderId.trim()) miss.push("the order ID"); if(!mbs.date) miss.push("the order date"); if(!mbs.type) miss.push("the issue type");
-  if(mbs.type===MB_SELF&&!mbs.delTime) miss.push("the delivery time"); if(!mbs.level) miss.push("the company level"); if(!mbs.desc.trim()) miss.push("the details");
+  if(mbs.type===MB_SELF&&!mbs.delTime) miss.push("the delivery time"); if(!mbs.desc.trim()) miss.push("the details");
   if(miss.length){ mbs.msg="Add "+miss.join(", ").replace(/, ([^,]*)$/," and $1")+"."; return keepScroll(renderMbRaise); }
   mbs.working=true; mbs.msg=null; keepScroll(renderMbRaise);
   try{
-    const t=await call("raiseMegabite", S.auth, {type:mbs.type, level:mbs.level, orderId:mbs.orderId.trim(), orderDate:mbs.date, description:mbs.desc.trim(), pending:mbs.pending.trim(), expense:mbs.expense, deliveryTime:mbs.type===MB_SELF? mbs.delTime : "", invoice:mbs.inv? mbs.inv.url : ""});
+    const t=await call("raiseMegabite", S.auth, {type:mbs.type, orderId:mbs.orderId.trim(), orderDate:mbs.date, description:mbs.desc.trim(), pending:mbs.pending.trim(), expense:mbs.expense, deliveryTime:mbs.type===MB_SELF? mbs.delTime : "", invoice:mbs.inv? mbs.inv.url : ""});
     if(iss.list) iss.list.unshift(t);
     if(mbs.escId && esc.data) esc.data.items=esc.data.items.filter(x=>x.id!==mbs.escId);   // a raised order leaves the Escalations list
     const back=mbs.back; mbs=null; buzz(); toast("RCA submitted"); go(back); loadIssues(true);
@@ -2606,9 +2605,10 @@ let esc={data:null, loading:false, err:null, at:0, tab:"review", skip:null};
 function loadEsc(force){
   if(esc.loading) return;
   if(!force && esc.data && Date.now()-esc.at<120000) return;
+  if(!force && esc.err && Date.now()-(esc.errAt||0)<120000) return;   // after a failure, wait before asking again (redraws would retry non-stop)
   esc.loading=true; esc.err=null;
   call("mbEscalations", S.auth).then(d=>{ esc.data=d; esc.at=Date.now(); })
-    .catch(e=>{ esc.err= navigator.onLine? e.message : "You're offline. Escalations show when you have signal."; })
+    .catch(e=>{ esc.errAt=Date.now(); esc.err= navigator.onLine? e.message : "You're offline. Escalations show when you have signal."; })
     .finally(()=>{ esc.loading=false; if(page==="esc") keepScroll(renderEsc); else if(page==="home" && S.auth && !S.visit) keepScroll(renderHome); });
 }
 function escReasons(o){
