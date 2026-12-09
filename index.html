@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612091854";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612091858";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -2690,7 +2690,8 @@ function renderEsc(){
 
 /* ---------- Megabite Reports (8 Dec 2026, MbReports.gs): own-website orders from UrbanPiper (kitchen) and uEngage Flash (delivery).
    Yesterday / last 7 days / month to date with comparisons, 7- and 28-day moving figures, partners, busy hours, what changed. ---------- */
-let mbr={data:null, loading:false, err:null, outlet:"All", per:"week", metric:"o2d", at:0};
+let mbr={data:null, loading:false, err:null, outlet:"All", per:"week", metric:"o2d", tab:"overview", at:0};
+const MBR_TABS=[["overview","Overview",null],["kitchen","Kitchen",["kpt","readyMark","foodWait"]],["delivery","Delivery",["o2d","late","reach","ride","cost"]],["sales","Sales",["orders","sales","aov","disc","cancel"]],["items","Items",[]]];
 function loadMbr(force){
   if(mbr.loading) return;
   if(!force && mbr.data && mbr.data.outlet===mbr.outlet && Date.now()-mbr.at<600000) return;
@@ -2759,6 +2760,15 @@ function mbrHours(hours, lateMin){
   [0,6,12,18,23].forEach(hr=>svg.append(svgEl("text",{x:hr*bw+bw/2, y:H-4, "text-anchor":"middle", "font-size":"10", fill:"#8A94A3"}, document.createTextNode(hr===0?"12a":hr<12?hr+"a":hr===12?"12p":(hr-12)+"p"))));
   return svg;
 }
+/** Items tab: what sold in the last 7 days (UrbanPiper orders). */
+function itemsTab(w,r,d){
+  const tot=r.items.reduce((a,x)=>a+x.qty,0), max=r.items.length? r.items[0].qty : 1;
+  w.append(h("section",{class:"card"}, h("div",{class:"card-h"}, h("h2",{text:"Top items · last 7 days"})),
+    r.items.length? h("p",{class:"tiny muted", style:"margin:-6px 0 8px", text:tot+" items sold across the top "+r.items.length}) : h("p",{class:"muted", text:"No item data for these days yet."}),
+    ...r.items.map(x=>h("div",{class:"mini", style:"display:block"}, h("div",{class:"row", style:"justify-content:space-between"}, h("b",{text:x.name}), h("span",{text:x.qty+" sold"})),
+      h("div",{style:"height:6px;border-radius:3px;background:#E1E9E8;margin-top:6px"}, h("div",{style:"height:6px;border-radius:3px;background:#2F6FDE;width:"+Math.round(100*x.qty/max)+"%"}))))));
+  w.append(h("p",{class:"tiny muted", style:"margin:14px 4px 24px", text:"Item names come from UrbanPiper orders; newer orders may not have item details yet."}));
+}
 function renderMbr(){
   loadMbr(false);
   const d=mbr.data, w=h("div",{class:"wrap slide"});
@@ -2769,9 +2779,13 @@ function renderMbr(){
   if(!d){ w.append(h("p",{class:"muted", style:"margin-top:16px", text:"Loading reports…"})); $("app").replaceChildren(w); return; }
   nzBell(w,"mbrep",renderMbr);
   const r=d.r, P=r.periods[mbr.per], simple=!!d.simple, TG=d.targets||{};
-  const M=simple? d.metrics.filter(m=>["orders","sales","aov","cancel","kpt","o2d","late"].indexOf(m.k)>=0) : d.metrics;   // Restaurant Managers: the simpler set
+  const Mall=simple? d.metrics.filter(m=>["orders","sales","aov","cancel","kpt","o2d","late"].indexOf(m.k)>=0) : d.metrics;   // Restaurant Managers: the simpler set
+  const tabs=MBR_TABS.filter(t=>!(simple && t[0]==="items")), tab=tabs.some(t=>t[0]===mbr.tab)? mbr.tab : "overview", tdef=MBR_TABS.find(t=>t[0]===tab);
+  const M= tdef[2]? Mall.filter(m=>tdef[2].indexOf(m.k)>=0) : Mall;
   const tstat=(m,v)=>{ const t=TG[m.k]; if(t==null||v==null||m.good!=="down") return ""; return v<=t? "t-ok" : v<=t*1.15? "t-warn" : "t-bad"; };
   if(d.outlets.length>2) w.append(h("div",{style:"margin-top:12px"}, chips("Outlet", d.outlets, mbr.outlet, v=>{ mbr.outlet=v; mbr.data=null; loadMbr(true); renderMbr(); })));
+  w.append(h("div",{class:"chips scroll", style:"margin-top:12px", role:"tablist"}, ...tabs.map(t=>h("button",{class:"chip", role:"tab", "aria-selected":String(tab===t[0]), "aria-checked":String(tab===t[0]), onclick:()=>{ mbr.tab=t[0]; if(t[2]&&t[2].length&&t[2].indexOf(mbr.metric)<0) mbr.metric=t[2][0]; keepScroll(renderMbr); }}, t[1]))));
+  if(tab==="items"){ itemsTab(w,r,d); $("app").replaceChildren(w); return; }
   w.append(h("div",{class:"seg", role:"tablist"}, ...[["day","Yesterday"],["week","7 days"],["month","Month"]].map(([k,l])=>
     h("button",{role:"tab", "aria-selected":String(mbr.per===k), onclick:()=>{ mbr.per=k; keepScroll(renderMbr); }}, l))));
   const span= P.from===P.to? new Date(P.from+"T12:00:00").toLocaleDateString("en-IN",{weekday:"short", day:"numeric", month:"short"})
@@ -2785,7 +2799,7 @@ function renderMbr(){
       h("span",{class:"kp", text:[m.p? "P80 "+mbrFmt(m, P.cur[m.k+"P"]) : "", TG[m.k]!=null? "target "+mbrFmt(m,TG[m.k]) : ""].filter(Boolean).join(" · ")}), mbrSpark(r.series[m.k].ma7));
   })));
   // What changed
-  w.append(h("section",{class:"card"}, h("div",{class:"card-h"}, h("h2",{text:"What changed"})),
+  if(tab==="overview") w.append(h("section",{class:"card"}, h("div",{class:"card-h"}, h("h2",{text:"What changed"})),
     ...r.insights.map(x=>h("div",{class:"insight"+(x.good?"":" bad")}, h("span",{class:"dot"}), h("span",{text:x.text})))));
   // Trend
   const tm=M.find(m=>m.k===mbr.metric)||M[0], ts=r.series[tm.k], last=a=>{ for(let i=a.length-1;i>=0;i--) if(a[i]!=null) return a[i]; return null; };
@@ -2795,26 +2809,23 @@ function renderMbr(){
     h("div",{class:"mleg"}, h("span",null,h("i",{style:"background:#B8C2CF;height:6px;width:6px;border-radius:50%"}),"Each day"), h("span",null,h("i",{style:"background:#2F6FDE"}),"7-day"), h("span",null,h("i",{style:"background:#0F8A6C"}),"28-day")),
     h("div",{class:"chips scroll", style:"margin-top:10px"}, ...M.map(m=>h("button",{class:"chip", role:"radio", "aria-checked":String(m.k===tm.k), onclick:()=>{ mbr.metric=m.k; keepScroll(renderMbr); }}, m.l.replace(/ \(.*\)$/,""))))));
   // Outlets (when there are several)
-  if(r.outlets && r.outlets.length>1){
+  if(tab==="overview" && r.outlets && r.outlets.length>1){
     const f=k=>M.find(m=>m.k===k);
     w.append(h("section",{class:"card"}, h("div",{class:"card-h"}, h("h2",{text:"Outlets · last 7 days"})),
       h("table",{class:"ptbl"}, h("thead",null,h("tr",null,...["Outlet","Orders","KPT","To deliver","Late"].map(t=>h("th",{text:t})))),
         h("tbody",null,...r.outlets.map(o=>h("tr",null, h("td",{text:o.name}), h("td",{text:String(o.orders)}), h("td",{text:mbrFmt(f("kpt"),o.kpt)}), h("td",{text:mbrFmt(f("o2d"),o.o2d)}), h("td",{class:o.late>=10?"late-txt":"", text:mbrFmt(f("late"),o.late)})))))));
   }
   // Delivery partners
-  if(r.partners.length && !simple){
+  if(tab==="delivery" && r.partners.length && !simple){
     const f=k=>M.find(m=>m.k===k);
     w.append(h("section",{class:"card"}, h("div",{class:"card-h"}, h("h2",{text:"Delivery partners · last 28 days"})),
       h("table",{class:"ptbl"}, h("thead",null,h("tr",null,...["Partner","Orders","To deliver","Late","Cost"].map(t=>h("th",{text:t})))),
         h("tbody",null,...r.partners.map(p=>h("tr",null, h("td",{text:p.name}), h("td",{text:String(p.orders)}), h("td",{text:mbrFmt(f("o2d"),p.o2d)}), h("td",{class:p.late>=10?"late-txt":"", text:mbrFmt(f("late"),p.late)}), h("td",{text:mbrFmt(f("cost"),p.cost)})))))));
   }
   // Busy hours
-  w.append(h("section",{class:"card"}, h("div",{class:"card-h"}, h("h2",{text:"Orders by hour · last 28 days"})),
+  if(tab==="kitchen"||tab==="sales"||tab==="delivery") w.append(h("section",{class:"card"}, h("div",{class:"card-h"}, h("h2",{text:"Orders by hour · last 28 days"})),
     h("div",{class:"mchart"}, mbrHours(r.hours, d.lateMin)),
     h("div",{class:"mleg"}, h("span",null,h("i",{style:"background:#2F6FDE"}),"On time"), h("span",null,h("i",{style:"background:#E8A33D"}),"5%+ late"), h("span",null,h("i",{style:"background:#D93B30"}),"10%+ late"))));
-  // Top items
-  if(r.items.length && !simple) w.append(h("section",{class:"card"}, h("div",{class:"card-h"}, h("h2",{text:"Top items · last 7 days"})),
-    ...r.items.map(x=>h("div",{class:"mini"}, h("b",{text:x.name}), h("span",{text:x.qty+" sold"})))));
   w.append(h("p",{class:"tiny muted", style:"margin:14px 4px 24px", text:"Kitchen times (KPT, food ready) come from UrbanPiper"+(d.upFrom? " from "+d.upFrom : "")+"; delivery times from uEngage"+(d.flFrom? " from "+d.flFrom : "")+". Times are averages; P80 means 8 in 10 orders were that fast or faster. Late = more than "+d.lateMin+" minutes from order to delivery. Green, amber and red compare a figure with its target (amber = within 15%)."}));
   $("app").replaceChildren(w);
 }
