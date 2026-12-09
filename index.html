@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612091903";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612091913";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -315,6 +315,43 @@ body{background:linear-gradient(180deg,#E8F4F2 0,var(--bg) 280px) no-repeat, var
 .insight:first-of-type{border-top:0}
 .insight .dot{width:8px; height:8px; border-radius:50%; margin-top:7px; flex:none; background:var(--pass)}
 .insight.bad .dot{background:var(--fail)}
+/* Kitchen insights, redesigned 9 Dec 2026: hero chart, status-coloured cards, bars instead of tables */
+.hero2{background:linear-gradient(135deg,#17428F 0%,#2F6FDE 58%,#14A085 135%); color:#fff; border-radius:22px; padding:16px 16px 12px; margin-top:12px; box-shadow:0 10px 26px rgba(47,111,222,.28)}
+.hero2 .hl{font-size:13px; font-weight:650; opacity:.88}
+.hero2 .hv{font-size:44px; font-weight:800; line-height:1.05; letter-spacing:-.025em; font-variant-numeric:tabular-nums; margin-top:2px}
+.hero2 .hv small{font-size:18px; font-weight:700; opacity:.85; margin-left:5px; letter-spacing:0}
+.hero2 .hrow{display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-top:8px}
+.chip2{display:inline-flex; gap:4px; align-items:center; padding:3px 10px; border-radius:999px; font-size:12.5px; font-weight:700; background:rgba(255,255,255,.2); color:#fff}
+.chip2.good{background:#fff; color:#0F766E} .chip2.bad{background:#FFE4E1; color:#B42318}
+.hero2 svg{width:100%; height:auto; display:block; margin-top:8px}
+.hero2 .hmeta{display:flex; gap:18px; font-size:12px; opacity:.92; margin-top:4px}
+.hero2 .hmeta b{font-weight:750; font-size:13px; display:block}
+.kgrid{gap:10px}
+.kpi{border:0; border-radius:18px; padding:12px 12px 8px; position:relative; overflow:hidden}
+.kpi::before{content:""; position:absolute; left:0; top:0; bottom:0; width:4px; background:var(--line)}
+.kpi.st-ok::before{background:var(--pass)} .kpi.st-warn::before{background:#E8A33D} .kpi.st-bad::before{background:var(--fail)}
+.kpi.on{box-shadow:0 0 0 2px var(--blue), var(--shadow)}
+.kpi .kl{min-height:0; font-size:12px; text-transform:uppercase; letter-spacing:.04em; color:var(--ink-3); font-weight:700}
+.kpi .kv{display:block; border:0; padding:0; font-size:26px; font-weight:800; margin-top:4px; letter-spacing:-.02em}
+.kpi .kl{border:0; padding:0; display:block}
+.kpi .kv small{display:inline; font-size:13px; font-weight:700; color:var(--ink-2); margin-left:3px; letter-spacing:0}
+.kpi .kd{display:inline-block; align-self:flex-start; margin-top:4px; padding:1px 8px; border-radius:999px; background:var(--na-bg); font-size:11.5px}
+.kpi .kd.good{background:var(--pass-bg)} .kpi .kd.bad{background:var(--fail-bg)}
+.kpi .kp{min-height:0; margin-top:4px}
+.kpi svg{height:30px; margin-top:6px}
+.insight{border-top:0; padding:6px 0}
+.insight .dot{width:20px; height:20px; margin-top:0; display:grid; place-items:center; color:#fff; font-size:11px; font-weight:800}
+.prow{padding:12px 0; border-top:1px solid var(--line)} .prow:first-of-type{border-top:0}
+.prow .pt{display:flex; justify-content:space-between; align-items:baseline; gap:8px}
+.prow .pt b{font-size:15px} .prow .pt span{font-size:12.5px; color:var(--ink-2)}
+.prow .pbar{height:6px; border-radius:3px; background:var(--na-bg); margin:7px 0 8px; overflow:hidden}
+.prow .pbar i{display:block; height:100%; border-radius:3px; background:linear-gradient(90deg,#2F6FDE,#14A085)}
+.prow .pm{display:grid; grid-template-columns:repeat(3,1fr); gap:6px}
+.prow .pm div{background:var(--soft); border-radius:10px; padding:6px 8px}
+.prow .pm em{display:block; font-style:normal; font-size:11px; color:var(--ink-3); font-weight:650}
+.prow .pm b{font-size:15px; font-variant-numeric:tabular-nums} .prow .pm b.red{color:var(--fail)}
+.rank{display:inline-grid; place-items:center; width:22px; height:22px; border-radius:50%; background:var(--blue-soft); color:var(--blue-deep); font-size:12px; font-weight:800; margin-right:8px}
+.sechint{font-size:12px; color:var(--ink-3); margin:12px 4px 0}
 .sum.green.on{border-color:var(--pass); box-shadow:0 0 0 3px rgba(31,157,85,.14)}
 .icard{border:1px solid rgba(225,233,232,.8); border-left:4px solid #CBD5E1; padding:14px 14px 12px}
 .icard.pri-high{border-left-color:var(--fail)} .icard.pri-medium{border-left-color:#E0A100} .icard.pri-low{border-left-color:#94A3B8}
@@ -1272,10 +1309,10 @@ function nzHome(){ if(page!=="home") return; loadNudges(); }
 function loadNudges(){
   if(!S.auth) return;   // Restaurant Managers get their Megabite ticket reminders from the server too (availability ones are worked out in the app)
   if(nz.who!==nzWho()) nz={who:nzWho(), items:null, at:0, loading:false};
-  if(nz.loading || !navigator.onLine || (nz.items && Date.now()-nz.at<600000)) return;
+  if(nz.loading || !navigator.onLine || (nz.items && Date.now()-nz.at<600000) || (nz.errAt && Date.now()-nz.errAt<120000)) return;
   nz.loading=true; const who=nz.who;
   call("nudges", S.auth).then(r=>{ if(nz.who!==who) return; nz.items=(r&&r.items)||[]; nz.at=Date.now(); if(page==="home" && !S.visit) keepScroll(renderHome); })
-    .catch(()=>{}).finally(()=>{ nz.loading=false; });
+    .catch(()=>{ nz.errAt=Date.now(); }).finally(()=>{ nz.loading=false; });
 }
 // A reminder shows on the tile it belongs to, like new audits on the Audits tile: a count badge on the icon and the
 // first reminder as the tile's second line. go = the screen the tile opens ("visit", "dashboard", "staff").
@@ -2481,11 +2518,12 @@ let aud = {list:null, loading:false, err:null, filter:"all", q:"", am:"", city:"
 let curAud = null, audBack = "audits";   // audit being viewed, and where Back goes
 function loadAudits(force){
   if(aud.loading || (aud.list && !force)) return;
+  if(!force && aud.err && Date.now()-(aud.errAt||0)<120000) return;
   if(!aud.list) aud.list=cacheGet("aud");
   aud.loading=true; aud.err=null;
   const before=aud.list? new Set(aud.list.filter(v=>v.status==="submitted").map(v=>v.id)) : null;
   call("allVisits", S.auth).then(l=>{ aud.list=l; cacheSet("aud", l);
-    if(before){ const n=l.filter(v=>v.status==="submitted" && !before.has(v.id)).length; if(n) toast(plural(n,"new audit")+" just came in. See the bell on Audits."); } }).catch(e=>{ aud.err= navigator.onLine? e.message : "You're offline. Audits show when you have signal."; })
+    if(before){ const n=l.filter(v=>v.status==="submitted" && !before.has(v.id)).length; if(n) toast(plural(n,"new audit")+" just came in. See the bell on Audits."); } }).catch(e=>{ aud.errAt=Date.now(); aud.err= navigator.onLine? e.message : "You're offline. Audits show when you have signal."; })
     .finally(()=>{ aud.loading=false; if(page==="dashboard") keepScroll(renderDashboard); else if(page==="home" && (isFrontend()||isLead())) keepScroll(renderHome); nav(); });
 }
 const scoreClass=s=> s===""||s==null? "" : +s<70? "red" : +s>=90? "green" : "blue";
@@ -2658,7 +2696,7 @@ function escCard(o, canAct, reasons){
 function renderEsc(){
   loadEsc(false); loadIssues(false);
   const d=esc.data, w=h("div",{class:"wrap slide"});
-  w.append(pageHead("Escalations", "Orders that were late, cancelled or slow. Do RCA or skip.",
+  w.append(pageHead("Escalations", "Orders delivered late or cancelled. Do RCA or skip.",
     h("div",{class:"row", style:"gap:6px"},
       h("button",{class:"btn small ghost", "aria-label":"Refresh", disabled:esc.loading||null, onclick:()=>{ loadEsc(true); renderEsc(); }}, icon("refresh")),
       isOutletRole()? h("button",{class:"btn small go", onclick:()=>openMbRaise({back:"esc"})}, icon("plus"), "Do RCA") : null), "rep"));   // any other issue: self delivery, modifications, etc.
@@ -2667,6 +2705,7 @@ function renderEsc(){
   if(!isOutletRole() && esc.tab==="review" && !esc.touched) esc.tab="tickets";   // POCs mostly come to update tickets
   w.append(h("div",{class:"seg", role:"tablist"}, ...[["review","To review"+(d? " · "+d.items.length : "")],["tickets","Escalations"+(iss.list? " · "+tk.length : "")]].map(([k,l])=>
     h("button",{role:"tab", "aria-selected":String(esc.tab===k), onclick:()=>{ esc.tab=k; esc.touched=true; keepScroll(renderEsc); }}, l))));
+  if(isOutletRole()) w.append(h("button",{class:"btn go block", style:"margin-top:12px", onclick:()=>openMbRaise({back:"esc"})}, icon("plus"), "Do RCA for another issue (self delivery, modification, other)"));
   if(esc.tab==="tickets"){
     if(iss.err) w.append(h("p",{class:"err", style:"margin-top:12px", text:iss.err}));
     else if(!iss.list) w.append(h("p",{class:"empty", text:"Loading…"}));
@@ -2679,7 +2718,7 @@ function renderEsc(){
   if(esc.err && !d){ w.append(h("p",{class:"err", style:"margin-top:12px", text:esc.err})); $("app").replaceChildren(w); return; }
   if(!d){ w.append(h("p",{class:"empty", text:"Loading…"})); $("app").replaceChildren(w); return; }
   const fresh=d.items.filter(x=>x.isNew), old=d.items.length-fresh.length;
-  w.append(h("p",{class:"tiny muted", style:"margin:10px 2px", text:"Over "+d.thr.o2d+" min to deliver, kitchen over "+d.thr.kpt+" min, handover over "+d.thr.handover+" min, or cancelled. Yesterday and the day before are new; older ones wait up to "+d.keepDays+" days. Handover times come once the delivery data is in, so it can lag a day."}));
+  w.append(h("p",{class:"tiny muted", style:"margin:10px 2px", text:"Delivered in over "+d.thr.o2d+" min, or cancelled. Yesterday and the day before are new; older ones wait up to "+d.keepDays+" days."}));
   if(!d.items.length) w.append(h("div",{class:"empty"}, h("p",{text:"Nothing to review. Nice."})));
   else {
     if(fresh.length) w.append(h("p",{class:"sec-t", text:"New · "+fresh.length}), ...fresh.map(o=>escCard(o,d.canAct,d.reasons)));
@@ -2725,13 +2764,51 @@ function mbrDelta(m,cur,prev){
 const SVGNS="http://www.w3.org/2000/svg";
 function svgEl(tag, attrs, ...kids){ const e=document.createElementNS(SVGNS,tag); for(const k in attrs||{}) if(attrs[k]!=null) e.setAttribute(k,attrs[k]); kids.flat().forEach(c=>c&&e.append(c)); return e; }
 /** A small line for a KPI card: the 7-day moving figure over the last 28 days. */
-function mbrSpark(vals){
+/** Smooth curve through points (Catmull-Rom to Bezier). */
+function mbrCurve(p){
+  if(p.length<2) return ""; let d="M"+p[0][0].toFixed(1)+","+p[0][1].toFixed(1);
+  for(let i=0;i<p.length-1;i++){ const a=p[i-1]||p[i], b=p[i], c=p[i+1], e=p[i+2]||c;
+    d+=" C"+(b[0]+(c[0]-a[0])/6).toFixed(1)+","+(b[1]+(c[1]-a[1])/6).toFixed(1)+" "+(c[0]-(e[0]-b[0])/6).toFixed(1)+","+(c[1]-(e[1]-b[1])/6).toFixed(1)+" "+c[0].toFixed(1)+","+c[1].toFixed(1); }
+  return d;
+}
+/** Value split for big numbers: {n:"23.4", u:"min"}. */
+function mbrParts(m,v){
+  if(v==null||!isFinite(v)) return {n:"—", u:""};
+  if(m.u==="₹") return {n:"₹"+Math.round(v).toLocaleString("en-IN"), u:""};
+  if(m.u==="%") return {n:(v<10&&v>0? v.toFixed(1) : String(Math.round(v))), u:"%"};
+  if(m.u==="min") return {n:(v<10? v.toFixed(1) : String(Math.round(v))), u:"min"};
+  return {n:Math.round(v).toLocaleString("en-IN"), u:""};
+}
+/** Hero chart on the blue card: the 7-day figure as a smooth area, each day as a dot, the latest value marked. Last 30 days. */
+function mbrHero(m, days, s){
+  const W=340, H=150, L=6, R=10, T=14, B=22, N=30, ds=days.slice(-N), d7=s.ma7.slice(-N), dd=s.d.slice(-N), d28=s.ma28.slice(-N);
+  const svg=svgEl("svg",{viewBox:"0 0 "+W+" "+H, role:"img", "aria-label":m.l+" over the last 30 days"});
+  const all=[].concat(d7,dd,d28).filter(x=>x!=null&&isFinite(x));
+  if(!all.length){ svg.append(svgEl("text",{x:W/2, y:H/2, "text-anchor":"middle", "font-size":"12", fill:"rgba(255,255,255,.8)"}, document.createTextNode("No data yet"))); return svg; }
+  let lo=Math.min(...all), hi=Math.max(...all); const pad=(hi-lo||1)*0.18; lo=Math.max(0,lo-pad); hi=hi+pad;
+  const x=i=>L+i/(N-1)*(W-L-R), y=v=>T+(1-(v-lo)/(hi-lo))*(H-T-B);
+  svg.append(svgEl("defs",null, svgEl("linearGradient",{id:"hg", x1:"0", y1:"0", x2:"0", y2:"1"}, svgEl("stop",{offset:"0", "stop-color":"#fff", "stop-opacity":".38"}), svgEl("stop",{offset:"1", "stop-color":"#fff", "stop-opacity":"0"}))));
+  [0.25,0.5,0.75].forEach(f=>svg.append(svgEl("line",{x1:L, x2:W-R, y1:T+f*(H-T-B), y2:T+f*(H-T-B), stroke:"rgba(255,255,255,.14)", "stroke-width":"1"})));
+  const pts=d7.map((v,i)=>v==null?null:[x(i),y(v)]).filter(Boolean);
+  if(pts.length>1){ const line=mbrCurve(pts); svg.append(svgEl("path",{d:line+" L"+pts[pts.length-1][0].toFixed(1)+","+(H-B)+" L"+pts[0][0].toFixed(1)+","+(H-B)+" Z", fill:"url(#hg)"}));
+    svg.append(svgEl("path",{d:line, fill:"none", stroke:"#fff", "stroke-width":"2.6", "stroke-linecap":"round"})); }
+  const p28=d28.map((v,i)=>v==null?null:[x(i),y(v)]).filter(Boolean);
+  if(p28.length>1) svg.append(svgEl("path",{d:mbrCurve(p28), fill:"none", stroke:"rgba(255,255,255,.7)", "stroke-width":"1.6", "stroke-dasharray":"4 4"}));
+  dd.forEach((v,i)=>{ if(v!=null) svg.append(svgEl("circle",{cx:x(i), cy:y(v), r:"2", fill:"rgba(255,255,255,.55)"})); });
+  let li=-1; d7.forEach((v,i)=>{ if(v!=null) li=i; });
+  if(li>=0){ const cx=x(li), cy=y(d7[li]), t=mbrParts(m,d7[li]), txt=t.n+(t.u? " "+t.u : ""), bw=txt.length*7+14, bx=Math.min(Math.max(cx-bw/2,L),W-R-bw), by=Math.max(0,cy-34);
+    svg.append(svgEl("circle",{cx:cx, cy:cy, r:"8", fill:"rgba(255,255,255,.25)"}), svgEl("circle",{cx:cx, cy:cy, r:"4.5", fill:"#fff"}));
+    svg.append(svgEl("rect",{x:bx, y:by, width:bw, height:20, rx:"10", fill:"#fff"}), svgEl("text",{x:bx+bw/2, y:by+14, "text-anchor":"middle", "font-size":"11.5", "font-weight":"800", fill:"#17428F"}, document.createTextNode(txt))); }
+  [0, Math.floor((N-1)/2), N-1].forEach(i=>{ const dt=new Date(ds[i]+"T12:00:00"); svg.append(svgEl("text",{x:x(i), y:H-5, "text-anchor": i===0?"start": i===N-1?"end":"middle", "font-size":"10.5", fill:"rgba(255,255,255,.8)"}, document.createTextNode(dt.toLocaleDateString("en-IN",{day:"numeric",month:"short"})))); });
+  return svg;
+}
+function mbrSpark(vals, col){
   const v=vals.slice(-28), pts=v.map((y,i)=>[i,y]).filter(p=>p[1]!=null);
   const s=svgEl("svg",{viewBox:"0 0 100 26", preserveAspectRatio:"none", "aria-hidden":"true"});
   if(pts.length<2) return s;
   const lo=Math.min(...pts.map(p=>p[1])), hi=Math.max(...pts.map(p=>p[1])), rg=hi-lo||1;
-  const d=pts.map((p,i)=>(i?"L":"M")+(p[0]/(v.length-1)*100).toFixed(1)+","+(23-(p[1]-lo)/rg*20).toFixed(1)).join(" ");
-  s.append(svgEl("path",{d:d, fill:"none", stroke:"#2F6FDE", "stroke-width":"1.6", "vector-effect":"non-scaling-stroke"}));
+  const xy=pts.map(p=>[p[0]/(v.length-1)*100, 23-(p[1]-lo)/rg*20]), d=mbrCurve(xy), c=col||"#2F6FDE";
+  s.append(svgEl("path",{d:d+" L100,26 L0,26 Z", fill:c, "fill-opacity":".10"}), svgEl("path",{d:d, fill:"none", stroke:c, "stroke-width":"1.8", "vector-effect":"non-scaling-stroke", "stroke-linecap":"round"}));
   return s;
 }
 /** The trend chart: each day (dots), the 7-day moving figure (blue) and the 28-day one (teal, dashed). */
@@ -2752,12 +2829,15 @@ function mbrChart(m, days, s){
 }
 /** Orders by hour of day (last 28 days); hours with more late deliveries are red. */
 function mbrHours(hours, lateMin){
-  const W=340, H=120, B=18, T=6;
+  const W=340, H=140, B=20, T=18;
   const svg=svgEl("svg",{viewBox:"0 0 "+W+" "+H, role:"img", "aria-label":"Orders by hour of day"});
   if(!hours.length) return svg;
-  const max=Math.max(...hours.map(x=>x.orders)), bw=W/24;
-  hours.forEach(x=>{ const bh=(x.orders/max)*(H-B-T); svg.append(svgEl("rect",{x:x.h*bw+1.5, y:H-B-bh, width:bw-3, height:bh, rx:"2", fill: x.late>=10? "#D93B30" : x.late>=5? "#E8A33D" : "#2F6FDE"}, svgEl("title",null, document.createTextNode(x.h+":00 · "+x.orders+" orders · "+Math.round(x.late||0)+"% over "+lateMin+" min")))); });
-  [0,6,12,18,23].forEach(hr=>svg.append(svgEl("text",{x:hr*bw+bw/2, y:H-4, "text-anchor":"middle", "font-size":"10", fill:"#8A94A3"}, document.createTextNode(hr===0?"12a":hr<12?hr+"a":hr===12?"12p":(hr-12)+"p"))));
+  const max=Math.max(...hours.map(x=>x.orders)), bw=W/24, peak=hours.find(x=>x.orders===max);
+  svg.append(svgEl("line",{x1:0, x2:W, y1:H-B, y2:H-B, stroke:"#E1E9E8"}));
+  hours.forEach(x=>{ const bh=Math.max(3,(x.orders/max)*(H-B-T)), col= x.late>=10? "#D93B30" : x.late>=5? "#E8A33D" : "#2F6FDE";
+    svg.append(svgEl("rect",{x:x.h*bw+2, y:H-B-bh, width:bw-4, height:bh, rx:"3.5", fill:col, "fill-opacity": x===peak? "1" : ".78"}, svgEl("title",null, document.createTextNode(x.h+":00 · "+x.orders+" orders · "+Math.round(x.late||0)+"% over "+lateMin+" min")))); });
+  if(peak){ const px=peak.h*bw+bw/2; svg.append(svgEl("text",{x:Math.min(Math.max(px,14),W-14), y:H-B-Math.max(3,(peak.orders/max)*(H-B-T))-5, "text-anchor":"middle", "font-size":"11", "font-weight":"800", fill:"#111418"}, document.createTextNode(String(peak.orders)))); }
+  [0,6,12,18,23].forEach(hr=>svg.append(svgEl("text",{x:hr*bw+bw/2, y:H-5, "text-anchor":"middle", "font-size":"10.5", fill:"#8A94A3"}, document.createTextNode(hr===0?"12a":hr<12?hr+"a":hr===12?"12p":(hr-12)+"p"))));
   return svg;
 }
 /** Items tab: what sold in the last 7 days (UrbanPiper orders). */
@@ -2765,7 +2845,7 @@ function itemsTab(w,r,d){
   const tot=r.items.reduce((a,x)=>a+x.qty,0), max=r.items.length? r.items[0].qty : 1;
   w.append(h("section",{class:"card"}, h("div",{class:"card-h"}, h("h2",{text:"Top items · last 7 days"})),
     r.items.length? h("p",{class:"tiny muted", style:"margin:-6px 0 8px", text:tot+" items sold across the top "+r.items.length}) : h("p",{class:"muted", text:"No item data for these days yet."}),
-    ...r.items.map(x=>h("div",{class:"mini", style:"display:block"}, h("div",{class:"row", style:"justify-content:space-between"}, h("b",{text:x.name}), h("span",{text:x.qty+" sold"})),
+    ...r.items.map(x=>h("div",{class:"mini", style:"display:block"}, h("div",{class:"row", style:"justify-content:space-between"}, h("b",null, h("span",{class:"rank", text:String(r.items.indexOf(x)+1)}), x.name), h("span",{text:x.qty+" sold"})),
       h("div",{style:"height:6px;border-radius:3px;background:#E1E9E8;margin-top:6px"}, h("div",{style:"height:6px;border-radius:3px;background:#2F6FDE;width:"+Math.round(100*x.qty/max)+"%"}))))));
   w.append(h("p",{class:"tiny muted", style:"margin:14px 4px 24px", text:"Item names come from UrbanPiper orders; newer orders may not have item details yet."}));
 }
@@ -2791,39 +2871,39 @@ function renderMbr(){
   const span= P.from===P.to? new Date(P.from+"T12:00:00").toLocaleDateString("en-IN",{weekday:"short", day:"numeric", month:"short"})
     : new Date(P.from+"T12:00:00").toLocaleDateString("en-IN",{day:"numeric", month:"short"})+" – "+new Date(P.to+"T12:00:00").toLocaleDateString("en-IN",{day:"numeric", month:"short"});
   w.append(h("p",{class:"tiny muted", style:"margin:10px 2px 0", text:P.label+" · "+span+" · arrows "+P.vs}));
-  // KPI cards: tap one to see its trend
+  // Hero: the chosen figure, big, with its last 30 days. Tap a card below to change it.
+  const tm=M.find(m=>m.k===mbr.metric)||M[0], ts=r.series[tm.k], lastv=a=>{ for(let i=a.length-1;i>=0;i--) if(a[i]!=null) return a[i]; return null; };
+  { const pv=mbrParts(tm,P.cur[tm.k]), dl=mbrDelta(tm,P.cur[tm.k],P.prev[tm.k]), per=(tm.k==="orders"||tm.k==="sales")? " /day" : "";
+    w.append(h("section",{class:"hero2", id:"mbrTrend"},
+      h("div",{class:"hl", text:tm.l+" · "+P.label}),
+      h("div",{class:"hv"}, pv.n, pv.u? h("small",{text:pv.u}) : null),
+      h("div",{class:"hrow"}, h("span",{class:"chip2 "+dl.c, text:dl.t+" "+P.vs}), TG[tm.k]!=null? h("span",{class:"chip2", text:"Target "+mbrFmt(tm,TG[tm.k])}) : null, tm.p? h("span",{class:"chip2", text:"P80 "+mbrFmt(tm,P.cur[tm.k+"P"])}) : null),
+      mbrHero(tm, r.days, ts),
+      h("div",{class:"hmeta"}, h("span",null,"7-day",h("b",{text:mbrFmt(tm,lastv(ts.ma7))+per})), h("span",null,"28-day",h("b",{text:mbrFmt(tm,lastv(ts.ma28))+per})), h("span",null,"Chart",h("b",{text:"30 days"})))));
+  }
+  // Figure cards: the coloured edge shows the target (green on target, amber near, red off). Tap one to chart it.
+  w.append(h("p",{class:"sechint", text:"Tap a card to chart it above."}));
   w.append(h("div",{class:"kgrid"}, ...M.map(m=>{
-    const dl=mbrDelta(m, P.cur[m.k], P.prev[m.k]);
-    return h("button",{class:"kpi"+(mbr.metric===m.k?" on":""), onclick:()=>{ mbr.metric=m.k; keepScroll(renderMbr); const t=$("mbrTrend"); if(t) t.scrollIntoView({behavior:"smooth", block:"start"}); }},
-      h("span",{class:"kl", text:m.l}), h("span",{class:"kv "+tstat(m,P.cur[m.k]), text:mbrFmt(m, P.cur[m.k])}), h("span",{class:"kd "+dl.c, text:dl.t}),
-      h("span",{class:"kp", text:[m.p? "P80 "+mbrFmt(m, P.cur[m.k+"P"]) : "", TG[m.k]!=null? "target "+mbrFmt(m,TG[m.k]) : ""].filter(Boolean).join(" · ")}), mbrSpark(r.series[m.k].ma7));
+    const dl=mbrDelta(m, P.cur[m.k], P.prev[m.k]), st=tstat(m,P.cur[m.k]), pv=mbrParts(m,P.cur[m.k]), col= st==="t-bad"? "#D93B30" : st==="t-warn"? "#E8A33D" : st==="t-ok"? "#1F9D55" : "#2F6FDE";
+    return h("button",{class:"kpi"+(st? " st-"+st.slice(2) : "")+(tm.k===m.k?" on":""), onclick:()=>{ mbr.metric=m.k; keepScroll(renderMbr); const t=$("mbrTrend"); if(t) t.scrollIntoView({behavior:"smooth", block:"start"}); }},
+      h("span",{class:"kl", text:m.l.replace(/ \(.*\)$/,"")}), h("span",{class:"kv"}, pv.n, pv.u? h("small",{text:pv.u}) : null), h("span",{class:"kd "+dl.c, text:dl.t}),
+      h("span",{class:"kp", text:[m.p? "P80 "+mbrFmt(m, P.cur[m.k+"P"]) : "", TG[m.k]!=null? "target "+mbrFmt(m,TG[m.k]) : ""].filter(Boolean).join(" · ")}), mbrSpark(r.series[m.k].ma7, col));
   })));
   // What changed
   if(tab==="overview") w.append(h("section",{class:"card"}, h("div",{class:"card-h"}, h("h2",{text:"What changed"})),
-    ...r.insights.map(x=>h("div",{class:"insight"+(x.good?"":" bad")}, h("span",{class:"dot"}), h("span",{text:x.text})))));
-  // Trend
-  const tm=M.find(m=>m.k===mbr.metric)||M[0], ts=r.series[tm.k], last=a=>{ for(let i=a.length-1;i>=0;i--) if(a[i]!=null) return a[i]; return null; };
-  w.append(h("section",{class:"card", id:"mbrTrend"}, h("div",{class:"card-h"}, h("h2",{text:tm.l})),
-    h("p",{class:"tiny muted", style:"margin:-6px 0 8px", text:"Last 60 days · 7-day figure now "+mbrFmt(tm,last(ts.ma7))+" · 28-day "+mbrFmt(tm,last(ts.ma28))+((tm.k==="orders"||tm.k==="sales")? " (per day)" : "")}),
-    h("div",{class:"mchart"}, mbrChart(tm, r.days, ts)),
-    h("div",{class:"mleg"}, h("span",null,h("i",{style:"background:#B8C2CF;height:6px;width:6px;border-radius:50%"}),"Each day"), h("span",null,h("i",{style:"background:#2F6FDE"}),"7-day"), h("span",null,h("i",{style:"background:#0F8A6C"}),"28-day")),
-    h("div",{class:"chips scroll", style:"margin-top:10px"}, ...M.map(m=>h("button",{class:"chip", role:"radio", "aria-checked":String(m.k===tm.k), onclick:()=>{ mbr.metric=m.k; keepScroll(renderMbr); }}, m.l.replace(/ \(.*\)$/,""))))));
-  // Outlets (when there are several)
-  if(tab==="overview" && r.outlets && r.outlets.length>1){
-    const f=k=>M.find(m=>m.k===k);
-    w.append(h("section",{class:"card"}, h("div",{class:"card-h"}, h("h2",{text:"Outlets · last 7 days"})),
-      h("table",{class:"ptbl"}, h("thead",null,h("tr",null,...["Outlet","Orders","KPT","To deliver","Late"].map(t=>h("th",{text:t})))),
-        h("tbody",null,...r.outlets.map(o=>h("tr",null, h("td",{text:o.name}), h("td",{text:String(o.orders)}), h("td",{text:mbrFmt(f("kpt"),o.kpt)}), h("td",{text:mbrFmt(f("o2d"),o.o2d)}), h("td",{class:o.late>=10?"late-txt":"", text:mbrFmt(f("late"),o.late)})))))));
-  }
-  // Delivery partners
-  if(tab==="delivery" && r.partners.length && !simple){
-    const f=k=>M.find(m=>m.k===k);
-    w.append(h("section",{class:"card"}, h("div",{class:"card-h"}, h("h2",{text:"Delivery partners · last 28 days"})),
-      h("table",{class:"ptbl"}, h("thead",null,h("tr",null,...["Partner","Orders","To deliver","Late","Cost"].map(t=>h("th",{text:t})))),
-        h("tbody",null,...r.partners.map(p=>h("tr",null, h("td",{text:p.name}), h("td",{text:String(p.orders)}), h("td",{text:mbrFmt(f("o2d"),p.o2d)}), h("td",{class:p.late>=10?"late-txt":"", text:mbrFmt(f("late"),p.late)}), h("td",{text:mbrFmt(f("cost"),p.cost)})))))));
-  }
+    ...r.insights.map(x=>h("div",{class:"insight"+(x.good?"":" bad")}, h("span",{class:"dot", text:x.good?"✓":"!"}), h("span",{text:x.text})))));
+  // Outlets and partners: one card per row with a share bar and three figures
+  const fm=k=>M.find(m=>m.k===k)||d.metrics.find(m=>m.k===k);
+  const rows=(title, list, name, sub, figs)=>{ const mx=Math.max(1,...list.map(x=>x.orders));
+    return h("section",{class:"card"}, h("div",{class:"card-h"}, h("h2",{text:title})), ...list.map(x=>h("div",{class:"prow"},
+      h("div",{class:"pt"}, h("b",{text:name(x)}), h("span",{text:sub(x)})), h("div",{class:"pbar"}, h("i",{style:"width:"+Math.round(100*x.orders/mx)+"%"})),
+      h("div",{class:"pm"}, ...figs(x).map(f=>h("div",null, h("em",{text:f[0]}), h("b",{class:f[2]||"", text:f[1]}))))))); };
+  if(tab==="overview" && r.outlets && r.outlets.length>1) w.append(rows("Outlets · last 7 days", r.outlets, x=>x.name, x=>plural(x.orders,"order"),
+    x=>[["Kitchen",mbrFmt(fm("kpt"),x.kpt)],["To deliver",mbrFmt(fm("o2d"),x.o2d)],["Late",mbrFmt(fm("late"),x.late), x.late>=10?"red":""]]));
+  if(tab==="delivery" && r.partners.length && !simple) w.append(rows("Delivery partners · last 28 days", r.partners, x=>x.name, x=>plural(x.orders,"order"),
+    x=>[["To deliver",mbrFmt(fm("o2d"),x.o2d)],["Late",mbrFmt(fm("late"),x.late), x.late>=10?"red":""],["Cost / order",mbrFmt(fm("cost"),x.cost)]]));
   // Busy hours
-  if(tab==="kitchen"||tab==="sales"||tab==="delivery") w.append(h("section",{class:"card"}, h("div",{class:"card-h"}, h("h2",{text:"Orders by hour · last 28 days"})),
+  if(tab==="kitchen"||tab==="sales"||tab==="delivery") w.append(h("section",{class:"card"}, h("div",{class:"card-h"}, h("h2",{text:"Orders by hour"}), h("span",{class:"tiny muted", style:"margin-left:auto", text:"last 28 days"})),
     h("div",{class:"mchart"}, mbrHours(r.hours, d.lateMin)),
     h("div",{class:"mleg"}, h("span",null,h("i",{style:"background:#2F6FDE"}),"On time"), h("span",null,h("i",{style:"background:#E8A33D"}),"5%+ late"), h("span",null,h("i",{style:"background:#D93B30"}),"10%+ late"))));
   w.append(h("p",{class:"tiny muted", style:"margin:14px 4px 24px", text:"Kitchen times (KPT, food ready) come from UrbanPiper"+(d.upFrom? " from "+d.upFrom : "")+"; delivery times from uEngage"+(d.flFrom? " from "+d.flFrom : "")+". Times are averages; P80 means 8 in 10 orders were that fast or faster. Late = more than "+d.lateMin+" minutes from order to delivery. Green, amber and red compare a figure with its target (amber = within 15%)."}));
