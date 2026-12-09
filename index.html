@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612091920";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612091927";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -2612,8 +2612,10 @@ function renderOutletHome(){
     const outs=d.outlets||[], notLive=outs.reduce((s,o)=>s+o.items.length,0), checked=outs.filter(o=>o.sub).length, flagged=outs.reduce((s,o)=>s+o.stillOff.length,0);
     if(rm){
       const o=outs[0]||{items:[], stillOff:[]};
-      hero.append(h("div",{class:"wk-stats", style:"grid-template-columns:repeat(2,1fr)"},
-        statBox(String(o.items.length),"items not live", o.items.length?"late-txt":"teal"), statBox(o.sub? "Done" : "Due", d.slotLabel.replace(/ ·.*/,""), o.sub?"teal":"late-txt")));
+      const ne=esc.data? esc.data.items.length : null;
+      hero.append(h("div",{class:"wk-stats", style:"grid-template-columns:repeat(3,1fr)"},
+        statBox(String(o.items.length),"items not live", o.items.length?"late-txt":"teal"), statBox(o.sub? "Done" : "Due", d.slotLabel.replace(/ ·.*/,""), o.sub?"teal":"late-txt"),
+        statBox(ne==null? "…" : String(ne),"escalations to review", ne? "late-txt" : "teal")));
     } else {
       hero.append(h("div",{class:"wk-stats", style:"grid-template-columns:repeat(3,1fr)"},
         statBox(checked+"/"+outs.length,"outlets checked", checked<outs.length?"late-txt":"teal"), statBox(String(notLive),"items not live", notLive?"late-txt":"teal"),
@@ -2626,7 +2628,7 @@ function renderOutletHome(){
   const sub= !d? "Loading…" : rm? (o&&o.sub? "Checked at "+avTime(o.sub.at)+" · next check "+d.next : d.slotLabel+" is due now · "+plural(o?o.items.length:0,"item")+" to check")
     : plural(d.outlets.filter(x=>!x.sub).length,"outlet")+" still to check · "+d.slotLabel;
   const openTk=(iss.list||[]).filter(t=>t.status!=="resolved").length;
-  w.append(h("div",{class:"tiles grid2"}, nzTile(tile("store", rm? "Availability check" : "Availability", sub, ()=>go("avail"), true), "avail"),
+  w.append(h("div",{class:"tiles grid2"}, nzTile(tile("store", rm? "Availability check" : "Availability", sub, ()=>go("avail"), false, "mint"), "avail"),
     can("mbReports")? nzTile(tile("scorecard","Reports", repSummary(), ()=>go("rep"), false, "violet"),"mbrep") : (rm? soonTile() : null)));   // Restaurant Managers see their own outlet (simpler view); the Tickets tile moved into Escalations
   if(rm && navigator.onLine && !iss.list) loadIssues(false);
   if(can("mbReports") && navigator.onLine) loadEsc(false);
