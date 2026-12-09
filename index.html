@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612091913";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612091920";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -2682,7 +2682,8 @@ function escCard(o, canAct, reasons){
   return h("section",{class:"card"},
     h("div",{class:"icard-top"}, h("b",{text:"Order "+o.id}), h("span",{class:"pill "+(o.isNew?"blue":"amber"), text:o.isNew? "New" : "Waiting"})),
     h("p",{class:"small muted", style:"margin:2px 0 8px", text:o.outlet+" · "+dt.toLocaleDateString("en-IN",{weekday:"short", day:"numeric", month:"short"})+", "+clock12(pad(dt.getHours())+":"+pad(dt.getMinutes()))+" · ₹"+o.total}),
-    h("div",{class:"icard-meta"}, ...o.flags.map(f=>h("span",{class:"pill red", text: f.k==="cancel"? "Cancelled" : f.k==="o2d"? "Delivery "+f.v+" min" : f.k==="kpt"? "Kitchen "+f.v+" min" : "Handover "+f.v+" min"}))),
+    h("div",{class:"icard-meta"}, ...o.flags.map(f=>h("span",{class:"pill red", text: f.k==="cancel"? "Cancelled" : "Delivery "+f.v+" min"})),
+      o.kpt!=null? h("span",{class:"pill", text:"KPT "+o.kpt+" min"}) : null, o.wait!=null? h("span",{class:"pill", text:"Wait "+o.wait+" min"}) : null),
     o.items? h("p",{class:"small", style:"margin:8px 0 0", text:o.items}) : null,
     canAct && !sk? h("div",{class:"row", style:"margin-top:12px"},
       h("button",{class:"btn ghost", style:"flex:1", onclick:()=>{ esc.skip={id:o.id, reason:"", note:"", working:false, msg:null}; keepScroll(renderEsc); }}, "Skip"),
