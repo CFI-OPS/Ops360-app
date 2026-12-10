@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612102246";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612102305";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -392,6 +392,12 @@ table{display:block; max-width:100%; overflow-x:auto}
 .story-h em{font-style:normal; color:var(--fail)} .story-h em.g{color:var(--pass)} .story-h em.n{color:inherit}
 .rcabox{display:flex; align-items:center; gap:10px; width:100%; text-align:left; border:0; border-radius:16px; padding:12px 14px; margin-top:12px; font:inherit}
 .rcabox.bad{background:var(--fail-bg); color:#8A1F17} .rcabox.ok{background:var(--pass-bg); color:#14643A}
+.tl{list-style:none; margin:10px 0 0; padding:0; border-left:2px solid var(--line,#DCE4E3); margin-left:6px}
+.tl li{position:relative; display:flex; align-items:baseline; justify-content:space-between; gap:8px; padding:5px 0 5px 14px; font-size:13px}
+.tl li:before{content:""; position:absolute; left:-6px; top:11px; width:10px; height:10px; border-radius:50%; background:#14A085; border:2px solid #fff}
+.tl li.slow:before{background:#D93B30} .tl li.slow b{color:#B5281F} .tl li.wait:before{background:#E8A33D}
+.tl li span{color:#6B7B79; white-space:nowrap} .tl li b{font-weight:600; min-width:0}
+.livebox{background:#FFF4F2; border:1px solid #F4C9C4; border-radius:16px; padding:2px 12px 12px; margin-top:12px}
 .rcabox b{display:block; font-size:15px} .rcabox span{font-size:12.5px; opacity:.9}
 .rcabox .go{margin-left:auto; font-size:20px}
 .scard{background:var(--panel); border-radius:18px; box-shadow:var(--shadow); padding:12px 14px; margin-top:10px; width:100%; display:block; text-align:left; border:0; font:inherit; color:var(--ink)}
@@ -937,6 +943,7 @@ function expireLocalVisit(){
 }
 function tick(){
   if(document.hidden) return;
+  if(page==="esc" && S.auth && esc.tab==="review" && esc.data && !esc.loading && Date.now()-esc.at>180000 && Date.now()-(esc.errAt||0)>180000) loadEsc(true);   // 10 Dec 2026: Escalations stay live while open
   const v=S.visit, el=$("abSub"); if(!el) return;
   if(v && S.auth && v.checkInAt && Date.now()-v.checkInAt>EXPIRE_MS){ expireLocalVisit(); return; }
   if(v&&S.auth){
@@ -1327,7 +1334,7 @@ const TILE_STATE={
   "Tickets":()=>tkState(), "Team tickets":()=>tkState(),
   "Availability":()=>avState(), "Availability check":()=>avState(),
   "Manpower":()=>roState(), "Manpower · my team":()=>roState(),
-  "Reports":()=>esc.data? (esc.data.items.length? "red" : "green") : "",
+  "Reports":()=>esc.data? ((esc.data.items.length||(esc.data.live||[]).length)? "red" : "green") : "",
   "Audits":()=>{ const al=aud.list? audAlerts() : null; return al && al.news.length? "amber" : ""; }, "Team audits":()=>{ const al=aud.list? audAlerts() : null; return al && al.news.length? "amber" : ""; }};
 function tkState(){ const op=iss.list? iss.list.filter(t=>t.status!=="resolved" && !t.mb) : null; if(!op) return ""; return op.some(overdue)? "red" : op.length? "" : "green"; }
 function avState(){ const d=av&&av.data; if(!d) return ""; const outs=d.outlets||[]; if(outs.some(o=>o.stillOff.length)) return "red"; return outs.some(o=>!o.sub && o.items.length)? "amber" : "green"; }
@@ -2906,7 +2913,7 @@ function renderOutletHome(){
   $("app").replaceChildren(w);
 }
 /* ---------- Escalations (9 Dec 2026, Megabite.gs mbEscalations): flagged orders (late, cancelled, slow kitchen, slow handover) to raise a ticket for or skip ---------- */
-let esc={data:null, loading:false, err:null, at:0, tab:"review", skip:null};
+let esc={data:null, loading:false, err:null, at:0, tab:"review", skip:null, open:""};
 function loadEsc(force){
   if(esc.loading) return;
   if(!force && esc.data && Date.now()-esc.at<120000) return;
@@ -2917,7 +2924,7 @@ function loadEsc(force){
     .finally(()=>{ esc.loading=false; if(page==="mbrep") keepScroll(renderMbr); else if(page==="esc") keepScroll(renderEsc); else if(page==="home" && S.auth && !S.visit) homeSoon(); });
 }
 function escReasons(o){
-  return o.flags.map(f=> f.k==="cancel"? "cancelled" : f.k==="o2d"? "delivered in "+f.v+" min (over "+f.t+")" : f.k==="kpt"? "kitchen time "+f.v+" min (over "+f.t+")" : "handover "+f.v+" min (over "+f.t+")").join(", ");
+  return o.flags.map(f=> f.k==="live"? "not delivered yet" : f.k==="cancel"? "cancelled" : f.k==="o2d"? "delivered in "+f.v+" min (over "+f.t+")" : f.k==="kpt"? "kitchen time "+f.v+" min (over "+f.t+")" : "handover "+f.v+" min (over "+f.t+")").join(", ");
 }
 function repSummary(){ const o=esc.data? esc.data.items.length : 0; return o? "Orders to review" : "Nothing to review"; }
 function renderRep(){
@@ -2933,6 +2940,7 @@ function renderRep(){
 }
 function escSummary(){
   const d=esc.data; if(!d) return "Orders to raise a ticket for";
+  if(d.live && d.live.length) return plural(d.live.length,"order")+" running late now";
   return d.items.length? plural(d.items.length,"order")+" to review" : "Nothing to review";
 }
 async function doSkip(o){
@@ -2944,15 +2952,33 @@ async function doSkip(o){
     esc.data.items=esc.data.items.filter(x=>x.id!==o.id); esc.skip=null; buzz(); toast("Skipped"); keepScroll(renderEsc);
   }catch(e){ s.working=false; s.msg=navigator.onLine? e.message : "You're offline. Try again when you have signal."; keepScroll(renderEsc); }
 }
+/** Where the time went: each step with the minutes since the one before it; the slowest is red. */
+function escTimeline(o){
+  const tl=o.tl||{}, clk=ms=>{ const d=new Date(ms); return clock12(pad(d.getHours())+":"+pad(d.getMinutes())); };
+  const live=!!o.live, steps=[["Order placed",o.placed],["Accepted",tl.ack],["Food ready",tl.ready],["Rider assigned",tl.assigned],["Rider at kitchen",tl.reached],["Picked up",tl.picked],["Delivered",tl.end]].filter(x=>x[1]).sort((p,q)=>p[1]-q[1]);
+  if(live) steps.push(["Now, not delivered yet", Date.now()]);
+  const rows=steps.map((x,i)=>({l:x[0], t:x[1], g:i? Math.round((x[1]-steps[i-1][1])/60000) : null}));
+  const worst=rows.filter(r=>r.g!=null && r.g>0).sort((a,b)=>b.g-a.g)[0];
+  const box=h("div",{style:"margin-top:10px"});
+  if(rows.length<3) { box.append(h("p",{class:"tiny muted", text:"Only a few steps are recorded for this order so far."})); }
+  box.append(h("ol",{class:"tl"}, ...rows.map(r=>h("li",{class:(worst&&r===worst&&r.g>=5? "slow" : "")+(live&&r.l.startsWith("Now")? " wait" : "")},
+    h("b",{text:r.l}), h("span",{text:clk(r.t)+(r.g!=null? " · +"+r.g+" min" : "")})))));
+  if(worst && worst.g>=5){ const i=rows.indexOf(worst), nowRow=live&&i===rows.length-1;
+    box.append(h("p",{class:"small", style:"margin:8px 0 0", text: nowRow? "Stuck for "+worst.g+" min since \""+rows[i-1].l+"\"." : "Slowest step: "+worst.l+", "+worst.g+" min after \""+rows[i-1].l+"\"."})); }
+  if(o.partner && o.partner!=="Unknown") box.append(h("p",{class:"tiny muted", style:"margin:4px 0 0", text:"Rider partner: "+o.partner}));
+  return box;
+}
 function escCard(o, canAct, reasons){
-  const dt=new Date(o.placed), sk=esc.skip&&esc.skip.id===o.id? esc.skip : null;
+  const dt=new Date(o.placed), sk=esc.skip&&esc.skip.id===o.id? esc.skip : null, open=esc.open===o.id, lv=!!o.live, el=lv? Math.round((Date.now()-o.placed)/60000) : 0;
   return h("section",{class:"card"},
-    h("div",{class:"icard-top"}, h("b",{text:"Order "+o.id}), h("span",{class:"pill "+(o.isNew?"blue":"amber"), text:o.isNew? "New" : "Waiting"})),
+    h("div",{class:"icard-top"}, h("b",{text:"Order "+o.id}), h("span",{class:"pill "+(lv?"red":o.isNew?"blue":"amber"), text:lv? "Running late" : o.isNew? "New" : "Waiting"})),
     h("p",{class:"small muted", style:"margin:2px 0 8px", text:o.outlet+" · "+dt.toLocaleDateString("en-IN",{weekday:"short", day:"numeric", month:"short"})+", "+clock12(pad(dt.getHours())+":"+pad(dt.getMinutes()))+" · ₹"+o.total}),
-    h("div",{class:"icard-meta"}, ...o.flags.map(f=>h("span",{class:"pill red", text: f.k==="cancel"? "Cancelled" : "Delivery "+f.v+" min"})),
+    h("div",{class:"icard-meta"}, ...o.flags.map(f=>h("span",{class:"pill red", text: f.k==="live"? el+" min and counting" : f.k==="cancel"? "Cancelled" : "Delivery "+f.v+" min"})),
       o.kpt!=null? h("span",{class:"pill", text:"KPT "+o.kpt+" min"}) : null, o.wait!=null? h("span",{class:"pill", text:"Wait "+o.wait+" min"}) : null),
     o.items? h("p",{class:"small", style:"margin:8px 0 0", text:o.items}) : null,
-    canAct && !sk? h("div",{class:"row", style:"margin-top:12px"},
+    h("button",{class:"btn ghost small", style:"margin-top:10px", "aria-expanded":String(open), onclick:()=>{ esc.open= open? "" : o.id; keepScroll(renderEsc); }}, open? "Hide timeline" : "See where the time went"),
+    open? escTimeline(o) : null,
+    canAct && !sk && !lv? h("div",{class:"row", style:"margin-top:12px"},
       h("button",{class:"btn ghost", style:"flex:1", onclick:()=>{ esc.skip={id:o.id, reason:"", note:"", working:false, msg:null}; keepScroll(renderEsc); }}, "Skip"),
       h("button",{class:"btn go", style:"flex:1", onclick:()=>openMbRaise({back:"esc", order:o})}, icon("plus"), "Do RCA")) : null,
     sk? h("div",{style:"margin-top:12px"}, h("label",{class:"lab", for:"skWhy"},"Why are you skipping this order?"),
@@ -2964,7 +2990,7 @@ function escCard(o, canAct, reasons){
 function renderEsc(){
   loadEsc(false); loadIssues(false);
   const d=esc.data, w=h("div",{class:"wrap slide"});
-  w.append(pageHead("Escalations", "Orders delivered late or cancelled. Do RCA or skip.",
+  w.append(pageHead("Escalations", "Late orders, live.",
     h("div",{class:"row", style:"gap:6px"},
       h("button",{class:"btn small ghost", "aria-label":"Refresh", disabled:esc.loading||null, onclick:()=>{ loadEsc(true); renderEsc(); }}, icon("refresh")),
       isOutletRole()? h("button",{class:"btn small go", onclick:()=>openMbRaise({back:"esc"})}, icon("plus"), "Do RCA") : null), "rep"));   // any other issue: self delivery, modifications, etc.
@@ -2985,14 +3011,20 @@ function renderEsc(){
   }
   if(esc.err && !d){ w.append(h("p",{class:"err", style:"margin-top:12px", text:esc.err})); $("app").replaceChildren(w); return; }
   if(!d){ w.append(h("p",{class:"empty", text:"Loading…"})); $("app").replaceChildren(w); return; }
-  const fresh=d.items.filter(x=>x.isNew), old=d.items.length-fresh.length;
+  const fresh=d.items.filter(x=>x.isNew), old=d.items.length-fresh.length, live=d.live||[];
   { const cx=d.items.filter(x=>x.flags.some(f=>f.k==="cancel")).length, lt=d.items.filter(x=>x.flags.some(f=>f.k==="o2d")).length;
     w.append(d.items.length? storyLine([plural(d.items.length,"order")+" to review","bad"], ". "+(lt? lt+" delivered late" : "")+(lt&&cx? ", " : "")+(cx? cx+" cancelled" : "")+".") : storyLine(["Nothing to review","good"], ". All flagged orders are done."));
     if(d.items.length){ w.append(ringRow([{pct:100*fresh.length/d.items.length, col:BAND.r, center:String(fresh.length), label:"new (last 2 days)"}, {pct:100*old/d.items.length, col:BAND.a, center:String(old), label:"still waiting"}]));
       const by=new Map(); d.items.forEach(x=>by.set(x.outlet,(by.get(x.outlet)||0)+1));
       if(by.size>1) w.append(infoCard("By outlet", null, progRows([...by.entries()].sort((a,b)=>b[1]-a[1]).slice(0,8).map(([k,n])=>({label:k, v:n, text:plural(n,"order"), col:BAND.r}))))); } }
-  w.append(h("p",{class:"tiny muted", style:"margin:10px 2px", text:"Delivered in over "+d.thr.o2d+" min, or cancelled. Yesterday and the day before are new; older ones wait up to "+d.keepDays+" days."}));
-  if(!d.items.length) w.append(h("div",{class:"empty"}, h("p",{text:"Nothing to review. Nice."})));
+  if(live.length){
+    w.append(h("div",{class:"livebox"},
+      h("p",{class:"sec-t", style:"color:#B5281F", text:"Running late now · "+live.length}),
+      h("p",{class:"tiny muted", style:"margin:0 2px 8px", text:"Placed over "+d.thr.o2d+" min ago and not delivered yet. Open one to see which step is stuck."}),
+      ...live.map(o=>escCard(o,false,d.reasons))));
+  }
+  w.append(h("p",{class:"tiny muted", style:"margin:10px 2px", text:"Delivered in over "+d.thr.o2d+" min, or cancelled. Today, yesterday and the day before are new; older ones wait up to "+d.keepDays+" days."+(d.asOf? " Updated "+new Date(d.asOf).toLocaleTimeString("en-IN",{hour:"numeric",minute:"2-digit"})+"; refreshes on its own." : "")}));
+  if(!d.items.length && !live.length) w.append(h("div",{class:"empty"}, h("p",{text:"Nothing to review. Nice."})));
   else {
     if(fresh.length) w.append(h("p",{class:"sec-t", text:"New · "+fresh.length}), ...fresh.map(o=>escCard(o,d.canAct,d.reasons)));
     if(old) w.append(h("p",{class:"sec-t", text:"Still waiting · "+old}), ...d.items.filter(x=>!x.isNew).map(o=>escCard(o,d.canAct,d.reasons)));
