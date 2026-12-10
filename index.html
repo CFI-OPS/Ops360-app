@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612101729";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612101752";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -352,6 +352,9 @@ body{background:linear-gradient(180deg,#E8F4F2 0,var(--bg) 280px) no-repeat, var
 .prow .pm b{font-size:15px; font-variant-numeric:tabular-nums} .prow .pm b.red{color:var(--fail)}
 .rank{display:inline-grid; place-items:center; width:22px; height:22px; border-radius:50%; background:var(--blue-soft); color:var(--blue-deep); font-size:12px; font-weight:800; margin-right:8px}
 .sechint{font-size:12px; color:var(--ink-3); margin:12px 4px 0}
+.tile.st-red{box-shadow:inset 0 0 0 2px #E24B4A, var(--shadow)} .tile.st-amber{box-shadow:inset 0 0 0 2px #E8A33D, var(--shadow)}
+.tile.st-green .tile-txt span{color:#14804A}
+.tile .badge{min-width:0; width:11px; height:11px; padding:0; top:-3px; right:-3px; font-size:0; border-radius:50%}
 .progs{display:grid; gap:10px} .prog{display:block; width:100%; text-align:left; background:none; border:0; padding:0; font:inherit; color:var(--ink)}
 .prog-t{display:flex; justify-content:space-between; gap:8px; font-size:13px; margin-bottom:4px} .prog-t span{color:var(--ink-2); font-variant-numeric:tabular-nums}
 .progs .pbar{height:8px; border-radius:999px; background:var(--na-bg); overflow:hidden} .progs .pbar i{display:block; height:100%; border-radius:999px}
@@ -1278,12 +1281,23 @@ function homeHero(pills){
 const SC_SOON=false;   // 9 Dec 2026: shown again (Frontend POCs only, as before) to check the real Nov/Dec numbers. Set true to hide it ("Coming soon") for everyone.
 function soonTile(){
   if(S.brand && sameBrand(S.brand,"Megabite")) return null;   // no Scorecard for Megabite
-  const b=tile("trophy","Scorecard","Your performance score, KPIs and pay impact", ()=>toast("Scorecard is coming soon. You'll see your scores here."), false, "amber");
+  const b=tile("trophy","Scorecard","Your cycle results, coming soon", ()=>toast("Scorecard is coming soon. You'll see your scores here."), false, "amber");
   b.classList.add("soon"); b.querySelector(".tile-txt b").append(h("span",{class:"soon-tag", text:"Coming soon"}));
   return b;
 }
+/* Home tiles say how things are in words and show it with a colour edge (red = act now, amber = look at it, green = fine). No figures. */
+const TILE_STATE={
+  "Tickets":()=>tkState(), "Team tickets":()=>tkState(),
+  "Availability":()=>avState(), "Availability check":()=>avState(),
+  "Manpower":()=>roState(), "Manpower · my team":()=>roState(),
+  "Reports":()=>esc.data? (esc.data.items.length? "red" : "green") : "",
+  "Audits":()=>{ const al=aud.list? audAlerts() : null; return al && al.news.length? "amber" : ""; }, "Team audits":()=>{ const al=aud.list? audAlerts() : null; return al && al.news.length? "amber" : ""; }};
+function tkState(){ const op=iss.list? iss.list.filter(t=>t.status!=="resolved" && !t.mb) : null; if(!op) return ""; return op.some(overdue)? "red" : op.length? "" : "green"; }
+function avState(){ const d=av&&av.data; if(!d) return ""; const outs=d.outlets||[]; if(outs.some(o=>o.stillOff.length)) return "red"; return outs.some(o=>!o.sub && o.items.length)? "amber" : "green"; }
+function roState(){ const d=ro&&ro.data; if(!d) return ""; const x=roStats(d.rows); return x.long15? "red" : (x.short||x.overdue)? "amber" : "green"; }
 function tile(ic, title, sub, onclick, accent, tint){
-  return h("button",{class:"tile"+(accent?" accent":""), onclick}, h("span",{class:"tile-ic"+(tint?" "+tint:"")}, icon(ic)), h("span",{class:"tile-txt"}, h("b",{text:title}), h("span",{text:sub})), icon("chev"));
+  const st=TILE_STATE[title]? TILE_STATE[title]() : "";
+  return h("button",{class:"tile"+(accent?" accent":"")+(st? " st-"+st : ""), onclick}, h("span",{class:"tile-ic"+(tint?" "+tint:"")}, icon(ic)), h("span",{class:"tile-txt"}, h("b",{text:title}), h("span",{text:sub})), icon("chev"));
 }
 // The AM's own numbers: submitted audits in this pay cycle (26–5, 6–15, 16–25; target 7) and their average score.
 let wk=null;   // {at, visits, avg} kept for 5 minutes
@@ -1307,8 +1321,8 @@ function statBox(value, label, cls){ return h("div",null, h("b",{class:cls||"", 
 /** The one Audits tile (Frontend POCs, AM Leads): new audits and people on site show on it. */
 function audTile(primary){
   const al=aud.list? audAlerts() : null, bits=[];
-  if(al && al.news.length) bits.push(plural(al.news.length,"new audit"));
-  if(al && al.live.length) bits.push(al.live.length+" on site now");
+  if(al && al.news.length) bits.push("New audits to look at");
+  if(al && al.live.length) bits.push("People on site now");
   const el=tile("visit", isLead()? "Team audits" : "Audits", bits.length? bits.join(" · ") : "Numbers, AMs and every report", ()=>{ dash.tab="overview"; dash.chosen=false; go("dashboard"); }, primary, primary? null : "mint");
   if(al && al.news.length) el.querySelector(".tile-ic").append(h("span",{class:"badge", text:al.news.length>9?"9+":String(al.news.length)}));
   return nzTile(el, "dashboard");
@@ -1324,11 +1338,10 @@ function renderPocHome(){
     if(can("scorecard")) loadPay(false);   // fetch the Scorecard now, so it's ready when the tile is tapped
     // Audit numbers, "On site now" and "Needs attention" are in the Audit dashboard, not on Home (3 Dec 2026).
     w.append(hero); { const ic=installCard(renderHome); if(ic) w.append(ic); }
-    { const st=pocStory(); if(st) w.append(st); }
     w.append(h("p",{class:"sec-t", text:"What do you want to do?"}), h("div",{class:"tiles grid2"},
       audTile(false),
       ticketTile(),
-      can("scorecard") && !SC_SOON? nzTile(tile("trophy","Scorecard","AM pay in 10-day cycles", ()=>go("payscore"), false, "amber"), "scorecard") : soonTile(),
+      can("scorecard") && !SC_SOON? nzTile(tile("trophy","Scorecard","Cycle results and top performers", ()=>go("payscore"), false, "amber"), "scorecard") : soonTile(),
       can("availability")? nzTile(tile("store","Availability", availSummary(), ()=>go("avail"), false, "mint"), "avail") : null,
       can("roster")? nzTile(tile("team","Manpower", rosterSummary(), ()=>go("staff"), false, "violet"), "staff") : null,
       can("mbReports")? nzTile(tile("scorecard","Reports", repSummary(), ()=>go("rep"), false, "violet"),"mbrep") : null));
@@ -1336,8 +1349,6 @@ function renderPocHome(){
     if(can("roster") && (!ro || (!ro.loading && !ro.data && !ro.err))) loadRoster();
     if(can("mbReports") && navigator.onLine){ loadEsc(false); loadMbr(false); }   // the Reports tile shows last 7 days' orders
   } else {
-    hero.append(h("div",{class:"wk-stats", style:"grid-template-columns:repeat(3,1fr)"},
-      statBox(n(iss.list,open),"open"), statBox(n(iss.list,late),"overdue", late.length?"late-txt":""), statBox(n(iss.list,high),"high priority")));
     w.append(hero); { const ic=installCard(renderHome); if(ic) w.append(ic); }
     w.append(h("div",{class:"tiles grid2"}, ticketTile(), soonTile()));   // Home keeps one Tickets card; the brand cards are on the Tickets screen
   }
@@ -1357,11 +1368,10 @@ function renderPocHome(){
   w.append(h("p",{class:"sec-t", text:"What do you want to do?"}), h("div",{class:"tiles grid2"},
     S.visit? tile("visit","Continue Reporting and Audit", S.visit.kitchen.c+" · in progress", ()=>go("visit"), true)
            : nzTile(tile("visit","Reporting and Audit","Check in at a kitchen and run the audit", ()=>go("visit")), "visit"),
-    nzTile(tile("ticket","Tickets", iss.list? plural(iss.list.filter(t=>t.status!=="resolved").length,"open ticket") : "Raise and track problems at kitchens", ()=>go("issues"), false, "amber"), "issues"),
+    nzTile(tile("ticket","Tickets", iss.list? (iss.list.some(t=>t.status!=="resolved")? "Open tickets to follow" : "All clear") : "Raise and track problems at kitchens", ()=>go("issues"), false, "amber"), "issues"),
     tile("scorecard","Audit dashboard","Your visits and average score", ()=>go("scorecard"), false, "mint"),
     can("roster")? nzTile(tile("team", isLead()? "Manpower · my team" : "Manpower", rosterSummary(), ()=>go("staff"), false, "violet"), "staff") : null,
-    (S.brand && sameBrand(S.brand,"Megabite"))? null : SC_SOON? soonTile() : nzTile(tile("trophy","Scorecard","Your pay impact in ₹ and the top 3", ()=>{ ps.am=null; ps.cyc=null; go("mysc"); }, false, "amber"), "scorecard")));
-  { const st=amStory(); if(st){ w.append(h("p",{class:"sec-t", text:"Your numbers"}), st); } }
+    (S.brand && sameBrand(S.brand,"Megabite"))? null : SC_SOON? soonTile() : nzTile(tile("trophy","Scorecard","Your cycle results and the top 3", ()=>{ ps.am=null; ps.cyc=null; go("mysc"); }, false, "amber"), "scorecard")));   // 10 Dec 2026: AMs see their own December result plus the top 3 (the server blanks other months)
   if(isLead()){   // AM Lead: their team
     const team=(S.team||[]).filter(n=>n!==S.me);
     w.append(h("p",{class:"sec-t", text:"My team"+(team.length? " · "+team.join(", ") : "")}),
@@ -1470,7 +1480,7 @@ function nzTile(el, go, brand){
   const total=mine.length+(old? (parseInt(old.textContent,10)||0) : 0);
   if(old) old.remove();
   ic.append(h("span",{class:"badge", text:total>9?"9+":String(total)}));
-  sub.textContent=mine[0].title+(mine.length>1? " · +"+(mine.length-1)+" more" : "")+(old? " · "+sub.textContent : ""); sub.classList.add("nz-line", "nz-"+mine.map(nzSev).sort((a,b)=>nzSevOrder[a]-nzSevOrder[b])[0]);
+  sub.textContent=mine[0].title+(old? " · "+sub.textContent : ""); sub.classList.add("nz-line", "nz-"+mine.map(nzSev).sort((a,b)=>nzSevOrder[a]-nzSevOrder[b])[0]);
   return el;
 }
 
@@ -1863,7 +1873,7 @@ function brandTkSub(b){
 function ticketTile(){
   if(isPoc() && !ticketBrands().length) return null;
   const op=iss.list? iss.list.filter(t=>t.status!=="resolved" && !t.mb) : null, lt=op? op.filter(overdue) : [];
-  return nzTile(tile("ticket", isLead()? "Team tickets" : "Tickets", op? plural(op.length,"open ticket")+(lt.length? ", "+lt.length+" overdue" : "") : "Every ticket raised",
+  return nzTile(tile("ticket", isLead()? "Team tickets" : "Tickets", op? (lt.length? "Some are overdue" : op.length? "Open tickets to follow" : "All clear") : "Every ticket raised",
     ()=>{ iss.filter="open"; iss.type=""; iss.late=false; iss.brand=""; go("issues"); }, false, "amber"), "issues");
 }
 /** Tickets landing for a POC who covers more than one brand: one card per brand (Olio++, Megabite). Tap one to see that brand's tickets. */
@@ -2748,7 +2758,7 @@ const avTime=ms=> ms? new Date(ms).toLocaleTimeString("en-IN",{hour:"numeric", m
 function availSummary(){
   const d=av&&av.data; if(!d) return "Items not live, checked by Restaurant Managers";
   const outs=d.outlets||[], off=outs.reduce((s,o)=>s+o.items.length,0), done=outs.filter(o=>o.sub).length, bad=outs.reduce((s,o)=>s+o.stillOff.length,0);
-  return done+"/"+outs.length+" outlets checked · "+plural(off,"item")+" not live"+(bad? " · "+bad+" said live, still off" : "");
+  return bad? "Some items marked live are still off" : done<outs.length? "Checks are pending" : off? "All outlets checked" : "Everything is live";
 }
 function avGroups(items){   // by brand, in the order they come
   const g=[]; items.forEach(i=>{ let x=g.find(y=>y.brand===i.brand); if(!x) g.push(x={brand:i.brand, items:[]}); x.items.push(i); }); return g;
@@ -2759,37 +2769,11 @@ function renderOutletHome(){
   const w=h("div",{class:"wrap slide"});
   const hero=homeHero([h("span",{class:"hp", text:ROLE_LABEL[role()]}),
     h("span",{class:"hp soft", text:(S.brand||"")+(rm && S.outlet? " · "+S.outlet : rm? "" : " · every outlet")})]);
-  if(d){
-    const outs=d.outlets||[], notLive=outs.reduce((s,o)=>s+o.items.length,0), checked=outs.filter(o=>o.sub).length, flagged=outs.reduce((s,o)=>s+o.stillOff.length,0);
-    if(rm){
-      const o=outs[0]||{items:[], stillOff:[]};
-      const ne=esc.data? esc.data.items.length : null;
-      hero.append(h("div",{class:"wk-stats", style:"grid-template-columns:repeat(3,1fr)"},
-        statBox(String(o.items.length),"items not live", o.items.length?"late-txt":"teal"), statBox(o.sub? "Done" : "Due", d.slotLabel.replace(/ ·.*/,""), o.sub?"teal":"late-txt"),
-        statBox(ne==null? "…" : String(ne),"escalations to review", ne? "late-txt" : "teal")));
-    } else {
-      hero.append(h("div",{class:"wk-stats", style:"grid-template-columns:repeat(3,1fr)"},
-        statBox(checked+"/"+outs.length,"outlets checked", checked<outs.length?"late-txt":"teal"), statBox(String(notLive),"items not live", notLive?"late-txt":"teal"),
-        statBox(String(flagged),"marked live, still off", flagged?"late-txt":"")));
-    }
-  }
   w.append(hero); { const ic=installCard(renderHome); if(ic) w.append(ic); }
-  if(d){
-    const outs=d.outlets||[];
-    if(rm){ const o=outs[0]||{items:[], stillOff:[], sub:null}, ne=esc.data? esc.data.items.length : null, lab=d.slotLabel.replace(/ ·.*/,"");
-      w.append(storyLine(o.items.length? [plural(o.items.length,"item")+" not live","bad"] : ["All items are live","good"], (S.outlet? " at "+S.outlet : "")+". "+(o.sub? lab+" check is done." : lab+" check is due.")));
-      w.append(actBox(!o.sub && o.items.length>0, o.sub? lab+" check done" : lab+" check is due", o.sub? "Next check "+d.next : plural(o.items.length,"item")+" to check.", ()=>go("avail")));
-      if(can("mbReports")) w.append(actBox(!!ne, ne==null? "Checking escalations…" : ne? plural(ne,"order")+" need an RCA" : "No escalations waiting", ne? "Delivered in over 30 min or cancelled." : "Nothing to review right now.", ()=>go("esc")));
-    } else {
-      const chk=outs.filter(o=>o.sub).length, nl=outs.reduce((a,o)=>a+o.items.length,0);
-      w.append(storyLine([chk+" of "+outs.length+" outlets","bad"]," checked for "+d.slotLabel.replace(/ ·.*/,"")+". ", nl? [plural(nl,"item")+" not live.","bad"] : ["All items live.","good"]));
-      w.append(ringRow([{pct:outs.length? 100*chk/outs.length : 0, col:chk<outs.length? BAND.a : BAND.g, center:chk+"/"+outs.length, label:"outlets checked", onclick:()=>go("avail")}]));
-    }
-  }
   if(av && av.err && !d) w.append(h("section",{class:"card"}, h("p",{class:"err", style:"margin:0", text:av.err}), h("button",{class:"btn small", style:"margin-top:10px", onclick:()=>{ av.err=null; loadAvail(); renderOutletHome(); }},"Try again")));
   const o=d&&rm? d.outlets[0] : null;
-  const sub= !d? "Loading…" : rm? (o&&o.sub? "Checked at "+avTime(o.sub.at)+" · next check "+d.next : d.slotLabel+" is due now · "+plural(o?o.items.length:0,"item")+" to check")
-    : plural(d.outlets.filter(x=>!x.sub).length,"outlet")+" still to check · "+d.slotLabel;
+  const sub= !d? "Loading…" : rm? (o&&o.sub? "Checked at "+avTime(o.sub.at)+" · next check "+d.next : d.slotLabel+" is due now")
+    : (d.outlets.some(x=>!x.sub)? "Some outlets still to check" : "All outlets checked")+" · "+d.slotLabel;
   const openTk=(iss.list||[]).filter(t=>t.status!=="resolved").length;
   w.append(h("div",{class:"tiles grid2"}, nzTile(tile("store", rm? "Availability check" : "Availability", sub, ()=>go("avail"), false, "mint"), "avail"),
     can("mbReports")? nzTile(tile("scorecard","Reports", repSummary(), ()=>go("rep"), false, "violet"),"mbrep") : (rm? soonTile() : null)));   // Restaurant Managers see their own outlet (simpler view); the Tickets tile moved into Escalations
@@ -2817,7 +2801,7 @@ function loadEsc(force){
 function escReasons(o){
   return o.flags.map(f=> f.k==="cancel"? "cancelled" : f.k==="o2d"? "delivered in "+f.v+" min (over "+f.t+")" : f.k==="kpt"? "kitchen time "+f.v+" min (over "+f.t+")" : "handover "+f.v+" min (over "+f.t+")").join(", ");
 }
-function repSummary(){ const o=esc.data? esc.data.items.length : 0; return o? plural(o,"order")+" to review · kitchen insights" : "Escalations and kitchen insights"; }
+function repSummary(){ const o=esc.data? esc.data.items.length : 0; return o? "Orders to review" : "Nothing to review"; }
 function renderRep(){
   loadEsc(false); if(navigator.onLine) loadMbr(false); if(isOutletRole() && !iss.list) loadIssues(false);
   const w=h("div",{class:"wrap slide"}), rm=isOutletRole();
@@ -3337,7 +3321,7 @@ const RO_FILTERS=[["all","All",r=>true], ["short","Short",roShort], ["short7","S
 function rosterSummary(){
   const d=ro&&ro.data; if(!d) return "Ideal vs actual staff at your kitchens";
   const s=roStats(d.rows);
-  return (s.short? (s.missing===1? "1 person" : s.missing+" people")+" short at "+plural(s.short,"kitchen") : "Fully staffed")+(s.overdue? " · "+s.overdue+" not updated" : "");
+  return (s.short? "Some kitchens are short" : "Fully staffed")+(s.overdue? " · updates due" : "");
 }
 // Reminder card for Home: own kitchens (AM / AM Lead) not updated for more than 3 days.
 function rosterReminder(){
