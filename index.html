@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612101714";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612101729";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -352,6 +352,10 @@ body{background:linear-gradient(180deg,#E8F4F2 0,var(--bg) 280px) no-repeat, var
 .prow .pm b{font-size:15px; font-variant-numeric:tabular-nums} .prow .pm b.red{color:var(--fail)}
 .rank{display:inline-grid; place-items:center; width:22px; height:22px; border-radius:50%; background:var(--blue-soft); color:var(--blue-deep); font-size:12px; font-weight:800; margin-right:8px}
 .sechint{font-size:12px; color:var(--ink-3); margin:12px 4px 0}
+.progs{display:grid; gap:10px} .prog{display:block; width:100%; text-align:left; background:none; border:0; padding:0; font:inherit; color:var(--ink)}
+.prog-t{display:flex; justify-content:space-between; gap:8px; font-size:13px; margin-bottom:4px} .prog-t span{color:var(--ink-2); font-variant-numeric:tabular-nums}
+.progs .pbar{height:8px; border-radius:999px; background:var(--na-bg); overflow:hidden} .progs .pbar i{display:block; height:100%; border-radius:999px}
+.gauge{cursor:default} button.gauge{cursor:pointer}
 /* Overview views (9-10 Dec 2026): Story for Restaurant Managers, Control tower for POCs. Light only. */
 .story-h{font-size:19px; font-weight:750; line-height:1.3; letter-spacing:-.01em; margin:14px 2px 4px}
 .story-h em{font-style:normal; color:var(--fail)} .story-h em.g{color:var(--pass)}
@@ -1184,6 +1188,84 @@ async function finishLogin(auth, r, brand){
 }
 /* ---------- home: what do you want to do? ---------- */
 // Home hero (redesign 3 Dec 2026): date, greeting, initials, and pills for designation / brand.
+/* ---------- Design kit (10 Dec 2026): one look everywhere. A sentence first, rings for the headline numbers, labelled bars for
+   trends, progress rows for lists. AMs and RMs get the plain story; POCs get the same pieces with more detail. ---------- */
+const BAND={g:"#14A085", a:"#E8A33D", r:"#D93B30", b:"#2F6FDE", soft:"#E1E9E8"};
+const bandCol=s=> s==null? BAND.b : s>=85? BAND.g : s>=70? BAND.a : BAND.r;
+/** A ring with the number in the middle. pct 0..100 (null shows a dash); center overrides the text. */
+function ringSvg(pct, col, center){
+  const R=36, C=2*Math.PI*R, s=svgEl("svg",{viewBox:"0 0 92 92", role:"img", "aria-label":(center||Math.round(pct||0)+"%")});
+  s.append(svgEl("circle",{cx:46, cy:46, r:R, fill:"none", stroke:BAND.soft, "stroke-width":"9"}));
+  if(pct!=null) s.append(svgEl("circle",{cx:46, cy:46, r:R, fill:"none", stroke:col, "stroke-width":"9", "stroke-linecap":"round", "stroke-dasharray":(C*Math.max(0,Math.min(100,pct))/100).toFixed(1)+" "+C.toFixed(1), transform:"rotate(-90 46 46)"}));
+  s.append(svgEl("text",{x:46, y:center&&center.length>4? 50 : 52, "text-anchor":"middle", "font-size":center&&center.length>4? "15" : "20", "font-weight":"800", fill:"#111418"}, document.createTextNode(center||(pct==null? "—" : Math.round(pct)+"%"))));
+  return s;
+}
+/** Row of rings. items: [{pct, col, label, center, onclick}] */
+function ringRow(items){
+  return h("div",{class:"gauges"}, ...items.map(x=>h(x.onclick? "button":"div",{class:"gauge", onclick:x.onclick||null}, ringSvg(x.pct, x.col, x.center), h("span",{text:x.label}))));
+}
+/** The sentence that opens a screen. parts: strings, or [text, "bad"|"good"] for a coloured figure. */
+function storyLine(...parts){
+  return h("p",{class:"story-h"}, ...parts.map(p=> Array.isArray(p)? h("em",{class:p[1]==="good"?"g":"", text:p[0]}) : h("span",{text:p})));
+}
+/** Labelled bars: value above, label below, tap to pick. items: [{v, label, col?}] */
+function miniBars(items, o){
+  o=o||{}; const n=items.length, W=300, H=o.h||96, T=16, B=16, bw=W/Math.max(1,n), nums=items.filter(x=>x.v!=null).map(x=>x.v), mx=Math.max(o.max||0, 1e-9, ...nums), ch=H-T-B;
+  const avg= o.avg===false || !nums.length? null : nums.reduce((a,b)=>a+b,0)/nums.length, cur= o.sel==null? n-1 : o.sel, fmt=o.fmt||(v=>String(Math.round(v)));
+  const svg=svgEl("svg",{viewBox:"0 0 "+W+" "+H, role:"img", "aria-label":o.label||"Chart"});
+  svg.append(svgEl("line",{x1:0, x2:W, y1:H-B, y2:H-B, stroke:BAND.soft}));
+  if(o.target!=null){ const ty=H-B-(o.target/mx)*ch; svg.append(svgEl("line",{x1:0, x2:W, y1:ty, y2:ty, stroke:"#14A085", "stroke-width":"1.2", "stroke-dasharray":"4 3"})); }
+  else if(avg!=null){ const ay=H-B-(avg/mx)*ch; svg.append(svgEl("line",{x1:0, x2:W, y1:ay, y2:ay, stroke:"#8A94A3", "stroke-dasharray":"3 3"})); }
+  items.forEach((x,i)=>{ const bh=x.v==null? 2 : Math.max(3,(x.v/mx)*ch), on=i===cur, col=x.col||o.col||BAND.b, g=svgEl("g",{style:o.onpick?"cursor:pointer":""}), pad= n>10? 2 : 7;
+    g.append(svgEl("rect",{x:i*bw, y:0, width:bw, height:H, fill:"transparent"}));
+    g.append(svgEl("rect",{x:i*bw+pad, y:H-B-bh, width:bw-2*pad, height:bh, rx:"4", fill:col, opacity:(o.onpick&&!on)? ".45" : "1"}));
+    g.append(svgEl("text",{x:i*bw+bw/2, y:H-B-bh-4, "text-anchor":"middle", "font-size":n>10?"8.5":"10.5", "font-weight":on?"800":"600", fill:on?"#111418":"#5B6573"}, document.createTextNode(x.v==null? "" : fmt(x.v))));
+    if(n<=10 || i%2===0) g.append(svgEl("text",{x:i*bw+bw/2, y:H-3, "text-anchor":"middle", "font-size":n>10?"8.5":"10.5", "font-weight":on?"800":"500", fill:on?"#111418":"#8A94A3"}, document.createTextNode(x.label||"")));
+    if(o.onpick) g.addEventListener("click",e=>{ e.stopPropagation(); o.onpick(i); });
+    svg.append(g); });
+  return svg;
+}
+/** A card holding a title, an optional caption and any content. */
+function infoCard(title, caption, ...kids){
+  return h("section",{class:"card"}, title? h("div",{class:"card-h"}, h("h2",{text:title})) : null, caption? h("p",{class:"tiny muted", style:"margin:0 0 6px", text:caption}) : null, ...kids);
+}
+/** Progress rows: label, bar, figure. rows: [{label, v, max, text, col, onclick}] */
+function progRows(rows){
+  const mx=Math.max(1,...rows.map(r=>r.max!=null? r.max : r.v||0));
+  return h("div",{class:"progs"}, ...rows.map(r=>h(r.onclick?"button":"div",{class:"prog", onclick:r.onclick||null},
+    h("div",{class:"prog-t"}, h("b",{text:r.label}), h("span",{text:r.text!=null? r.text : String(r.v)})),
+    h("div",{class:"pbar"}, h("i",{style:"width:"+Math.round(100*Math.max(0,r.v||0)/(r.max!=null? r.max : mx))+"%; background:"+(r.col||BAND.b)})))));
+}
+/** A coloured call-to-action box: bad = red (something to do), otherwise green. */
+function actBox(bad, title, sub, onclick){
+  return h("button",{class:"rcabox "+(bad? "bad" : "ok"), onclick}, h("div",null, h("b",{text:title}), h("span",{text:sub})), h("span",{class:"go", text:"›"}));
+}
+let wkErr=0;
+/** AM home: audits done this pay cycle, average score and the last scores as bars. */
+function amStory(){
+  if(!wk){ if(navigator.onLine && !wkP && Date.now()-wkErr>120000) loadWeek().then(()=>{ if(page==="home" && !S.visit) keepScroll(renderHome); }).catch(()=>{ wkErr=Date.now(); }); return null; }
+  const T=7, v=wk.visits, left=Math.max(0, Math.ceil((periodRange("cycle")[1]-Date.now())/864e5)), rec=(wk.recent||[]).filter(r=>r.score!==""&&r.score!=null).slice(0,6).reverse();
+  const w=h("div",null);
+  w.append(storyLine(v>=T? ["Target met: "+v+" audits","good"] : [v+" of "+T+" audits","bad"], " done this cycle"+(v<T? ", "+(T-v)+" to go in "+plural(left,"day")+"." : ".")+(wk.avg!=null? " Average score "+wk.avg+"%." : "")));
+  w.append(ringRow([{pct:Math.min(100,100*v/T), col:v>=T? BAND.g : BAND.b, center:v+"/"+T, label:"audits this cycle"}, {pct:wk.avg, col:bandCol(wk.avg), label:"average score"}]));
+  if(rec.length) w.append(infoCard("Your last audits", "Score per audit · dashed line is the 85% target", miniBars(rec.map(r=>({v:+r.score, label:shortDay(r.checkInAt), col:bandCol(+r.score)})), {max:100, target:85, fmt:x=>Math.round(x)+"%", label:"Recent audit scores"})));
+  if(wk.flagged) w.append(actBox(true, plural(wk.flagged,"audit")+" flagged or under 80%", "Open Audit dashboard to see them.", ()=>go("scorecard")));
+  return w;
+}
+/** Frontend POC home: tickets and audits in two rings. */
+function pocStory(){
+  const tl=(iss.list||[]).filter(t=>!t.mb), open=tl.filter(t=>t.status!=="resolved"), late=open.filter(overdue);
+  const [p0,p1]=periodRange("cycle"), mine=(aud.list||[]).filter(v=>(!S.brand||S.brand==="All"||!v.stack||sameBrand(v.stack,S.brand)) && v.status==="submitted" && (v.checkInAt||0)>=p0 && (v.checkInAt||0)<p1);
+  const sc=mine.map(v=>+v.score).filter(x=>!isNaN(x)), avg=sc.length? Math.round(sc.reduce((a,b)=>a+b,0)/sc.length) : null;
+  if(!iss.list && !aud.list) return null;
+  const w=h("div",null);
+  w.append(storyLine(plural(open.length,"open ticket"), late.length? [", "+late.length+" overdue","bad"] : " and none overdue", ". "+(aud.list? plural(mine.length,"audit")+" this cycle"+(avg!=null? ", average "+avg+"%." : ".") : "")));
+  w.append(ringRow([
+    {pct: open.length? 100*(open.length-late.length)/open.length : 100, col: late.length? BAND.a : BAND.g, center:(open.length-late.length)+"/"+open.length, label:"tickets on time", onclick:()=>go("issues")},
+    {pct:avg, col:bandCol(avg), label:"audit average", onclick:()=>{ dash.tab="overview"; dash.chosen=false; go("dashboard"); }}]));
+  return w;
+}
+const shortDay=ms=> new Date(ms).toLocaleDateString("en-IN",{day:"numeric", month:"short"});
 function homeHero(pills){
   const first=(S.me||"").split(" ")[0], ini=(S.me||"?").split(/\s+/).filter(Boolean).slice(0,2).map(x=>x[0]).join("").toUpperCase();
   return h("section",{class:"hero"},
@@ -1242,6 +1324,7 @@ function renderPocHome(){
     if(can("scorecard")) loadPay(false);   // fetch the Scorecard now, so it's ready when the tile is tapped
     // Audit numbers, "On site now" and "Needs attention" are in the Audit dashboard, not on Home (3 Dec 2026).
     w.append(hero); { const ic=installCard(renderHome); if(ic) w.append(ic); }
+    { const st=pocStory(); if(st) w.append(st); }
     w.append(h("p",{class:"sec-t", text:"What do you want to do?"}), h("div",{class:"tiles grid2"},
       audTile(false),
       ticketTile(),
@@ -1278,6 +1361,7 @@ function renderPocHome(){
     tile("scorecard","Audit dashboard","Your visits and average score", ()=>go("scorecard"), false, "mint"),
     can("roster")? nzTile(tile("team", isLead()? "Manpower · my team" : "Manpower", rosterSummary(), ()=>go("staff"), false, "violet"), "staff") : null,
     (S.brand && sameBrand(S.brand,"Megabite"))? null : SC_SOON? soonTile() : nzTile(tile("trophy","Scorecard","Your pay impact in ₹ and the top 3", ()=>{ ps.am=null; ps.cyc=null; go("mysc"); }, false, "amber"), "scorecard")));
+  { const st=amStory(); if(st){ w.append(h("p",{class:"sec-t", text:"Your numbers"}), st); } }
   if(isLead()){   // AM Lead: their team
     const team=(S.team||[]).filter(n=>n!==S.me);
     w.append(h("p",{class:"sec-t", text:"My team"+(team.length? " · "+team.join(", ") : "")}),
@@ -1516,10 +1600,10 @@ function renderDashboard(){
   // Overview
   const k=d.kpi, pct= k.targetTotal? Math.round(100*k.audits/k.targetTotal) : null;
   const toAud=f=>()=>{ aud.filter=f; aud.am=""; aud.city=""; dashTab("audits"); renderDashboard(); window.scrollTo(0,0); };
-  w.append(h("div",{class:"sumgrid"},
-    sumRow([[k.audits+" / "+k.targetTotal, "audits"+(pct!=null? " · "+pct+"% of target" : ""), pct!=null&&pct>=100? "green" : "blue", toAud("submitted")],
-      [k.avg==null?"—":k.avg+"%", "average score", k.avg==null? "" : k.avg>=85? "green" : k.avg>=70? "amber" : "red"]]),
-    sumRow([[String(k.flagged), "flagged audits", k.flagged?"amber":"", toAud("flagged")], [String(k.onSite), "on site now", k.onSite?"green":"", toAud("live")]])));
+  w.append(storyLine(k.audits+" of "+k.targetTotal+" audits", " done"+(pct!=null? " ("+pct+"% of target)" : "")+". ", k.avg==null? "" : ["Average score "+k.avg+"%.", k.avg>=85? "good" : k.avg>=70? "" : "bad"]));
+  w.append(ringRow([{pct:pct, col: pct!=null&&pct>=100? BAND.g : BAND.b, center:pct==null? "—" : pct+"%", label:"of audit target", onclick:toAud("submitted")}, {pct:k.avg, col:bandCol(k.avg), center:k.avg==null? "—" : k.avg+"%", label:"average score"}]));
+  if(k.flagged) w.append(actBox(true, plural(k.flagged,"audit")+" flagged", "Low score or flagged by the AM. Tap to see them.", toAud("flagged")));
+  if(k.onSite) w.append(actBox(false, plural(k.onSite,"AM")+" on site now", "Tap to see who is where.", toAud("live")));
   if(al.live.length) w.append(h("section",{class:"card"}, h("div",{class:"card-h"}, h("span",{class:"dot-live"}), h("h2",{text:"On site now · "+al.live.length})),
     ...al.live.slice(0,8).map(v=>h("button",{class:"mini", onclick:()=>openAudit(v,"dashboard")}, h("b",{text:v.am}), h("span",{text:v.kitchen+" · since "+fmtT(v.checkInAt)})))));
   // Needs attention (tickets are in the Tickets tab)
@@ -1534,14 +1618,9 @@ function renderDashboard(){
   const done=plist.filter(v=>v.status==="submitted");
   const avgOf=f=>{ const x=done.map(v=>v[f]).filter(s=>s!==""&&s!=null&&!isNaN(+s)); return x.length? Math.round(x.reduce((s,y)=>s+ +y,0)/x.length) : null; };
   const secs=[["Hygiene","H"],["Product","P"],["People","O"]].map(([l,f])=>[l,avgOf(f)]);
-  if(done.length) w.append(h("section",{class:"card"}, h("h3",{text:"Average score by section"}),
-    ...secs.map(([l,s])=>h("div",{class:"secbar"}, h("span",{text:l}), h("div",{class:"robar-track"}, h("i",{class:(s==null?"":s>=85?"green":s>=70?"amber":"red"), style:"width:"+(s||0)+"%"})), h("b",{class:bandCls(s), text:s==null?"—":s+"%"}))),
-    h("p",{class:"tiny muted", style:"margin:6px 0 0", text:"From "+plural(done.length,"audit")+" in this period."})));
+  if(done.length) w.append(infoCard("Average score by section", "From "+plural(done.length,"audit")+" in this period.", progRows(secs.map(([l,sc])=>({label:l, v:sc||0, max:100, text: sc==null? "—" : sc+"%", col:bandCol(sc)})))));
   // Trend
-  const tr=h("div",{class:"trend"}, ...d.trend.map(t=>h("div",null, h("b",{class:bandCls(t.avg), style:"font-size:12px", text:t.avg==null?"—":t.avg+"%"}),
-    h("i",{style:"height:"+(t.avg==null?2:Math.max(6,t.avg))+"%; background:"+(t.avg==null?"var(--line)": t.avg>=85?"var(--pass)": t.avg>=70?"#E0A100":"var(--fail)")}),
-    h("span",{text:(t.label? t.label+" · " : "")+new Date(t.from).toLocaleDateString("en-IN",{day:"numeric", month:"short"})}))));
-  w.append(h("section",{class:"card"}, h("h3",{text:"Average score · last 4 cycles"}), tr, h("p",{class:"tiny muted", style:"margin:6px 0 0", text:"Each bar is a pay cycle (26–5, 6–15, 16–25). Green 85+, amber 70–84, red under 70."})));
+  w.append(infoCard("Average score · last 4 cycles", "Each bar is a pay cycle (26–5, 6–15, 16–25). Green 85+, amber 70–84, red under 70.", miniBars(d.trend.map(t=>({v:t.avg, label:(t.label? t.label+" " : "")+new Date(t.from).toLocaleDateString("en-IN",{day:"numeric", month:"short"}), col:bandCol(t.avg)})), {max:100, target:85, fmt:x=>Math.round(x)+"%", label:"Average score by cycle"})));
   w.append(h("p",{class:"tiny muted", style:"text-align:center", text:"Updated "+fmtT(dash.at)+" · target "+(d.perCycle||7)+" audits per AM per cycle"}));
   $("app").replaceChildren(w);
 }
@@ -1550,6 +1629,8 @@ function dashAms(w, d, openAm){
   const list=d.ams.slice().sort(sort==="score"? (a,b)=>(a.score==null?999:a.score)-(b.score==null?999:b.score) : sort==="name"? (a,b)=>a.name.localeCompare(b.name) : (a,b)=>a.audits-b.audits);
   w.append(h("div",{class:"fbar"}, pick("Sort by", sort, [["fewest","Fewest audits first"],["score","Lowest score first"],["name","Name A–Z"]], v=>{ dash.amSort=v; keepScroll(renderDashboard); })));
   const behind=d.ams.filter(x=>x.audits<d.expected).length;
+  w.append(storyLine(behind? [plural(behind,"AM")+" behind","bad"] : ["Everyone is on track","good"], behind? " on audits. "+(d.ams.length-behind)+" of "+d.ams.length+" are on target." : ". All "+d.ams.length+" AMs have done their audits so far."));
+  w.append(ringRow([{pct:d.ams.length? 100*(d.ams.length-behind)/d.ams.length : 0, col:behind? BAND.a : BAND.g, center:(d.ams.length-behind)+"/"+d.ams.length, label:"AMs on target"}]));
   w.append(sumRow([[String(d.ams.length), "AMs", "blue"], [String(behind), "behind target", behind?"amber":"green"], [String(d.target), "target each", ""]]));
   const am=h("section",{class:"card"}, h("div",{class:"card-h", style:"margin-bottom:4px; justify-content:space-between"}, h("h2",{text:"AMs"}),
     h("span",{class:"tiny muted", text:d.expected+" due by now"})));
@@ -1632,6 +1713,8 @@ function renderPayScore(){
   w.append(cycleChips(d));
   const tot=d.ams.reduce((s,a)=>s+a.projected,0), ctc=d.ams.reduce((s,a)=>s+a.ctc,0), above=d.ams.filter(a=>a.projectedImpact>0.0001).length, low=d.ams.filter(a=>a.projectedImpact<=-0.2).length;
   const allFinal=d.cycles.every(c=>c.status==="final");
+  w.append(storyLine([above+" of "+d.ams.length+" AMs","" ], " have a positive Ops360 variable"+(allFinal? "." : " so far (projected).")));
+  w.append(ringRow([{pct:d.ams.length? 100*above/d.ams.length : 0, col:above>=d.ams.length/2? BAND.g : BAND.a, center:above+"/"+d.ams.length, label:"AMs above in-hand"}]));
   w.append(h("div",{class:"sumgrid"},
     sumRow([[dInr(tot-ctc), "Ops360 variable, all AMs"+(allFinal?"":" (projected)"), tot>=ctc?"green":"red"],...(SHOW_PCT? [[pctS(tot/ctc-1), "vs in-hand, all AMs", tot>=ctc?"green":"red"]] : [])]),
     sumRow([[above+" / "+d.ams.length, "AMs with a + variable", "blue"]].concat(SHOW_PCT? [[String(low), "AMs at −20% or worse", low?"red":""]] : []))));
@@ -1848,6 +1931,13 @@ function renderIssues(){
   // Summary for everyone (tap to filter): open, overdue, high priority
   if(iss.list){
     const op=all.filter(t=>t.status!=="resolved"), lt=op.filter(overdue), hi=op.filter(t=>t.priority==="High");
+    { const dn=all.filter(t=>t.status==="resolved").length, nomb=!(isOutletRole() || (all.length && all.every(t=>t.mb)));
+      w.append(storyLine(op.length? [plural(op.length,"open ticket"), lt.length? "bad" : ""] : ["No open tickets","good"], nomb && lt.length? [", "+lt.length+" overdue","bad"] : (op.length? " and none overdue" : ""), ". "+dn+" fixed so far."));
+      if(all.length){ const ring=[{pct:100*dn/all.length, col:BAND.g, center:dn+"/"+all.length, label:"tickets fixed"}];
+        if(nomb && op.length) ring.push({pct:100*(op.length-lt.length)/op.length, col:lt.length? BAND.a : BAND.g, center:(op.length-lt.length)+"/"+op.length, label:"open and on time", onclick:()=>{ iss.filter="open"; iss.late=true; renderIssues(); }});
+        w.append(ringRow(ring)); }
+      if((isPoc()||isLead()) && op.length>1){ const by=new Map(); op.forEach(t=>by.set(t.category||"Other",(by.get(t.category||"Other")||0)+1));
+        if(by.size>1) w.append(infoCard("Open by type", "Tap a row to filter the list.", progRows([...by.entries()].sort((a,b)=>b[1]-a[1]).slice(0,6).map(([k,n])=>({label:k, v:n, text:String(n), col:BAND.b, onclick:()=>{ iss.filter="open"; iss.type=k; renderIssues(); }}))))); } }
     w.append(sumRow([[String(op.length),"Open","blue",()=>{ iss.filter="open"; iss.late=false; iss.type=""; renderIssues(); }, iss.filter==="open"&&!iss.late&&!iss.type],
       isOutletRole() || (all.length && all.every(t=>t.mb))? null : [String(lt.length),"Overdue",lt.length?"red":"",()=>{ iss.filter="open"; iss.late=!iss.late; renderIssues(); }, iss.late],
       isOutletRole() || (all.length && all.every(t=>t.mb))? null : [String(hi.length),"High priority",hi.length?"amber":"",null]]));   // Megabite tickets have no priority
@@ -2684,6 +2774,18 @@ function renderOutletHome(){
     }
   }
   w.append(hero); { const ic=installCard(renderHome); if(ic) w.append(ic); }
+  if(d){
+    const outs=d.outlets||[];
+    if(rm){ const o=outs[0]||{items:[], stillOff:[], sub:null}, ne=esc.data? esc.data.items.length : null, lab=d.slotLabel.replace(/ ·.*/,"");
+      w.append(storyLine(o.items.length? [plural(o.items.length,"item")+" not live","bad"] : ["All items are live","good"], (S.outlet? " at "+S.outlet : "")+". "+(o.sub? lab+" check is done." : lab+" check is due.")));
+      w.append(actBox(!o.sub && o.items.length>0, o.sub? lab+" check done" : lab+" check is due", o.sub? "Next check "+d.next : plural(o.items.length,"item")+" to check.", ()=>go("avail")));
+      if(can("mbReports")) w.append(actBox(!!ne, ne==null? "Checking escalations…" : ne? plural(ne,"order")+" need an RCA" : "No escalations waiting", ne? "Delivered in over 30 min or cancelled." : "Nothing to review right now.", ()=>go("esc")));
+    } else {
+      const chk=outs.filter(o=>o.sub).length, nl=outs.reduce((a,o)=>a+o.items.length,0);
+      w.append(storyLine([chk+" of "+outs.length+" outlets","bad"]," checked for "+d.slotLabel.replace(/ ·.*/,"")+". ", nl? [plural(nl,"item")+" not live.","bad"] : ["All items live.","good"]));
+      w.append(ringRow([{pct:outs.length? 100*chk/outs.length : 0, col:chk<outs.length? BAND.a : BAND.g, center:chk+"/"+outs.length, label:"outlets checked", onclick:()=>go("avail")}]));
+    }
+  }
   if(av && av.err && !d) w.append(h("section",{class:"card"}, h("p",{class:"err", style:"margin:0", text:av.err}), h("button",{class:"btn small", style:"margin-top:10px", onclick:()=>{ av.err=null; loadAvail(); renderOutletHome(); }},"Try again")));
   const o=d&&rm? d.outlets[0] : null;
   const sub= !d? "Loading…" : rm? (o&&o.sub? "Checked at "+avTime(o.sub.at)+" · next check "+d.next : d.slotLabel+" is due now · "+plural(o?o.items.length:0,"item")+" to check")
@@ -2782,6 +2884,11 @@ function renderEsc(){
   if(esc.err && !d){ w.append(h("p",{class:"err", style:"margin-top:12px", text:esc.err})); $("app").replaceChildren(w); return; }
   if(!d){ w.append(h("p",{class:"empty", text:"Loading…"})); $("app").replaceChildren(w); return; }
   const fresh=d.items.filter(x=>x.isNew), old=d.items.length-fresh.length;
+  { const cx=d.items.filter(x=>x.flags.some(f=>f.k==="cancel")).length, lt=d.items.filter(x=>x.flags.some(f=>f.k==="o2d")).length;
+    w.append(d.items.length? storyLine([plural(d.items.length,"order")+" to review","bad"], ". "+(lt? lt+" delivered late" : "")+(lt&&cx? ", " : "")+(cx? cx+" cancelled" : "")+".") : storyLine(["Nothing to review","good"], ". All flagged orders are done."));
+    if(d.items.length){ w.append(ringRow([{pct:100*fresh.length/d.items.length, col:BAND.r, center:String(fresh.length), label:"new (last 2 days)"}, {pct:100*old/d.items.length, col:BAND.a, center:String(old), label:"still waiting"}]));
+      const by=new Map(); d.items.forEach(x=>by.set(x.outlet,(by.get(x.outlet)||0)+1));
+      if(by.size>1) w.append(infoCard("By outlet", null, progRows([...by.entries()].sort((a,b)=>b[1]-a[1]).slice(0,8).map(([k,n])=>({label:k, v:n, text:plural(n,"order"), col:BAND.r}))))); } }
   w.append(h("p",{class:"tiny muted", style:"margin:10px 2px", text:"Delivered in over "+d.thr.o2d+" min, or cancelled. Yesterday and the day before are new; older ones wait up to "+d.keepDays+" days."}));
   if(!d.items.length) w.append(h("div",{class:"empty"}, h("p",{text:"Nothing to review. Nice."})));
   else {
@@ -3153,7 +3260,8 @@ function renderAvailRm(w, d){
   if(!items.length){
     w.append(h("section",{class:"card", style:"text-align:center"}, h("h2",{text:"All items are live"}), h("p",{class:"small muted", style:"margin:4px 0 12px", text:"Nothing is switched off at "+o.outlet+" right now. Confirm to complete the "+d.slotLabel.replace(/ ·.*/,"")+"."})));
   } else {
-    w.append(h("p",{class:"small", style:"margin:12px 2px 0"}, h("b",{text:done+" of "+items.length+" checked"}), " · tap Live now or Still off for every item"));
+    w.append(storyLine([plural(items.length,"item")+" to check","bad"], " at "+(o.outlet||S.outlet||"your outlet")+". Tap Live now or Still off for each."));
+    w.append(ringRow([{pct:100*done/items.length, col:all? BAND.g : BAND.b, center:done+"/"+items.length, label:"checked"}]));
     avGroups(items).forEach(g=>{
       w.append(h("p",{class:"lab", style:"margin:16px 2px 0", text:(g.brand||"Other")+" · "+g.items.length}));
       g.items.forEach(i=>{
@@ -3267,11 +3375,16 @@ function renderStaff(){
   const base=d.rows.filter(r=>fits(r,""));
   const s=roStats(base);
   const setF=k=>()=>{ ro.filter= ro.filter===k? "all" : k; renderStaff(); };
+  { const live=base.filter(r=>r.live && r.ideal!=="" && r.actual!==""), idl=live.reduce((a,r)=>a+(+r.ideal||0),0), act=live.reduce((a,r)=>a+(+r.actual||0),0), full=live.filter(r=>+r.actual>=+r.ideal).length;
+    w.append(storyLine(s.missing? [plural(s.missing,"person")+" short","bad"] : ["Every kitchen is fully staffed","good"], s.missing? " across "+plural(s.short,"kitchen")+(s.extra? ". "+s.extra+" extra elsewhere." : ".") : (s.extra? ". "+s.extra+" extra "+(s.extra===1?"person":"people")+" could move." : ".")));
+    if(live.length) w.append(ringRow([{pct:idl? Math.min(100,100*act/idl) : null, col: s.missing? BAND.a : BAND.g, center:act+"/"+idl, label:"people vs ideal"}, {pct:100*full/live.length, col: full<live.length? BAND.a : BAND.g, center:full+"/"+live.length, label:"kitchens full", onclick:setF("short")}])); }
   w.append(h("div",{class:"sumgrid"}, sumRow([[String(s.missing), (s.missing===1? "person" : "people")+" short, across "+plural(s.short,"kitchen"), s.missing?"red":"", setF("short"), ro.filter==="short"],
       [String(s.extra), "extra "+(s.extra===1? "person" : "people")+", across "+plural(s.extraK,"kitchen"), s.extra?"green":"", setF("extra"), ro.filter==="extra"]]),
     sumRow([[String(s.long15), (s.long15===1? "kitchen" : "kitchens")+" short for 2+ cycles (20+ days)", s.long15?"red":"", setF("short15"), ro.filter==="short15"],
       [String(s.overdue), (s.overdue===1? "kitchen" : "kitchens")+" not updated in "+d.staleDays+"+ days", s.overdue?"amber":"", setF("late"), ro.filter==="late"]])));
   // Suggested moves: within the AM's own kitchens (no pay effect) next to moves to other AMs (the giver earns the band)
+  { const byAm=new Map(); base.filter(r=>r.live && r.ideal!=="" && r.actual!=="").forEach(r=>{ const k=r.am||"No AM", o=byAm.get(k)||{a:0,i:0,n:0}; o.a+=+r.actual||0; o.i+=+r.ideal||0; o.n++; byAm.set(k,o); });
+    if(byAm.size>1) w.append(infoCard("Staffing by AM", "People now against ideal. Tap a row to see that AM's kitchens.", progRows([...byAm.entries()].sort((a,b)=>(a[1].a/a[1].i)-(b[1].a/b[1].i)).map(([k,o])=>({label:k, v:o.a, max:Math.max(o.i,o.a), text:o.a+" of "+o.i, col:o.a>=o.i? BAND.g : o.a/o.i>=0.85? BAND.a : BAND.r, onclick:k==="No AM"? null : ()=>{ ro.am=k; renderStaff(); window.scrollTo(0,0); }}))))); }
   roSuggest(w, d);
   // Transfers to other AMs: waiting for me, record one, recent ones
   roTransfers(w, d);
