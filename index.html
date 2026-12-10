@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612091927";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612101250";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -690,9 +690,9 @@ async function pullRefresh(){
   try{
     verAt=0; await checkUpdate();   // a newer app version reloads the page here
     try{ const b=await call("bootstrap"); try{ localStorage.setItem("kv-boot", JSON.stringify(b)); }catch(e){} if(!(S.visit||S.parked)) setBoot(b); }catch(e){}   // new people, kitchens, questions
-    const keep={ps:ps.month, dp:dash.period, ds:dash.stack, dt:dash.tab, ii:[iss.filter,iss.type,iss.late], au:[aud.filter,aud.q,aud.am,aud.city], ci:curIssue, rv:rv, rs:rs, ca:curAud};
+    const keep={ps:ps.month, dp:dash.period, ds:dash.stack, dt:dash.tab, dc:dash.chosen, ii:[iss.filter,iss.type,iss.late], au:[aud.filter,aud.q,aud.am,aud.city], ci:curIssue, rv:rv, rs:rs, ca:curAud};
     cacheClear(); resetState();
-    ps.month=keep.ps; dash.period=keep.dp; dash.stack=keep.ds; dash.tab=keep.dt;
+    ps.month=keep.ps; dash.period=keep.dp; dash.stack=keep.ds; dash.tab=keep.dt; dash.chosen=keep.dc;
     [iss.filter,iss.type,iss.late]=keep.ii; [aud.filter,aud.q,aud.am,aud.city]=keep.au;
     curIssue=keep.ci; rv=keep.rv; rs=keep.rs; curAud=keep.ca;
     if(page==="issue") page="issues"; else if(page==="auditv") page=audBack||"dashboard";   // an opened ticket/audit goes back to its list, so it is read fresh
@@ -850,7 +850,7 @@ function cacheClear(){ try{ Object.keys(localStorage).filter(k=>k.indexOf("kv-c:
 // (3 Dec 2026: Test AM saw a Frontend POC's Manpower after switching without closing the app).
 function resetState(){
   wk=null; wkP=null; av=null; ro=null; curIssue=null; rv=null; rs=null; curAud=null;
-  dash={data:null, loading:false, err:null, period:"cycle", stack:"All stacks", at:0, tab:"overview", ntf:false};
+  dash={data:null, loading:false, err:null, period:"cycle", stack:"All stacks", at:0, tab:"overview", ntf:false, chosen:false};
   ps={data:null, loading:false, err:null, month:"", at:0, am:null, cyc:null};
   iss={list:null, filter:"open", loading:false, err:null, type:"", late:false, brand:""};
   aud={list:null, loading:false, err:null, filter:"all", q:"", am:"", city:""};
@@ -1198,7 +1198,7 @@ function audTile(primary){
   const al=aud.list? audAlerts() : null, bits=[];
   if(al && al.news.length) bits.push(plural(al.news.length,"new audit"));
   if(al && al.live.length) bits.push(al.live.length+" on site now");
-  const el=tile("visit", isLead()? "Team audits" : "Audits", bits.length? bits.join(" · ") : "Numbers, AMs and every report", ()=>{ dash.tab="overview"; go("dashboard"); }, primary, primary? null : "mint");
+  const el=tile("visit", isLead()? "Team audits" : "Audits", bits.length? bits.join(" · ") : "Numbers, AMs and every report", ()=>{ dash.tab="overview"; dash.chosen=false; go("dashboard"); }, primary, primary? null : "mint");
   if(al && al.news.length) el.querySelector(".tile-ic").append(h("span",{class:"badge", text:al.news.length>9?"9+":String(al.news.length)}));
   return nzTile(el, "dashboard");
 }
@@ -1362,7 +1362,7 @@ function nzTile(el, go, brand){
 }
 
 /* ---------- Dashboard (Frontend POCs): problems first, then numbers ---------- */
-let dash={data:null, loading:false, err:null, period:"cycle", stack:"All stacks", at:0, tab:"overview", ntf:false};
+let dash={data:null, loading:false, err:null, period:"cycle", stack:"All stacks", at:0, tab:"overview", ntf:false, chosen:false};   // chosen = a brand tile was picked (Frontend POCs over several brands)
 const bandCls=s=> s==null? "" : s>=85? "sc-g" : s>=70? "sc-a" : "sc-r";
 const bandPill=s=> s==null? "" : s>=85? "green" : s>=70? "amber" : "red";
 function loadDash(force){
@@ -1426,23 +1426,54 @@ function ntfPanel(al, nzd){
   if(!al.news.length && !al.live.length && !(nzd&&nzd.length)) p.append(h("p",{class:"small muted", style:"margin:6px 0 0", text:"Nothing new. New audits, low scores and people on site show here."}));
   return p;
 }
+// Brand tiles (user, 10 Dec 2026): a Frontend POC over several brands opens Audits on one tile per brand (plus All brands); each tile holds that brand's audits.
+// Megabite has no AM audits (its checks are the Reports), so it gets no tile. A brand's own POC and AM Leads go straight in.
+const audBrands=()=> isFrontend()? pocBrands().filter(b=>!sameBrand(b,"Megabite")) : [];
+const audMulti=()=> audBrands().length>1;
+function brandAudSub(b){
+  if(!aud.list) return "Loading…";
+  const [p0,p1]=periodRange("cycle"), seen=audSeen();
+  const mine=aud.list.filter(v=>(!b || sameBrand(v.stack,b)) && (v.checkInAt||0)>=p0 && (v.checkInAt||0)<p1), done=mine.filter(v=>v.status==="submitted"), live=mine.filter(onSiteNow);
+  const sc=done.map(v=>v.score).filter(s=>s!==""&&s!=null&&!isNaN(+s)), avg=sc.length? Math.round(sc.reduce((s,x)=>s+ +x,0)/sc.length) : null;
+  return {text: done.length? plural(done.length,"audit")+" this cycle"+(avg!=null? " · avg "+avg+"%" : "")+(live.length? " · "+live.length+" on site" : "") : live.length? live.length+" on site now" : "No audits this cycle",
+    news: done.filter(v=>audAt(v)>seen).length};
+}
+function pickAuditBrand(b){   // b = brand name, or "" for all brands
+  dash.stack=b||"All stacks"; dash.chosen=true; dash.data=null; dash.tab="overview"; aud.am=""; aud.city=""; aud.q=""; aud.filter="all";
+  loadDash(true); renderDashboard(); window.scrollTo(0,0);
+}
+function renderAuditBrands(){
+  if(!aud.list && navigator.onLine && !aud.loading) loadAudits(false);
+  const w=h("div",{class:"wrap slide"}), tints=["mint","violet","amber"];
+  w.append(pageHead("Audits", "Pick a brand to see its audits.", h("div",{class:"phead-acts"}, h("button",{class:"btn small ghost", "aria-label":"Refresh", onclick:()=>{ loadAudits(true); renderAuditBrands(); }}, icon("refresh")))));
+  nzBell(w,"dashboard",renderDashboard,"");
+  const mk=(b,i)=>{ const s=brandAudSub(b), el=tile("visit", b? b+" audits" : "All brands", s.text||s, ()=>pickAuditBrand(b), false, b? tints[i%tints.length] : "");
+    if(s.news) el.querySelector(".tile-ic").append(h("span",{class:"badge", text:s.news>9?"9+":String(s.news)}));
+    return el; };   // reminders (no audit for N days…) carry no brand, so they stay on the bell instead of repeating on every tile
+  w.append(h("div",{class:"tiles grid2"}, ...audBrands().map(mk), mk("",0)));
+  if(aud.err) w.append(h("p",{class:"err", style:"margin-top:12px", text:aud.err}));
+  $("app").replaceChildren(w);
+}
 function renderDashboard(){
   if(S.brand && S.brand!=="All" && dash.stack!==S.brand){ dash.stack=S.brand; dash.data=null; }   // a brand's Frontend POC: their brand only
   if(!dash.tab) dash.tab="overview";
+  const multi=audMulti();
+  if(multi && !dash.chosen) return renderAuditBrands();
   loadDash(false);
   if(!aud.list && navigator.onLine && !aud.loading) loadAudits(false);
   const d=dash.data, w=h("div",{class:"wrap slide"}), al=audAlerts(), nzd=nzList().filter(x=>x.go==="dashboard"), nb=al.news.length+al.live.length+nzUnread("dashboard").length;
   const acts=h("div",{class:"phead-acts"},
     h("button",{class:"btn small ghost bell"+(dash.ntf?" on":""), "aria-label":"Notifications"+(nb?" ("+nb+")":""), "aria-expanded":String(!!dash.ntf), onclick:()=>{ dash.ntf=!dash.ntf; if(dash.ntf){ nzNew=new Set(nzUnread("dashboard").map(nzSig)); nzMarkRead("dashboard"); } keepScroll(renderDashboard); }}, icon("bell"), nb? h("span",{class:"badge", text:nb>9?"9+":String(nb)}) : null),
     h("button",{class:"btn small ghost", "aria-label":"Refresh", onclick:()=>{ dash.data=null; loadDash(true); loadAudits(true); renderDashboard(); }}, icon("refresh")));
-  w.append(pageHead(isLead()? "Team audits" : "Audits", "Audit numbers, AMs and every report in one place.", acts));
+  w.append(pageHead(isLead()? "Team audits" : multi? (dash.stack==="All stacks"? "All brands" : dash.stack)+" audits" : "Audits", "Audit numbers, AMs and every report in one place.", acts,
+    multi? ()=>{ dash.chosen=false; dash.ntf=false; aud.am=""; aud.city=""; aud.q=""; aud.filter="all"; renderDashboard(); window.scrollTo(0,0); } : undefined));   // Back goes to the brand tiles
   if(dash.ntf) w.append(ntfPanel(al, nzd));
   // Filters: period and brand
   const mine=S.brand && S.brand!=="All"? S.brand : "";
   const stacks= mine? [mine] : ["All stacks"].concat(d? d.stacks : BRANDS.map(s=>s.name));
   w.append(h("div",{class:"fbar"},
     pick("Period", dash.period, [["cycle","This cycle"],["lastcycle","Last cycle"],["month","This pay month"]], v=>setDash("period",v)),
-    stacks.length>1? pick("Brand", dash.stack, stacks.map(s=>[s, s==="All stacks"? "All brands" : s]), v=>setDash("stack",v)) : null));
+    stacks.length>1 && !multi? pick("Brand", dash.stack, stacks.map(s=>[s, s==="All stacks"? "All brands" : s]), v=>setDash("stack",v)) : null));
   // Layers
   const [p0,p1]=periodRange(dash.period), inPer=v=>{ const t=v.checkInAt||0; return t>=p0 && t<p1; };
   const plist=audScope().filter(inPer);
