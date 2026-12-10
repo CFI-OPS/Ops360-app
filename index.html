@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612101802";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612102220";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -1213,6 +1213,7 @@ async function finishLogin(auth, r, brand){
     } else {
       if(auth.role==="lead"){ S.team=r.team||[]; dash={data:null, loading:false, err:null, period:"cycle", stack:brand||"Olio++", at:0}; }
       S.auth=auth; S.me=r.name; S.brand=brand; S.remember=Object.assign({}, S.remember, auth.tok? {brand, role:auth.role||"am"} : {name:auth.name, emp:auth.pin, brand, city, role:auth.role||"am"});
+      S.access=r.access||null;   // 10 Dec 2026: the access list of THIS person (a Master entering an AM view kept the Master's own list, which hid Manpower)
       if(!S.visit) applyQuestions();   // the questions for this brand
       if(!S.visit && S.parked && r.active && S.parked.id===r.active.visitId) S.visit=S.parked;
       delete S.parked;
@@ -1717,6 +1718,20 @@ const inr=n=> n==null||isNaN(n)? "—" : "₹"+Math.round(n).toLocaleString("en-
 // Pay CHANGE only, never salary or pay amounts (user, 3 Dec 2026): "+₹9,800" / "−₹2,100".
 const dInr=n=> n==null||isNaN(n)? "—" : (Math.round(n)>0?"+":Math.round(n)<0?"−":"")+"₹"+Math.abs(Math.round(n)).toLocaleString("en-IN");
 const cycChange=(a,x)=> a.ctc/3*x.used;
+/* AMs and Leads (10 Dec 2026): only cycles that have data count; assumed cycles are hidden. */
+const soFar=a=> a.cycles.reduce((s,x)=> s+(x.assumed? 0 : cycChange(a,x)), 0);
+/* What the feed has not delivered yet: per measure, days since the last day it arrived. */
+function dataMissingCard(d){
+  if(!d || !d.feed || d.sample || d.blank) return null;
+  const y=d.today-86400000, rows=[];
+  Object.keys(d.feed).forEach(m=>{ const last=d.feed[m]; if(!last){ rows.push([m, "no data yet"]); return; }
+    const t=new Date(last+"T00:00:00").getTime(), n=Math.round((y-t)/86400000);
+    if(n>0) rows.push([m, plural(n,"day")+" · since "+dShort(t+86400000)]); });
+  if(!rows.length) return h("p",{class:"tiny muted", style:"margin:10px 2px 0", text:"All data is up to date."});
+  return h("div",{class:"info", style:"margin-top:12px"}, h("b",{text:"Some data is missing"}),
+    ...rows.map(r=>h("p",{class:"small", style:"margin:4px 0 0"}, r[0]+": ", h("b",{text:r[1]}))),
+    h("p",{class:"tiny muted", style:"margin:6px 0 0", text:"Scores use the days we have. Missing days are added when the data arrives."}));
+}
 const SHOW_PCT=false;   // % pay-change figures are hidden everywhere until the owner says so (demo, 4 Dec 2026)
 const pctS=x=> !SHOW_PCT? "" : x==null||x===""||isNaN(x)? "—" : (x>0?"+":"")+(Math.round(x*1000)/10)+"%";
 const impCls=x=> x==null||x===""? "" : x>=0.3? "green" : x>=0? "" : x>-0.2? "amber" : "red";
@@ -1737,7 +1752,7 @@ function loadPay(force, fresh){   // fresh = rebuild on the server (Refresh butt
 function cycleChips(d, am, onpick){
   return h("div",{class:"cycles"}, ...d.cycles.map((c,i)=>{
     const x=am? am.cycles[i] : null;
-    const sub= x? (!SHOW_PCT? (x.assumed? "assumed" : c.status==="live"? "so far" : x.estimate? "estimate" : "final") : x.assumed? "assumed "+pctS(x.used) : (c.status==="live"? "so far " : x.estimate? "est. " : "")+pctS(x.impact)) : (c.status==="waiting"? "waiting for data" : CYC_LABEL[c.status]);
+    const sub= x? (!SHOW_PCT? (x.assumed? (isFrontend()? "assumed" : "no data yet") : c.status==="live"? "so far" : x.estimate? "estimate" : "final") : x.assumed? "assumed "+pctS(x.used) : (c.status==="live"? "so far " : x.estimate? "est. " : "")+pctS(x.impact)) : (c.status==="waiting"? "waiting for data" : CYC_LABEL[c.status]);
     return h(onpick?"button":"div",{class:"cyc "+(c.status==="complete"?"final":c.status), "aria-pressed":onpick? String(ps.cyc===i) : null, onclick:onpick? ()=>onpick(i) : null},
       h("b",{text:"C"+c.n+(c.status==="final"?" · final":c.status==="live"?" · live":"")}), dShort(c.start)+"–"+dShort(c.end), h("br"), sub);
   }));
@@ -1809,9 +1824,29 @@ function top3Card(d){
   d.top3.forEach((a,i)=>c.append(h("div",{class:"payrow"}, h("div",null, h("b",{text:(i+1)+". "+a.name})), h("div",{class:"amt"}, h("b",{class:"sc-g", text:dInr(a.change)})))));
   return c;
 }
+/* AM Lead (10 Dec 2026): own result first, then the team, highest ₹ change first. Tap one for the full KPI view. */
+function renderMyTeam(d){
+  const w=h("div",{class:"wrap slide"});
+  w.append(pageHead("Scorecard", d.label+" · projected", null, "home"));
+  nzBell(w,"scorecard",renderMySc);
+  if(d.months) w.append(h("div",{class:"chips scroll", style:"margin-top:10px", role:"radiogroup", "aria-label":"Pay month"}, ...d.months.map(m=>h("button",{class:"chip", role:"radio", "aria-checked":String(m.id===d.payMonth), onclick:()=>{ if(ps.month!==m.id){ ps.month=m.id; ps.data=null; ps.cyc=null; loadPay(true); renderMySc(); } }}, m.label+" pay"))));
+  if(d.blank){ w.append(h("p",{class:"empty", style:"margin-top:16px", text:"No numbers for "+d.label+". Only the current pay month is shown."})); $("app").replaceChildren(w); return; }
+  const dm=dataMissingCard(d); if(dm) w.append(dm);
+  const row=a=>h("button",{class:"payrow", onclick:()=>{ ps.am=a.payName; ps.cyc=null; go("payam"); }},
+    h("div",null, h("b",{text:a.name+(a.payName===d.me? " (you)" : "")}), h("small",{text:a.cities})),
+    h("div",{class:"amt"}, h("b",{class:soFar(a)>=0?"sc-g":"sc-r", text:dInr(soFar(a))})));
+  const me=d.ams.find(a=>a.payName===d.me), rest=d.ams.filter(a=>a!==me).sort((x,y)=>soFar(y)-soFar(x));
+  if(me){ const c=h("section",{class:"card"}, h("div",{class:"card-h", style:"margin-bottom:2px"}, h("h2",{text:"You"}))); c.append(row(me)); w.append(c); }
+  const t=h("section",{class:"card"}, h("div",{class:"card-h", style:"margin-bottom:2px; justify-content:space-between"}, h("h2",{text:"Your team"}), h("span",{class:"tiny muted", text:"highest first"})));
+  rest.forEach(a=>t.append(row(a))); w.append(t);
+  const t3=top3Card(d); if(t3) w.append(t3);
+  w.append(h("p",{class:"tiny muted", style:"text-align:center", text:"Estimates until a cycle is final. Updated "+fmtT(ps.at)+"."}));
+  $("app").replaceChildren(w);
+}
 function renderMySc(){
   loadPay(false);
   const d=ps.data;
+  if(d && (d.blank || (d.ams.length>1 && d.team))) return renderMyTeam(d);
   if(d && d.ams.length){ ps.am=d.ams[0].payName; return renderPayAm(); }
   const w=h("div",{class:"wrap slide"});
   w.append(pageHead("Scorecard", d? d.label+" · projected" : "Your pay impact and the top 3", null, "home"));
@@ -1827,39 +1862,45 @@ function renderPayAm(){
   if(ps.cyc==null){ let p=0; a.cycles.forEach((c,i)=>{ if(!c.assumed) p=i; }); ps.cyc=p; }
   const ci=ps.cyc, c=a.cycles[ci], cd=d.cycles[ci];
   const w=h("div",{class:"wrap slide"});
-  w.append(pageHead(a.name, a.cities+" · "+plural(a.outlets.length,"outlet")+" · "+d.label, null, isFrontend()? "payscore" : "home"));
+  w.append(pageHead(a.name, a.cities+" · "+plural(a.outlets.length,"outlet")+" · "+d.label, null, isFrontend()? "payscore" : (d.team && d.ams.length>1)? "mysc" : "home"));
   if(!isFrontend()){   // AM view: month chips, then the top 3
     if(d.months) w.append(h("div",{class:"chips scroll", style:"margin-top:10px", role:"radiogroup", "aria-label":"Pay month"}, ...d.months.map(m=>h("button",{class:"chip", role:"radio", "aria-checked":String(m.id===d.payMonth), onclick:()=>{ if(ps.month!==m.id){ ps.month=m.id; ps.data=null; ps.cyc=null; loadPay(true); renderMySc(); } }}, m.label+" pay"))));
     const t=top3Card(d); if(t) w.append(t);
   }
   if(d.sample) w.append(h("div",{class:"sample"}, h("b",{text:"Sample data, not real."})));
-  const parts=a.cycles.map((x,i)=>"C"+(i+1)+" "+dInr(cycChange(a,x))+" ("+(x.status==="final"?"final":x.assumed?"assumed":x.status==="live"?"so far":"estimate")+")").join(" + ");
+  const fe=isFrontend();
+  const parts=a.cycles.map((x,i)=> (!fe&&x.assumed)? null : "C"+(i+1)+" "+dInr(cycChange(a,x))+" ("+(x.status==="final"?"final":x.assumed?"assumed":x.status==="live"?"so far":"estimate")+")").filter(Boolean).join(" + ");
+  const headAmt= fe? a.projected-a.ctc : soFar(a);
+  if(!fe){ const dm=dataMissingCard(d); if(dm) w.append(dm); }
   w.append(h("section",{class:"card"},
-    h("div",{class:"tiny muted", text:"Ops360 variable"+(a.cycles.every(x=>x.status==="final")?"":" (projected)")}),
-    h("div",{style:"display:flex; align-items:center; gap:8px; margin:2px 0 6px"}, h("b",{class:a.projected>=a.ctc?"sc-g":"sc-r", style:"font-size:26px", text:dInr(a.projected-a.ctc)}), SHOW_PCT? h("span",{class:"pill "+totCls(a.projectedImpact), text:pctS(a.projectedImpact)}) : null),
+    h("div",{class:"tiny muted", text:"Ops360 variable"+(a.cycles.every(x=>x.status==="final")?"": fe? " (projected)" : " so far")}),
+    h("div",{style:"display:flex; align-items:center; gap:8px; margin:2px 0 6px"}, h("b",{class:headAmt>=0?"sc-g":"sc-r", style:"font-size:26px", text:dInr(headAmt)}), SHOW_PCT? h("span",{class:"pill "+totCls(a.projectedImpact), text:pctS(a.projectedImpact)}) : null),
     h("p",{class:"tiny muted", style:"margin:0", text:parts}),
     cycleChips(d, a, i=>{ ps.cyc=i; keepScroll(renderPayAm); })));
   // KPI summary for the chosen cycle
   const kp=h("section",{class:"card"}, h("h3",{text:"C"+cd.n+" · "+dShort(cd.start)+"–"+dShort(cd.end)+" · "+(c.assumed? "not started" : CYC_LABEL[cd.status])}));
-  if(c.assumed){ kp.append(h("p",{class:"small muted", style:"margin:6px 0 0", text:"No data for this cycle yet. The projection counts it at the latest cycle's result."})); }
+  if(c.assumed){ kp.append(h("p",{class:"small muted", style:"margin:6px 0 0", text: fe? "No data for this cycle yet. The projection counts it at the latest cycle's result." : "No data for this cycle yet."})); }
   else {
     const rows=d.kpis.map(k=>{
       const outs=a.outlets.map(o=>o.cycles[ci]).filter(Boolean), withV=outs.filter(o=>o.impact[k.id]!==""&&o.impact[k.id]!=null), hit=withV.filter(o=>o.impact[k.id]>=0.3).length;
       const wt=d.weights[k.id], av=c.avg? c.avg[k.id] : "";
+      const mean=f=>{ const v=outs.map(o=>o[f][k.id]).filter(x=>x!==""&&x!=null&&!isNaN(+x)).map(Number); return v.length? v.reduce((s,x)=>s+x,0)/v.length : null; };
+      const fv=(v)=> v==null? "—" : k.id==="svc"? (Math.round(v*1000)/10)+"%" : k.id==="kpt"||k.id==="mp"? v.toFixed(1) : v.toFixed(2), ma=mean("value"), mt=mean("target");
       return h("tr",null, h("td",null, k.label, h("br"), h("span",{class:"tiny muted", text:wt? "weight "+Math.round(wt*1000)/10+"%" : "paused (0%)"})),
+        h("td",{text: ma==null? "—" : fv(ma)+" vs "+fv(mt)}),
         h("td",{text: withV.length? hit+" of "+withV.length : "—"}),
-        h("td",null, !SHOW_PCT||av===""||av==null? "—" : h("span",{class:"pill "+impCls(av), text:pctS(av)})));
+        h("td",null, av===""||av==null? "—" : h("span",{class:"pill "+impCls(av), text:av>=0.3? "Ahead" : av>=0? "On track" : "Below"})));
     });
     // The AM's own KPIs (Audits: done vs 7 a cycle), not per outlet
     (d.amKpis||[]).forEach(k=>{
       const wt=d.weights[k.id], av=c.avg? c.avg[k.id] : "", au=c.audits;
       rows.push(h("tr",null, h("td",null, k.label, h("br"), h("span",{class:"tiny muted", text:"weight "+Math.round(wt*1000)/10+"%"})),
-        h("td",{text: au? au.done+" of "+au.target+" done" : "—"}),
-        h("td",null, !SHOW_PCT||av===""||av==null? "—" : h("span",{class:"pill "+impCls(av), text:pctS(av)}))));
+        h("td",{text: au? au.done+" of "+au.target+" done" : "—"}), h("td",{text:"—"}),
+        h("td",null, av===""||av==null? "—" : h("span",{class:"pill "+impCls(av), text:av>=0.3? "Ahead" : av>=0? "On track" : "Below"}))));
     });
-    if(c.transfer && c.transfer.back) rows.push(h("tr",null, h("td",{colspan:"3", class:"tiny late-txt"}, "Manpower set to the penalty band", h("b",{text:pctS(d.mpPenalty)? " "+pctS(d.mpPenalty) : ""}), ": "+roPeople(c.transfer.back)+" transferred earlier came back within 30 days")));
-    else if(c.transfer && c.transfer.count) rows.push(h("tr",null, h("td",{colspan:"3", class:"tiny"}, "Manpower set to the transfer band", h("b",{text:pctS(d.mpTransfer)? " "+pctS(d.mpTransfer) : ""}), ": gave "+roPeople(c.transfer.people)+" to another AM this cycle")));
-    kp.append(h("table",{class:"ktab"}, h("tr",null, h("th",{text:"KPI"}), h("th",{text:"Outlets at target"}), h("th",{text:"Avg impact"})), ...rows),
+    if(c.transfer && c.transfer.back) rows.push(h("tr",null, h("td",{colspan:"4", class:"tiny late-txt"}, "Manpower set to the penalty band", h("b",{text:pctS(d.mpPenalty)? " "+pctS(d.mpPenalty) : ""}), ": "+roPeople(c.transfer.back)+" transferred earlier came back within 30 days")));
+    else if(c.transfer && c.transfer.count) rows.push(h("tr",null, h("td",{colspan:"4", class:"tiny"}, "Manpower set to the transfer band", h("b",{text:pctS(d.mpTransfer)? " "+pctS(d.mpTransfer) : ""}), ": gave "+roPeople(c.transfer.people)+" to another AM this cycle")));
+    kp.append(h("table",{class:"ktab"}, h("tr",null, h("th",{text:"KPI"}), h("th",{text:"Actual vs target"}), h("th",{text:"At target"}), h("th",{text:"Status"})), ...rows),
       h("p",{class:"small", style:"margin:10px 0 0"}, SHOW_PCT? "Cycle impact " : null, SHOW_PCT? h("b",{text:pctS(c.impact)}) : null, SHOW_PCT && c.raw!=null&&Math.abs(c.raw-c.impact)>1e-9? " (capped from "+pctS(c.raw)+")" : "", (SHOW_PCT? " · " : "")+"Cycle Ops360 variable ", h("b",{text:dInr(cycChange(a,c))})));
   }
   w.append(kp);
