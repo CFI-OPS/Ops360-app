@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612102220";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612102228";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -893,6 +893,7 @@ function render(){
   if(role()==="am" && page==="audits") page="history";
   if(page==="dashboard") return isFrontend() || isLead()? renderDashboard() : renderHome();   // AM Lead: their team only
   if(SC_SOON && ["payscore","payam","mysc","topperf"].includes(page)) page="home";   // Scorecard hidden for now
+  if(page==="hub") return isLead()? renderHub() : renderHome();   // AM Lead: Home tile -> yours and your team's
   if(page==="payscore") return isFrontend() && can("scorecard")? renderPayScore() : renderHome();   // Scorecard: Olio++ Frontend POCs only
   if(page==="payam") return isFrontend() && can("scorecard")? renderPayAm() : renderHome();
   if(page==="topperf") return isFrontend()? renderTopPerf() : renderHome();   // full ranked list: Frontend POCs only
@@ -1392,7 +1393,31 @@ function renderPocHome(){
   $("app").replaceChildren(w);
   if(navigator.onLine && !iss.list) loadIssues(false);
   if(fe && navigator.onLine && !aud.list) loadAudits(false);
-}function renderHome(){
+}/* AM Lead (10 Dec 2026): the screen a Home tile opens: two tiles, yours and your team's. */
+let hub={kind:""};
+function renderHub(){
+  const w=h("div",{class:"wrap slide"}), k=hub.kind, team=(S.team||[]).filter(n=>n!==S.me);
+  const T={
+    audit:["Reporting and Audit","Your own audits, and your team's.",
+      S.visit? tile("visit","Continue audit", S.visit.kitchen.c+" · in progress", ()=>go("visit"), false, "mint")
+             : nzTile(tile("visit","My audit","Check in and run the audit", ()=>go("visit"), false, "mint"), "visit"),
+      audTile(false)],
+    tickets:["Tickets","Your own tickets, and your team's.",
+      nzTile(tile("ticket","My tickets", iss.list? (iss.list.some(t=>t.status!=="resolved" && t.am===S.me)? "Open tickets to follow" : "All clear") : "Raise and track problems", ()=>{ iss.mine=true; iss.filter="open"; iss.type=""; iss.late=false; go("issues"); }, false, "amber"), "issues"),
+      nzTile(tile("ticket","Team tickets","Tickets raised by your team", ()=>{ iss.mine=false; iss.filter="open"; iss.type=""; iss.late=false; go("issues"); }, false, "amber"), "issues")],
+    score:["Scorecard","Your own result, and your team's.",
+      nzTile(tile("trophy","My scorecard","Your cycle results and the top 3", ()=>{ ps.am=null; ps.cyc=null; ps.leadView="me"; go("mysc"); }, false, "amber"), "scorecard"),
+      tile("team","Team scorecard","Your AMs' results and KPIs", ()=>{ ps.am=null; ps.cyc=null; ps.leadView="team"; go("mysc"); }, false, "violet")]}[k];
+  if(!T){ page="home"; return renderHome(); }
+  w.append(pageHead(T[0], T[1], null, "home"));
+  w.append(h("div",{class:"tiles grid2"}, T[2], T[3]));
+  if(team.length) w.append(h("p",{class:"tiny muted", style:"margin:10px 4px 0", text:"Your team: "+team.join(", ")}));
+  $("app").replaceChildren(w);
+  if(navigator.onLine && !iss.list) loadIssues(false);
+  if(navigator.onLine && !aud.list && !aud.loading) loadAudits(false);
+}
+function renderHome(){
+  iss.mine=false;
   setTimeout(nzHome, 0);   // reminders (bell + at most one card a day)
   if(isOutletRole()) return renderOutletHome();
   if(isPoc()) return renderPocHome();
@@ -1402,19 +1427,26 @@ function renderPocHome(){
     h("span",{class:"hp soft", text:S.brand||"—"})]));
   const ic=installCard(renderHome); if(ic) w.append(ic);
   if(can("roster")){ if(!ro || (!ro.loading && !ro.data && !ro.err)) loadRoster(); }   // manpower not updated for 3+ days
-  w.append(h("p",{class:"sec-t", text:"What do you want to do?"}), h("div",{class:"tiles grid2"},
-    S.visit? tile("visit","Continue Reporting and Audit", S.visit.kitchen.c+" · in progress", ()=>go("visit"), true)
-           : nzTile(tile("visit","Reporting and Audit","Check in at a kitchen and run the audit", ()=>go("visit")), "visit"),
-    nzTile(tile("ticket","Tickets", iss.list? (iss.list.some(t=>t.status!=="resolved")? "Open tickets to follow" : "All clear") : "Raise and track problems at kitchens", ()=>go("issues"), false, "amber"), "issues"),
-    tile("scorecard","Audit dashboard","Your visits and average score", ()=>go("scorecard"), false, "mint"),
-    can("roster")? nzTile(tile("team", isLead()? "Manpower · my team" : "Manpower", rosterSummary(), ()=>go("staff"), false, "violet"), "staff") : null,
-    (S.brand && sameBrand(S.brand,"Megabite"))? null : SC_SOON? soonTile() : nzTile(tile("trophy","Scorecard","Your cycle results and the top 3", ()=>{ ps.am=null; ps.cyc=null; go("mysc"); }, false, "amber"), "scorecard")));   // 10 Dec 2026: AMs see their own December result plus the top 3 (the server blanks other months)
-  if(isLead()){   // AM Lead: their team
-    const team=(S.team||[]).filter(n=>n!==S.me);
-    w.append(h("p",{class:"sec-t", text:"My team"+(team.length? " · "+team.join(", ") : "")}),
-      h("div",{class:"tiles grid2"},
-        audTile(false),
-        nzTile(tile("ticket","Team tickets","Tickets raised by your team", ()=>{ iss.filter="open"; iss.type=""; iss.late=false; go("issues"); }, false, "amber"), "issues")));
+  const noSc=(S.brand && sameBrand(S.brand,"Megabite")) || SC_SOON;
+  const scTile=(S.brand && sameBrand(S.brand,"Megabite"))? null : SC_SOON? soonTile() : nzTile(tile("trophy","Scorecard", isLead()? "Your cycle results, your team and the top 3" : "Your cycle results and the top 3", ()=>{ ps.am=null; ps.cyc=null; go("mysc"); }, false, "amber"), "scorecard");   // 10 Dec 2026: AMs see their own December result plus the top 3 (the server blanks other months)
+  const rosTile=can("roster")? nzTile(tile("team", isLead()? "Manpower · my team" : "Manpower", rosterSummary(), ()=>go("staff"), false, "violet"), "staff") : null;
+  w.append(h("p",{class:"sec-t", text:"What do you want to do?"}));
+  if(isLead()){   // 10 Dec 2026: AM Lead: one tile per set, like an AM; inside each, two tiles: yours and your team's
+    const open=k=> ()=>{ hub.kind=k; go("hub"); };
+    w.append(h("div",{class:"tiles grid2"},
+      S.visit? tile("visit","Continue Reporting and Audit", S.visit.kitchen.c+" · in progress", ()=>go("visit"), true)
+             : nzTile(tile("visit","Reporting and Audit","Your audits and your team's", open("audit")), "visit"),
+      nzTile(tile("ticket","Tickets","Yours and your team's", open("tickets"), false, "amber"), "issues"),
+      tile("scorecard","Audit dashboard","Your visits and average score", ()=>go("scorecard"), false, "mint"),
+      rosTile,
+      noSc? null : nzTile(tile("trophy","Scorecard","Yours and your team's", open("score"), false, "amber"), "scorecard")));
+  } else {
+    w.append(h("div",{class:"tiles grid2"},
+      S.visit? tile("visit","Continue Reporting and Audit", S.visit.kitchen.c+" · in progress", ()=>go("visit"), true)
+             : nzTile(tile("visit","Reporting and Audit","Check in at a kitchen and run the audit", ()=>go("visit")), "visit"),
+      nzTile(tile("ticket","Tickets", iss.list? (iss.list.some(t=>t.status!=="resolved")? "Open tickets to follow" : "All clear") : "Raise and track problems at kitchens", ()=>go("issues"), false, "amber"), "issues"),
+      tile("scorecard","Audit dashboard","Your visits and average score", ()=>go("scorecard"), false, "mint"),
+      rosTile, scTile));
   }
   $("app").replaceChildren(w);
   if(navigator.onLine && !iss.list) loadIssues(false);
@@ -1836,7 +1868,7 @@ function renderMyTeam(d){
     h("div",null, h("b",{text:a.name+(a.payName===d.me? " (you)" : "")}), h("small",{text:a.cities})),
     h("div",{class:"amt"}, h("b",{class:soFar(a)>=0?"sc-g":"sc-r", text:dInr(soFar(a))})));
   const me=d.ams.find(a=>a.payName===d.me), rest=d.ams.filter(a=>a!==me).sort((x,y)=>soFar(y)-soFar(x));
-  if(me){ const c=h("section",{class:"card"}, h("div",{class:"card-h", style:"margin-bottom:2px"}, h("h2",{text:"You"}))); c.append(row(me)); w.append(c); }
+  if(me && ps.leadView!=="team"){ const c=h("section",{class:"card"}, h("div",{class:"card-h", style:"margin-bottom:2px"}, h("h2",{text:"You"}))); c.append(row(me)); w.append(c); }
   const t=h("section",{class:"card"}, h("div",{class:"card-h", style:"margin-bottom:2px; justify-content:space-between"}, h("h2",{text:"Your team"}), h("span",{class:"tiny muted", text:"highest first"})));
   rest.forEach(a=>t.append(row(a))); w.append(t);
   const t3=top3Card(d); if(t3) w.append(t3);
@@ -1846,6 +1878,7 @@ function renderMyTeam(d){
 function renderMySc(){
   loadPay(false);
   const d=ps.data;
+  if(d && d.team && ps.leadView==="me" && d.me && !d.blank){ ps.am=d.me; return renderPayAm(); }
   if(d && (d.blank || (d.ams.length>1 && d.team))) return renderMyTeam(d);
   if(d && d.ams.length){ ps.am=d.ams[0].payName; return renderPayAm(); }
   const w=h("div",{class:"wrap slide"});
@@ -1862,7 +1895,7 @@ function renderPayAm(){
   if(ps.cyc==null){ let p=0; a.cycles.forEach((c,i)=>{ if(!c.assumed) p=i; }); ps.cyc=p; }
   const ci=ps.cyc, c=a.cycles[ci], cd=d.cycles[ci];
   const w=h("div",{class:"wrap slide"});
-  w.append(pageHead(a.name, a.cities+" · "+plural(a.outlets.length,"outlet")+" · "+d.label, null, isFrontend()? "payscore" : (d.team && d.ams.length>1)? "mysc" : "home"));
+  w.append(pageHead(a.name, a.cities+" · "+plural(a.outlets.length,"outlet")+" · "+d.label, null, isFrontend()? "payscore" : (d.team && d.ams.length>1 && ps.leadView!=="me")? "mysc" : "home"));
   if(!isFrontend()){   // AM view: month chips, then the top 3
     if(d.months) w.append(h("div",{class:"chips scroll", style:"margin-top:10px", role:"radiogroup", "aria-label":"Pay month"}, ...d.months.map(m=>h("button",{class:"chip", role:"radio", "aria-checked":String(m.id===d.payMonth), onclick:()=>{ if(ps.month!==m.id){ ps.month=m.id; ps.data=null; ps.cyc=null; loadPay(true); renderMySc(); } }}, m.label+" pay"))));
     const t=top3Card(d); if(t) w.append(t);
@@ -1972,7 +2005,7 @@ function canRaise(){
   return !sameBrand(cur,"Megabite");
 }
 // Ticket filters on top of Open/Resolved/All: a type (POCs) and "overdue only".
-function inScope(t){ return !t.mb && (!iss.type || t.category===iss.type) && (!iss.late || overdue(t)) && (!iss.brand || tkBrand(t)===iss.brand); }
+function inScope(t){ return !t.mb && (!iss.mine || t.am===S.me) && (!iss.type || t.category===iss.type) && (!iss.late || overdue(t)) && (!iss.brand || tkBrand(t)===iss.brand); }
 const ISSUE_PRI = ["High","Medium","Low"];
 const ST_LABEL = {open:"Open", in_progress:"In progress", resolved:"Resolved"};
 let iss = {list:null, filter:"open", loading:false, err:null, type:"", late:false, brand:""};   // my tickets (every ticket for POCs); brand = one brand's card ("" = all)
@@ -2009,7 +2042,7 @@ function renderIssues(){
   const manyBrands=isPoc() && ticketBrands().length>1;
   if(manyBrands && !iss.brand) return renderTicketBrands();
   const w=h("div",{class:"wrap slide"});
-  w.append(pageHead(isPoc()? (manyBrands && iss.brand? iss.brand+" tickets" : "All tickets") : isLead()? "Team tickets" : "Tickets",
+  w.append(pageHead(isPoc()? (manyBrands && iss.brand? iss.brand+" tickets" : "All tickets") : isLead()? (iss.mine? "My tickets" : "Team tickets") : "Tickets",
     (isBackend() || (isPoc() && !canRaise()))? "Problems raised at kitchens. Fix them and mark resolved." : isOutletRole()? "Raise a problem with an order and follow it until it's fixed." : "Raise a problem at a kitchen and follow it until it's fixed.",
     canRaise()? h("button",{class:"btn small go", onclick:()=>openRaise({back:"issues"})}, icon("plus"), "Raise") : null,
     manyBrands? ()=>{ iss.brand=""; iss.type=""; iss.late=false; renderIssues(); } : undefined));   // back goes to the brand cards
