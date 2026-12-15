@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612151843";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612152036";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -892,6 +892,7 @@ function render(){
   if(role()==="master") return page==="profile"? renderProfile() : renderMaster();   // Master: picks a person to use the app as
   if(page==="rep") return can("mbReports")? renderRep() : (page="home", renderHome());   // Reports landing: Escalations and Kitchen insights
   if(page==="esc") return can("mbReports")? renderEsc() : (page="home", renderHome());   // Megabite Escalations
+  if(page==="manbrands") return isFrontend() && manBrands().length>1? renderManBrands() : (page="home", renderHome());   // Manpower brand tiles (15 Dec 2026)
   if(page==="mm") return can("mbReports")? renderMm() : (page="home", renderHome());   // Megabite Manpower (15 Dec 2026)
   if(page==="mbrep") return can("mbReports")? renderMbr() : (page="home", renderHome());   // Megabite Reports
   if(isOutletRole()){ if(page==="avail") return renderAvail(); if(page==="profile") return renderProfile(); if(page==="issues") return renderIssues(); if(page==="issue") return renderIssue(); if(page==="raise") return renderMbRaise(); page="home"; return renderOutletHome(); }   // Availability and Megabite tickets
@@ -1375,6 +1376,27 @@ function audTile(primary){
   if(al && al.news.length) el.querySelector(".tile-ic").append(h("span",{class:"badge", text:al.news.length>9?"9+":String(al.news.length)}));
   return nzTile(el, "dashboard");
 }
+// Manpower (user, 15 Dec 2026): ONE card on a Frontend POC's Home. With more than one brand (Olio++ roster, Megabite) it opens one tile per brand, like Audits.
+// One entry per brand that has a Manpower screen; add a line here when a new brand gets one.
+const MAN_BRANDS=[
+  {name:"Olio++",   has:()=>can("roster"),    sum:()=>rosterSummary(), page:"staff", tint:"violet", nz:true},
+  {name:"Megabite", has:()=>can("mbReports"), sum:()=>mmSummary(),     page:"mm",    tint:"mint"}];
+const manBrands=()=> MAN_BRANDS.filter(b=>b.has());
+const manBack=()=> manBrands().length>1? "manbrands" : undefined;
+function manTile(){
+  const bs=manBrands(); if(!bs.length) return null;
+  if(bs.length===1){ const b=bs[0], t=tile("team","Manpower", b.sum(), ()=>go(b.page), false, "violet"); return b.nz? nzTile(t, b.page) : t; }
+  return nzTile(tile("team","Manpower","All brands", ()=>go("manbrands"), false, "violet"), "staff");
+}
+function renderManBrands(){
+  if(can("roster") && (!ro || (!ro.loading && !ro.data && !ro.err))) loadRoster();
+  if(can("mbReports") && navigator.onLine && !mm.data && !mm.loading) loadMm(false);
+  const w=h("div",{class:"wrap slide"});
+  w.append(pageHead("Manpower", "Pick a brand to see its ideal and actual staff.", null, "home"));
+  w.append(h("div",{class:"tiles grid2"},
+    ...manBrands().map(b=>{ const t=tile("team", b.name+" manpower", b.sum(), ()=>go(b.page), false, b.tint); return b.nz? nzTile(t, b.page) : t; })));
+  $("app").replaceChildren(w);
+}
 function renderPocHome(){
   const first=(S.me||"").split(" ")[0], fe=isFrontend();
   const w=h("div",{class:"wrap slide"});
@@ -1390,9 +1412,8 @@ function renderPocHome(){
       ticketTile(),
       can("scorecard") && !SC_SOON? nzTile(tile("trophy","Scorecard","Cycle results and top performers", ()=>go("payscore"), false, "amber"), "scorecard") : soonTile(),
       can("availability")? nzTile(tile("store","Availability", availSummary(), ()=>go("avail"), false, "mint"), "avail") : null,
-    can("roster")? nzTile(tile("team","Manpower", rosterSummary(), ()=>go("staff"), false, "violet"), "staff") : null,
-      can("mbReports")? nzTile(tile("scorecard","Reports", repSummary(), ()=>go("rep"), false, "violet"),"mbrep") : null,
-      can("mbReports")? tile("team","Manpower", mmSummary(), ()=>go("mm"), false, "violet") : null));   // Megabite Manpower: its own card (15 Dec 2026)
+    manTile(),
+      can("mbReports")? nzTile(tile("scorecard","Reports", repSummary(), ()=>go("rep"), false, "violet"),"mbrep") : null));   // one Manpower card (15 Dec 2026): with more than one brand it opens a tile per brand
     { const mr=mmReminder(); if(mr) w.append(mr); }
     // Tickets and audits load first; the rest follow shortly after so a weak connection isn't asked for seven things at once (10 Dec 2026).
     setTimeout(()=>{ if(page!=="home" || !S.auth) return;
@@ -1634,8 +1655,8 @@ function ntfPanel(al, nzd){
   return p;
 }
 // Brand tiles (user, 10 Dec 2026): a Frontend POC over several brands opens Audits on one tile per brand (plus All brands); each tile holds that brand's audits.
-// Megabite has no AM audits (its checks are the Reports), so it gets no tile. A brand's own POC and AM Leads go straight in.
-const audBrands=()=> isFrontend()? pocBrands().filter(b=>!sameBrand(b,"Megabite")) : [];
+// Every brand has an Audits tile (Megabite too since 15 Dec 2026). A brand's own POC and AM Leads go straight in.
+const audBrands=()=> isFrontend()? pocBrands() : [];   // 15 Dec 2026: Megabite has its Audits card too, like every brand
 const audMulti=()=> audBrands().length>1;
 function brandAudSub(b){
   if(!aud.list) return "Loading…";
@@ -1984,17 +2005,17 @@ function mbTypeList(){ return (esc.data && esc.data.types && esc.data.types.leng
 function issueCats(){
   const old=[...new Set((iss.list||[]).filter(t=>t.mb).map(t=>String(t.category||"").trim()).filter(Boolean))], mbAll=[...new Set(mbTypeList().concat(old))];   // plus the older names still on existing tickets
   if(isOutletRole()) return mbAll;
-  if(iss.brand) return sameBrand(iss.brand,"Megabite")? mbAll : ISSUE_CATS;
+  if(iss.brand) return ISSUE_CATS;   // the brand cards list ordinary tickets only (escalations are under Reports)
   return ISSUE_CATS.concat((iss.list||[]).some(t=>t.mb)? mbAll : []);
 }
 // Brand cards (user, 7 Dec 2026): wherever a Home card covers more than one brand, Home shows one card per brand so each stays short.
 // A POC with Stack "All" sees every brand; otherwise just theirs.
 function pocBrands(){ const b=S.brand; if(b && b!=="All"){ const s=stackOf(b); return [s? s.name : b]; } return (BRANDS||[]).map(s=>s.name); }
-const ticketBrands=()=>pocBrands().filter(b=>!sameBrand(b,"Megabite"));   // Megabite has no Tickets card: its escalations live under Reports
+const ticketBrands=()=>pocBrands();   // 15 Dec 2026: every brand has a Tickets card; Megabite order escalations (t.mb) stay under Reports
 const tkBrand=t=> t.mb? "Megabite" : ((stackOf(t.stack)||{}).name || (BRANDS&&BRANDS[0]&&BRANDS[0].name) || "Olio++");
 function brandTkSub(b){
   if(!iss.list) return "Loading…";
-  const op=iss.list.filter(t=>t.status!=="resolved" && tkBrand(t)===b), lt=op.filter(overdue);
+  const op=iss.list.filter(t=>t.status!=="resolved" && !t.mb && tkBrand(t)===b), lt=op.filter(overdue);
   return op.length? plural(op.length,"open ticket")+(lt.length? ", "+lt.length+" overdue" : "") : "Nothing open";
 }
 /** The one Tickets card on a POC's Home (all brands). With more than one brand it opens the brand cards (renderTicketBrands). */
@@ -2965,7 +2986,7 @@ function loadMm(force){
   mm.loading=true; mm.err=null;
   call("mbManpower", S.auth).then(d=>{ mm.data=d; mm.at=Date.now(); })
     .catch(e=>{ mm.errAt=Date.now(); mm.err= navigator.onLine? e.message : "You're offline. Manpower shows when you have signal."; })
-    .finally(()=>{ mm.loading=false; if(page==="mm") keepScroll(renderMm); else if(page==="home" && S.auth && !S.visit) homeSoon(); });
+    .finally(()=>{ mm.loading=false; if(page==="mm") keepScroll(renderMm); else if(page==="manbrands") renderManBrands(); else if(page==="home" && S.auth && !S.visit) homeSoon(); });
 }
 const mmHas=r=> r.ideal!=="" && r.actual!=="";
 const mmGap=r=> mmHas(r)? r.actual-r.ideal : null;
@@ -2985,7 +3006,7 @@ function renderMm(){
   loadMm(false);
   const d=mm.data, w=h("div",{class:"wrap slide"});
   w.append(pageHead("Manpower","Ideal and actual staff for each brand at each kitchen. It is the same as the Megabite sheet: change it here or there.",
-    h("button",{class:"btn small ghost", "aria-label":"Refresh", disabled:mm.loading||null, onclick:()=>{ loadMm(true); renderMm(); }}, icon("refresh"))));
+    h("button",{class:"btn small ghost", "aria-label":"Refresh", disabled:mm.loading||null, onclick:()=>{ loadMm(true); renderMm(); }}, icon("refresh")), isFrontend()? manBack() : undefined));
   if(!d){ w.append(mm.err? h("p",{class:"err", text:mm.err}) : h("p",{class:"muted", text:"Loading manpower…"})); return $("app").replaceChildren(w); }
   if(mm.err) w.append(h("p",{class:"err", text:mm.err}));
   const kits=[...new Set(d.rows.map(r=>r.kitchen))];
@@ -3556,7 +3577,7 @@ function loadRoster(){
   ro.loading=true; ro.err=null;
   call("rosterData", S.auth).then(d=>{ ro.data=d; cacheSet("ro", d); })
     .catch(e=>{ ro.err= navigator.onLine? e.message : "You're offline. The roster shows when you have signal."; })
-    .finally(()=>{ ro.loading=false; if(page==="staff") keepScroll(renderStaff); else if(page==="home" && S.auth && !S.visit) homeSoon(); });
+    .finally(()=>{ ro.loading=false; if(page==="staff") keepScroll(renderStaff); else if(page==="manbrands") renderManBrands(); else if(page==="home" && S.auth && !S.visit) homeSoon(); });
 }
 const roAge=ms=>{ if(!ms) return "never"; const d=Math.floor((Date.now()-ms)/86400000); return d<=0? "today" : d===1? "yesterday" : d+" days ago"; };
 const roMine=r=> r.am && S.me && r.am.toLowerCase().replace(/[^a-z]/g,"")===S.me.toLowerCase().replace(/[^a-z]/g,"");
@@ -3595,7 +3616,7 @@ function renderStaff(){
   const d=ro&&ro.data, fe=isFrontend();
   const w=h("div",{class:"wrap slide"});
   w.append(pageHead("Manpower", "Ideal vs actual staff at each kitchen. Update it when someone joins, leaves or goes on leave.",
-    h("button",{class:"btn small ghost", "aria-label":"Refresh", disabled:(ro&&ro.loading)||null, onclick:()=>{ loadRoster(); renderStaff(); }}, icon("refresh"))));
+    h("button",{class:"btn small ghost", "aria-label":"Refresh", disabled:(ro&&ro.loading)||null, onclick:()=>{ loadRoster(); renderStaff(); }}, icon("refresh")), isFrontend()? manBack() : undefined));
   nzBell(w,"staff",renderStaff);
   if(!d){ w.append(ro&&ro.err? h("p",{class:"err", text:ro.err}) : h("p",{class:"muted", text:"Loading the roster…"})); return $("app").replaceChildren(w); }
   if(ro.err) w.append(h("p",{class:"err", text:ro.err}));
