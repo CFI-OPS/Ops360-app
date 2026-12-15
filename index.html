@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612151307";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612151317";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -3001,15 +3001,15 @@ function renderEsc(){
   nzBell(w,"esc",renderEsc);
   const tk=(iss.list||[]).filter(t=>t.mb), openTk=tk.filter(t=>t.status!=="resolved");
   if(!isOutletRole() && esc.tab==="review" && !esc.touched) esc.tab="tickets";   // POCs mostly come to update tickets
-  w.append(h("div",{class:"seg", role:"tablist"}, ...[["review","To review"+(d? " · "+d.items.length : "")],["tickets","Escalations"+(iss.list? " · "+tk.length : "")]].map(([k,l])=>
+  w.append(h("div",{class:"seg", role:"tablist"}, ...[["review","To review"+(d? " · "+d.items.length : "")],["tickets","Resolved"+(iss.list? " · "+tk.length : "")]].map(([k,l])=>
     h("button",{role:"tab", "aria-selected":String(esc.tab===k), onclick:()=>{ esc.tab=k; esc.touched=true; keepScroll(renderEsc); }}, l))));
   if(isOutletRole()) w.append(h("button",{class:"btn go block", style:"margin-top:12px", onclick:()=>openMbRaise({back:"esc"})}, icon("plus"), "Do RCA for another issue (self delivery, modification, other)"));
-  if(esc.tab==="tickets"){
+  if(esc.tab==="tickets"){   // 15 Dec 2026: an order that has been reviewed (RCA raised) is resolved; no separate open/closed
     if(iss.err) w.append(h("p",{class:"err", style:"margin-top:12px", text:iss.err}));
     else if(!iss.list) w.append(h("p",{class:"empty", text:"Loading…"}));
     else {
       const rows=tk.slice(0,60);
-      w.append(rows.length? h("div",{class:"hlist"}, ...rows.map(mbCard)) : h("div",{class:"empty"}, h("p",{text:"No escalations yet."})));
+      w.append(rows.length? h("div",{class:"hlist"}, ...rows.map(mbCard)) : h("div",{class:"empty"}, h("p",{text:"Nothing resolved yet."})));
     }
     $("app").replaceChildren(w); return;
   }
