@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612151352";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612151733";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -832,7 +832,7 @@ setTimeout(async function(){
       S.auth.role=r.role; roleSwitched=true;
       if(r.role==="lead") dash={data:null, loading:false, err:null, period:"cycle", stack:S.brand||"Olio++", at:0};
     }
-    if(r.role==="rm"){ S.outlet=r.outlet||""; if(r.stack) S.brand=r.stack; }   // picks up outlet changes made in the AMs tab
+    if(r.role==="rm"){ S.outlet=r.outlet||""; S.outlets=r.outlets||[]; if(r.stack) S.brand=r.stack; }   // picks up outlet changes made in the AMs tab
     if(r.role==="frontend" && r.stack) S.brand=r.stack;   // the brand this Frontend POC covers
     if(r.role==="lead") S.team=r.team||[];   // picks up Lead column changes
     if(r.access) S.access=r.access;
@@ -868,6 +868,8 @@ function isLead(){ return !!S.auth && role()==="lead"; }
 function role(){ const r=S.auth&&S.auth.role; return r==="central"? "backend" : (r||"am"); }
 function isPoc(){ return !!S.auth && (role()==="frontend" || role()==="backend"); }
 function isOutletRole(){ return !!S.auth && role()==="rm"; }   // Restaurant Manager
+function isMbAm(){ return !!S.auth && (role()==="am"||role()==="lead") && !!S.brand && sameBrand(S.brand,"Megabite") && can("mbReports"); }   // 15 Dec 2026: Megabite AMs have the Restaurant Manager tools too
+function isMbMgr(){ return isOutletRole() || isMbAm(); }
 function isFrontend(){ return !!S.auth && role()==="frontend"; }
 function isBackend(){ return !!S.auth && role()==="backend"; }
 function go(p){ page=p; render(); window.scrollTo(0,0); }
@@ -892,8 +894,9 @@ function render(){
   if(page==="esc") return can("mbReports")? renderEsc() : (page="home", renderHome());   // Megabite Escalations
   if(page==="mbrep") return can("mbReports")? renderMbr() : (page="home", renderHome());   // Megabite Reports
   if(isOutletRole()){ if(page==="avail") return renderAvail(); if(page==="profile") return renderProfile(); if(page==="issues") return renderIssues(); if(page==="issue") return renderIssue(); if(page==="raise") return renderMbRaise(); page="home"; return renderOutletHome(); }   // Availability and Megabite tickets
+  if(page==="raise" && isMbAm()) return renderMbRaise();
   if(page==="avrep") return isFrontend() && can("availability")? renderAvRep() : (page="home", renderHome());   // Availability report: Frontend POCs
-  if(page==="avail") return isFrontend() && can("availability")? renderAvail() : (page="home", renderHome());   // their brand's availability: Frontend POCs
+  if(page==="avail") return (isFrontend() && can("availability")) || isMbAm()? renderAvail() : (page="home", renderHome());   // their brand's availability: Frontend POCs
   if(isPoc() && ["visit","history","done"].includes(page)) page="home";        // Reporting and Audit is done by AMs only
   if(isBackend() && ["audits","auditv","scorecard","dashboard"].includes(page)) page="home"; // Backend POCs work on tickets only
   if(role()==="am" && page==="audits") page="history";
@@ -1215,7 +1218,7 @@ async function finishLogin(auth, r, brand){
       // An AM's open visit on this phone is parked, not lost, while a POC uses it.
       if(S.visit){ S.parked=S.visit; S.visit=null; }
       const own=auth.role==="rm";   // a Restaurant Manager belongs to one brand and one outlet
-      S.auth=auth; S.me=r.name; S.brand= own || auth.role==="frontend"? (r.stack||brand) : ""; S.outlet= own? (r.outlet||"") : ""; S.access=r.access||null;
+      S.auth=auth; S.me=r.name; S.brand= own || auth.role==="frontend"? (r.stack||brand) : ""; S.outlet= own? (r.outlet||"") : ""; S.outlets= own? (r.outlets||[]) : []; S.access=r.access||null;
       S.remember=Object.assign({}, S.remember, auth.tok? {role:auth.role} : {role:auth.role, brand:own? S.brand : brand, name:auth.name});
       av=null;
     } else {
@@ -1386,7 +1389,7 @@ function renderPocHome(){
       ticketTile(),
       can("scorecard") && !SC_SOON? nzTile(tile("trophy","Scorecard","Cycle results and top performers", ()=>go("payscore"), false, "amber"), "scorecard") : soonTile(),
       can("availability")? nzTile(tile("store","Availability", availSummary(), ()=>go("avail"), false, "mint"), "avail") : null,
-      can("roster")? nzTile(tile("team","Manpower", rosterSummary(), ()=>go("staff"), false, "violet"), "staff") : null,
+    can("roster")? nzTile(tile("team","Manpower", rosterSummary(), ()=>go("staff"), false, "violet"), "staff") : null,
       can("mbReports")? nzTile(tile("scorecard","Reports", repSummary(), ()=>go("rep"), false, "violet"),"mbrep") : null));
     // Tickets and audits load first; the rest follow shortly after so a weak connection isn't asked for seven things at once (10 Dec 2026).
     setTimeout(()=>{ if(page!=="home" || !S.auth) return;
@@ -1433,10 +1436,12 @@ function renderHome(){
   w.append(homeHero([h("span",{class:"hp", text:ROLE_LABEL[role()]||"AM"}),
     h("span",{class:"hp soft", text:S.brand||"—"})]));
   const ic=installCard(renderHome); if(ic) w.append(ic);
+  if(isMbAm()){ if(!av || (!av.loading && !av.data && !av.err)) loadAvail(); if(navigator.onLine) loadEsc(false); }
   if(can("roster")){ if(!ro || (!ro.loading && !ro.data && !ro.err)) loadRoster(); }   // manpower not updated for 3+ days
   const noSc=(S.brand && sameBrand(S.brand,"Megabite")) || SC_SOON;
   const scTile=(S.brand && sameBrand(S.brand,"Megabite"))? null : SC_SOON? soonTile() : nzTile(tile("trophy","Scorecard", isLead()? "Your cycle results, your team and the top 3" : "Your cycle results and the top 3", ()=>{ ps.am=null; ps.cyc=null; go("mysc"); }, false, "amber"), "scorecard");   // 10 Dec 2026: AMs see their own December result plus the top 3 (the server blanks other months)
   const rosTile=can("roster")? nzTile(tile("team", isLead()? "Manpower · my team" : "Manpower", rosterSummary(), ()=>go("staff"), false, "violet"), "staff") : null;
+  const mbTiles=[isMbAm()? nzTile(tile("store","Availability check", av&&av.data? ((av.data.outlets||[]).some(x=>!x.sub)? plural((av.data.outlets||[]).filter(x=>!x.sub).length,"outlet")+" to check" : "All outlets checked") : "Items not live on Swiggy and Zomato", ()=>go("avail"), false, "mint"), "avail") : null, isMbAm()? nzTile(tile("ticket","Escalations and reports", escSummary(), ()=>{ esc.tab="review"; esc.touched=true; go("rep"); }, false, "violet"), "esc") : null];   // 15 Dec 2026: a Megabite AM has the Restaurant Manager tools
   w.append(h("p",{class:"sec-t", text:"What do you want to do?"}));
   if(isLead()){   // 10 Dec 2026: AM Lead: one tile per set, like an AM; inside each, two tiles: yours and your team's
     const open=k=> ()=>{ hub.kind=k; go("hub"); };
@@ -1445,7 +1450,7 @@ function renderHome(){
              : nzTile(tile("visit","Reporting and Audit","Your audits and your team's", open("audit")), "visit"),
       nzTile(tile("ticket","Tickets","Yours and your team's", open("tickets"), false, "amber"), "issues"),
       tile("scorecard","Audit dashboard","Your visits and average score", ()=>go("scorecard"), false, "mint"),
-      rosTile,
+      rosTile, ...mbTiles,
       noSc? null : nzTile(tile("trophy","Scorecard","Yours and your team's", open("score"), false, "amber"), "scorecard")));
   } else {
     w.append(h("div",{class:"tiles grid2"},
@@ -1453,7 +1458,7 @@ function renderHome(){
              : nzTile(tile("visit","Reporting and Audit","Check in at a kitchen and run the audit", ()=>go("visit")), "visit"),
       nzTile(tile("ticket","Tickets", iss.list? (iss.list.some(t=>t.status!=="resolved")? "Open tickets to follow" : "All clear") : "Raise and track problems at kitchens", ()=>go("issues"), false, "amber"), "issues"),
       tile("scorecard","Audit dashboard","Your visits and average score", ()=>go("scorecard"), false, "mint"),
-      rosTile, scTile));
+      rosTile, ...mbTiles, scTile));
   }
   $("app").replaceChildren(w);
   if(navigator.onLine && !iss.list) loadIssues(false);
@@ -1480,10 +1485,10 @@ function nzExtra(){
     if(tr.length) out.push({id:"xf:idea", go:"staff", title:tr.length===1? "1 staff move could fill a short kitchen" : tr.length+" staff moves could fill short kitchens",
       text:tr.slice(0,2).map(t=>plural(t.people,"person").replace("persons","people")+" from "+t.from+" to "+t.to).join(" · ")+(tr.length>2? " and "+(tr.length-2)+" more" : "")+"."});
   }
-  const a=av&&av.data, rm=role()==="rm", today=new Date().toLocaleDateString("en-CA");
+  const a=av&&av.data, rm=role()==="rm" || isMbAm(), today=new Date().toLocaleDateString("en-CA");
   if(a && (rm || (isFrontend() && can("availability"))) && String(a.slot||"").slice(0,10)===today){   // only once today's check time has passed
     const outs=a.outlets||[], lab=String(a.slotLabel||"").replace(/ ·.*/,"");
-    if(rm){ const o=outs[0]; if(o && !o.sub && o.items.length) out.push({id:"av:due", go:"avail", title:lab+" is due", text:plural(o.items.length,"item")+" to check."}); }
+    if(rm){ const o=outs.find(x=>!x.sub && x.items.length); if(o) out.push({id:"av:due", go:"avail", title:lab+" is due", text:plural(o.items.length,"item")+" to check."}); }
     else {
       const todo=outs.filter(x=>!x.sub && x.items.length), still=outs.filter(x=>x.stillOff.length);
       const list=l=>l.slice(0,4).map(x=>x.outlet).join(", ")+(l.length>4? " and "+(l.length-4)+" more" : "")+".";
@@ -2340,9 +2345,11 @@ async function saveMbEdit(){
     buzz(); toast("Saved"); if(page==="issue") renderIssue();
   }catch(e){ ed.working=false; ed.msg=navigator.onLine? e.message : "You're offline. Try again when you have signal."; if(page==="issue") renderIssue(); }
 }
+function outletMatch(a,b){ const k=x=>String(x||"").toLowerCase().replace(/[^a-z0-9]/g,""), x=k(a), y=k(b); return !!x && !!y && (x===y || (Math.min(x.length,y.length)>=3 && (x.includes(y)||y.includes(x)))); }
 function openMbRaise(opts){
   const o=opts&&opts.order;   // from Escalations: the flagged order fills the form
-  mbs={back:(opts&&opts.back)||"issues", type:"", orderId:o? o.id : "", date:o? o.day : isoDay(Date.now()), desc:o? "Flagged: "+escReasons(o)+". Root cause: " : "", pending:"", expense:"", delTime:"", inv:null, invBusy:false, invMsg:null, working:false, msg:null, escId:o? o.id : ""};
+  mbs={back:(opts&&opts.back)||"issues", type:"", orderId:o? o.id : "", date:o? o.day : isoDay(Date.now()), desc:o? "Flagged: "+escReasons(o)+". Root cause: " : "", pending:"", expense:"", delTime:"", inv:null, invBusy:false, invMsg:null, working:false, msg:null, escId:o? o.id : "", outlet:""};
+  { const mine=S.outlets||[]; mbs.outlet= mine.length===1? mine[0] : (o && mine.find(x=>outletMatch(x,o.outlet))) || ""; }   // several outlets: the order's outlet, or the manager picks
   if(o){ const f=o.flags.find(x=>x.k==="o2d"); const lt=f && mbTypeList().find(x=>/^late delivery/i.test(x)); if(lt) mbs.type=lt; }   // a late order starts on the late-delivery type
   if(!esc.data) loadEsc(false);   // brings the sheet's current list of issue types
   go("raise");
@@ -2352,7 +2359,8 @@ function renderMbRaise(){
   const w=h("div",{class:"wrap slide"});
   w.append(pageHead("Do RCA", "Add the order, pick the issue and write the root cause.", null, mbs.back));
   w.append(h("section",{class:"card"}, h("div",{class:"card-h"}, h("span",{class:"num"+(mbs.orderId.trim()&&mbs.date?" ok":""), text:"1"}), h("h2",{text:"Order"})),
-    h("p",{style:"margin:0 0 4px"}, h("b",{text:S.outlet||"Your outlet"}), h("span",{class:"muted", text:" · "+(S.brand||"Megabite")})),
+    (S.outlets||[]).length>1? h("div",null, h("p",{class:"lab"},"Outlet"), chips("Outlet", S.outlets, mbs.outlet, v=>{ mbs.outlet=v; keepScroll(renderMbRaise); }))
+      : h("p",{style:"margin:0 0 4px"}, h("b",{text:S.outlet||"Your outlet"}), h("span",{class:"muted", text:" · "+(S.brand||"Megabite")})),
     h("label",{class:"lab", for:"mbOid"},"Order ID"),
     h("input",{class:"field", id:"mbOid", value:mbs.orderId, placeholder:"Order number", autocomplete:"off", oninput:e=>{ mbs.orderId=e.target.value; }}),
     h("label",{class:"lab", for:"mbOd"},"Order date"),
@@ -2372,12 +2380,12 @@ function renderMbRaise(){
   $("app").replaceChildren(w);
 }
 async function submitMb(){
-  const miss=[]; if(!mbs.orderId.trim()) miss.push("the order ID"); if(!mbs.date) miss.push("the order date"); if(!mbs.type) miss.push("the issue type");
+  const miss=[]; if((S.outlets||[]).length>1 && !mbs.outlet) miss.push("the outlet"); if(!mbs.orderId.trim()) miss.push("the order ID"); if(!mbs.date) miss.push("the order date"); if(!mbs.type) miss.push("the issue type");
   if(mbs.type===MB_SELF&&!mbs.delTime) miss.push("the delivery time"); if(!mbs.desc.trim()) miss.push("the details");
   if(miss.length){ mbs.msg="Add "+miss.join(", ").replace(/, ([^,]*)$/," and $1")+"."; return keepScroll(renderMbRaise); }
   mbs.working=true; mbs.msg=null; keepScroll(renderMbRaise);
   try{
-    const t=await call("raiseMegabite", S.auth, {type:mbs.type, orderId:mbs.orderId.trim(), orderDate:mbs.date, description:mbs.desc.trim(), pending:mbs.pending.trim(), expense:mbs.expense, deliveryTime:mbs.type===MB_SELF? mbs.delTime : "", invoice:mbs.inv? mbs.inv.url : ""});
+    const t=await call("raiseMegabite", S.auth, {outlet:mbs.outlet, type:mbs.type, orderId:mbs.orderId.trim(), orderDate:mbs.date, description:mbs.desc.trim(), pending:mbs.pending.trim(), expense:mbs.expense, deliveryTime:mbs.type===MB_SELF? mbs.delTime : "", invoice:mbs.inv? mbs.inv.url : ""});
     if(iss.list) iss.list.unshift(t);
     if(mbs.escId && esc.data) esc.data.items=esc.data.items.filter(x=>x.id!==mbs.escId);   // a raised order leaves the Escalations list
     const back=mbs.back; mbs=null; buzz(); toast("RCA submitted"); go(back); loadIssues(true);
@@ -2900,8 +2908,8 @@ function renderOutletHome(){
     h("span",{class:"hp soft", text:(S.brand||"")+(rm && S.outlet? " · "+S.outlet : rm? "" : " · every outlet")})]);
   w.append(hero); { const ic=installCard(renderHome); if(ic) w.append(ic); }
   if(av && av.err && !d) w.append(h("section",{class:"card"}, h("p",{class:"err", style:"margin:0", text:av.err}), h("button",{class:"btn small", style:"margin-top:10px", onclick:()=>{ av.err=null; loadAvail(); renderOutletHome(); }},"Try again")));
-  const o=d&&rm? d.outlets[0] : null;
-  const sub= !d? "Loading…" : rm? (o&&o.sub? "Checked at "+avTime(o.sub.at)+" · next check "+d.next : d.slotLabel+" is due now")
+  const o=d&&rm? avPick(d) : null;
+  const sub= !d? "Loading…" : (rm && d.outlets.length>1)? (d.outlets.some(x=>!x.sub)? plural(d.outlets.filter(x=>!x.sub).length,"outlet")+" to check · "+d.slotLabel : "All outlets checked · next check "+d.next) : rm? (o&&o.sub? "Checked at "+avTime(o.sub.at)+" · next check "+d.next : d.slotLabel+" is due now")
     : (d.outlets.some(x=>!x.sub)? "Some outlets still to check" : "All outlets checked")+" · "+d.slotLabel;
   const openTk=(iss.list||[]).filter(t=>t.status!=="resolved").length;
   w.append(h("div",{class:"tiles grid2"}, nzTile(tile("store", rm? "Availability check" : "Availability", sub, ()=>go("avail"), false, "mint"), "avail"),
@@ -2932,8 +2940,8 @@ function escReasons(o){
 }
 function repSummary(){ const o=esc.data? esc.data.items.length : 0; return o? "Orders to review" : "Nothing to review"; }
 function renderRep(){
-  loadEsc(false); if(navigator.onLine) loadMbr(false); if(isOutletRole() && !iss.list) loadIssues(false);
-  const w=h("div",{class:"wrap slide"}), rm=isOutletRole();
+  loadEsc(false); if(navigator.onLine) loadMbr(false); if(isMbMgr() && !iss.list) loadIssues(false);
+  const w=h("div",{class:"wrap slide"}), rm=isMbMgr();
   w.append(pageHead("Reports","Escalations and kitchen insights for Megabite."));
   nzBell(w,"mbrep",renderRep);
   const openTk=(iss.list||[]).filter(t=>t.mb && t.status!=="resolved").length;
@@ -2959,7 +2967,7 @@ async function doSkip(o){
 /** Where the time went: each step with the minutes since the one before it; the slowest is red. */
 function escTimeline(o){
   const tl=o.tl||{}, clk=ms=>{ const d=new Date(ms); return clock12(pad(d.getHours())+":"+pad(d.getMinutes())); };
-  const live=!!o.live, steps=[["Order placed",o.placed],["Accepted",tl.ack],["Food ready",tl.ready],["Rider assigned",tl.assigned],["Rider at kitchen",tl.reached],["Picked up",tl.picked],["Delivered",tl.end]].filter(x=>x[1]).sort((p,q)=>p[1]-q[1]);
+  const live=!!o.live, steps=[["Order placed",o.placed],["Accepted",tl.ack],["Food ready",tl.ready],["Rider assigned",tl.assigned],["Rider at kitchen",tl.reached],["Picked up",tl.picked],["Handed to rider",tl.picked? null : tl.disp],["Delivered",tl.end]].filter(x=>x[1]).sort((p,q)=>p[1]-q[1]);
   if(live) steps.push(["Now, not delivered yet", Date.now()]);
   const rows=steps.map((x,i)=>({l:x[0], t:x[1], g:i? Math.round((x[1]-steps[i-1][1])/60000) : null}));
   const worst=rows.filter(r=>r.g!=null && r.g>0).sort((a,b)=>b.g-a.g)[0];
@@ -2998,13 +3006,13 @@ function renderEsc(){
   w.append(pageHead("Escalations", "Late orders, live.",
     h("div",{class:"row", style:"gap:6px"},
       h("button",{class:"btn small ghost", "aria-label":"Refresh", disabled:esc.loading||null, onclick:()=>{ loadEsc(true); renderEsc(); }}, icon("refresh")),
-      isOutletRole()? h("button",{class:"btn small go", onclick:()=>openMbRaise({back:"esc"})}, icon("plus"), "Do RCA") : null), "rep"));   // any other issue: self delivery, modifications, etc.
+      isMbMgr()? h("button",{class:"btn small go", onclick:()=>openMbRaise({back:"esc"})}, icon("plus"), "Do RCA") : null), "rep"));   // any other issue: self delivery, modifications, etc.
   nzBell(w,"esc",renderEsc);
   const tk=(iss.list||[]).filter(t=>t.mb), openTk=tk.filter(t=>t.status!=="resolved");
-  if(!isOutletRole() && esc.tab==="review" && !esc.touched) esc.tab="tickets";   // POCs mostly come to update tickets
+  if(!isMbMgr() && esc.tab==="review" && !esc.touched) esc.tab="tickets";   // POCs mostly come to update tickets
   w.append(h("div",{class:"seg", role:"tablist"}, ...[["review","To review"+(d? " · "+d.items.length : "")],["tickets","Resolved"+(iss.list? " · "+tk.length : "")]].map(([k,l])=>
     h("button",{role:"tab", "aria-selected":String(esc.tab===k), onclick:()=>{ esc.tab=k; esc.touched=true; keepScroll(renderEsc); }}, l))));
-  if(isOutletRole()) w.append(h("button",{class:"btn go block", style:"margin-top:12px", onclick:()=>openMbRaise({back:"esc"})}, icon("plus"), "Do RCA for another issue (self delivery, modification, other)"));
+  if(isMbMgr()) w.append(h("button",{class:"btn go block", style:"margin-top:12px", onclick:()=>openMbRaise({back:"esc"})}, icon("plus"), "Do RCA for another issue (self delivery, modification, other)"));
   if(esc.tab==="tickets"){   // 15 Dec 2026: an order that has been reviewed (RCA raised) is resolved; no separate open/closed
     if(iss.err) w.append(h("p",{class:"err", style:"margin-top:12px", text:iss.err}));
     else if(!iss.list) w.append(h("p",{class:"empty", text:"Loading…"}));
@@ -3253,7 +3261,7 @@ function renderMbr(){
   const tabs=MBR_TABS.filter(t=>!(simple && t[0]==="items")), tab=tabs.some(t=>t[0]===mbr.tab)? mbr.tab : "overview", tdef=MBR_TABS.find(t=>t[0]===tab);
   const M= tdef[2]? Mall.filter(m=>tdef[2].indexOf(m.k)>=0) : Mall;
   const tstat=(m,v)=>{ const t=TG[m.k]; if(t==null||v==null||m.good!=="down") return ""; return v<=t? "t-ok" : v<=t*1.15? "t-warn" : "t-bad"; };
-  if(d.outlets.length>2) w.append(h("div",{style:"margin-top:12px"}, chips("Outlet", d.outlets, mbr.outlet, v=>{ mbr.outlet=v; mbr.data=null; loadMbr(true); renderMbr(); })));
+  if(d.outlets.length>2 || (d.simple && d.outlets.length>1)) w.append(h("div",{style:"margin-top:12px"}, chips("Outlet", d.outlets, mbr.outlet, v=>{ mbr.outlet=v; mbr.data=null; loadMbr(true); renderMbr(); })));
   w.append(h("div",{class:"chips scroll", style:"margin-top:12px", role:"tablist"}, ...tabs.map(t=>h("button",{class:"chip", role:"tab", "aria-selected":String(tab===t[0]), "aria-checked":String(tab===t[0]), onclick:()=>{ mbr.tab=t[0]; if(t[2]&&t[2].length&&t[2].indexOf(mbr.metric)<0) mbr.metric=t[2][0]; keepScroll(renderMbr); }}, t[1]))));
   if(tab==="items"){ itemsTab(w,r,d); $("app").replaceChildren(w); return; }
   w.append(h("div",{class:"seg", role:"tablist"}, ...[["day","Yesterday"],["week","7 days"],["month","Month"]].map(([k,l])=>
@@ -3368,7 +3376,7 @@ function renderAvRep(){
 }
 function renderAvail(){
   if(!av || (!av.loading && !av.data && !av.err)) loadAvail();
-  const d=av&&av.data, rm=role()==="rm";
+  const d=av&&av.data, rm=role()==="rm" || isMbAm();
   const w=h("div",{class:"wrap slide"});
   w.append(pageHead(rm? "Availability check" : "Availability", rm? "Items not live on Swiggy and Zomato at your outlet. Check them twice a day." : "Menu items that are not live on Swiggy and Zomato, outlet by outlet.",
     h("button",{class:"btn small ghost", "aria-label":"Refresh", disabled:(av&&av.loading)||null, onclick:()=>{ loadAvail(); renderAvail(); }}, icon("refresh"))));
@@ -3379,8 +3387,10 @@ function renderAvail(){
   if(rm) renderAvailRm(w, d); else renderAvailOps(w, d);
   $("app").replaceChildren(w);
 }
+function avPick(d){ return d.outlets.find(x=>x.outlet===av.sel) || d.outlets[0]; }
 function renderAvailRm(w, d){
-  const o=d.outlets[0]||{outlet:S.outlet, items:[], sub:null, stillOff:[]};
+  const o=avPick(d)||{outlet:S.outlet, items:[], sub:null, stillOff:[]};
+  if(d.outlets.length>1) w.append(h("div",{style:"margin-top:12px"}, chips("Outlet", d.outlets.map(x=>x.outlet), o.outlet, v=>{ av.sel=v; av.ans={}; av.again=false; av.msg=null; keepScroll(renderAvail); })));   // a manager with several outlets checks them one at a time
   if(o.sub && !av.again){
     w.append(h("section",{class:"card", style:"text-align:center"}, h("div",{class:"done-check", style:"margin:4px auto 10px"}, icon("check")),
       h("h2",{text:"Report submitted"}), h("p",{class:"small muted", style:"margin:4px 0 14px", text:"By "+o.sub.by+" at "+avTime(o.sub.at)+". Next check: "+d.next+"."}),
@@ -3417,10 +3427,10 @@ function renderAvailRm(w, d){
     av.working? "Submitting…" : !items.length? "Submit report" : all? "Submit report" : "Check every item to submit ("+done+"/"+items.length+")"));
 }
 async function submitAvail(){
-  const d=av&&av.data, o=d&&d.outlets[0]; if(!o||av.working) return;
+  const d=av&&av.data, o=d&&avPick(d); if(!o||av.working) return;
   av.working=true; av.msg=null; keepScroll(renderAvail);
   try{
-    const nd=await call("submitAvailability", S.auth, {slot:d.slot, answers:o.items.map(i=>({item:i.item, live:!!av.ans[i.item]}))});
+    const nd=await call("submitAvailability", S.auth, {slot:d.slot, outlet:o.outlet, answers:o.items.map(i=>({item:i.item, live:!!av.ans[i.item]}))});
     av.data=nd; av.again=false; av.ans={}; cacheSet("av", nd); buzz(); toast("Report submitted"); window.scrollTo(0,0);
   }catch(e){ av.msg= navigator.onLine? e.message : "You're offline. Submit when you have signal."; if(/opened the list|new check/.test(e.message)) loadAvail(); }
   av.working=false; keepScroll(renderAvail);
