@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612152036";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612152044";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -1414,7 +1414,6 @@ function renderPocHome(){
       can("availability")? nzTile(tile("store","Availability", availSummary(), ()=>go("avail"), false, "mint"), "avail") : null,
     manTile(),
       can("mbReports")? nzTile(tile("scorecard","Reports", repSummary(), ()=>go("rep"), false, "violet"),"mbrep") : null));   // one Manpower card (15 Dec 2026): with more than one brand it opens a tile per brand
-    { const mr=mmReminder(); if(mr) w.append(mr); }
     // Tickets and audits load first; the rest follow shortly after so a weak connection isn't asked for seven things at once (10 Dec 2026).
     setTimeout(()=>{ if(page!=="home" || !S.auth) return;
       if(can("availability") && (!av || (!av.loading && !av.data && !av.err))) loadAvail();
@@ -2939,7 +2938,6 @@ function renderOutletHome(){
   w.append(h("div",{class:"tiles grid2"}, nzTile(tile("store", rm? "Availability check" : "Availability", sub, ()=>go("avail"), false, "mint"), "avail"),
     can("mbReports")? nzTile(tile("scorecard","Reports", repSummary(), ()=>go("rep"), false, "violet"),"mbrep") : (rm? soonTile() : null),
     can("mbReports")? tile("team","Manpower", mmSummary(), ()=>go("mm"), false, "violet") : null));   // Restaurant Managers see their own outlet (simpler view); the Tickets tile moved into Escalations; Manpower is its own card (15 Dec 2026)
-  { const mr=mmReminder(); if(mr) w.append(mr); }
   if(can("mbReports") && navigator.onLine) loadMm(false);
   if(rm && navigator.onLine && !iss.list) loadIssues(false);
   if(can("mbReports") && navigator.onLine) loadEsc(false);
@@ -3016,6 +3014,7 @@ function renderMm(){
   const counted=rows.filter(mmHas), short=counted.filter(r=>mmGap(r)<0), miss=-short.reduce((s,r)=>s+mmGap(r),0), blank=rows.length-counted.length;
   w.append(storyLine(short.length? [plural(miss,"person")+" short","bad"] : counted.length? ["Everyone is fully staffed","good"] : ["No counts entered yet","amber"],
     (short.length? " across "+plural(short.length,"brand") : "")+(blank? (short.length||counted.length? ". " : " ")+plural(blank,"brand")+" without a count." : ".")));
+  { const mr=mmReminder(); if(mr) w.append(mr); }   // the 2-day reminder shows only here, inside Manpower (not on Home)
   if(d.sheetUrl) w.append(h("p",{class:"tiny", style:"margin:8px 2px 0"}, h("a",{href:d.sheetUrl, target:"_blank", rel:"noopener", text:"Open the sheet"})));
   if(mm.msg && !mm.open) w.append(h("p",{class:"err", text:mm.msg}));
   let last=null;
