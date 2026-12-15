@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612151733";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612151843";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -892,6 +892,7 @@ function render(){
   if(role()==="master") return page==="profile"? renderProfile() : renderMaster();   // Master: picks a person to use the app as
   if(page==="rep") return can("mbReports")? renderRep() : (page="home", renderHome());   // Reports landing: Escalations and Kitchen insights
   if(page==="esc") return can("mbReports")? renderEsc() : (page="home", renderHome());   // Megabite Escalations
+  if(page==="mm") return can("mbReports")? renderMm() : (page="home", renderHome());   // Megabite Manpower (15 Dec 2026)
   if(page==="mbrep") return can("mbReports")? renderMbr() : (page="home", renderHome());   // Megabite Reports
   if(isOutletRole()){ if(page==="avail") return renderAvail(); if(page==="profile") return renderProfile(); if(page==="issues") return renderIssues(); if(page==="issue") return renderIssue(); if(page==="raise") return renderMbRaise(); page="home"; return renderOutletHome(); }   // Availability and Megabite tickets
   if(page==="raise" && isMbAm()) return renderMbRaise();
@@ -1390,12 +1391,14 @@ function renderPocHome(){
       can("scorecard") && !SC_SOON? nzTile(tile("trophy","Scorecard","Cycle results and top performers", ()=>go("payscore"), false, "amber"), "scorecard") : soonTile(),
       can("availability")? nzTile(tile("store","Availability", availSummary(), ()=>go("avail"), false, "mint"), "avail") : null,
     can("roster")? nzTile(tile("team","Manpower", rosterSummary(), ()=>go("staff"), false, "violet"), "staff") : null,
-      can("mbReports")? nzTile(tile("scorecard","Reports", repSummary(), ()=>go("rep"), false, "violet"),"mbrep") : null));
+      can("mbReports")? nzTile(tile("scorecard","Reports", repSummary(), ()=>go("rep"), false, "violet"),"mbrep") : null,
+      can("mbReports")? tile("team","Manpower", mmSummary(), ()=>go("mm"), false, "violet") : null));   // Megabite Manpower: its own card (15 Dec 2026)
+    { const mr=mmReminder(); if(mr) w.append(mr); }
     // Tickets and audits load first; the rest follow shortly after so a weak connection isn't asked for seven things at once (10 Dec 2026).
     setTimeout(()=>{ if(page!=="home" || !S.auth) return;
       if(can("availability") && (!av || (!av.loading && !av.data && !av.err))) loadAvail();
       if(can("roster") && (!ro || (!ro.loading && !ro.data && !ro.err))) loadRoster();
-      if(can("mbReports") && navigator.onLine) loadEsc(false); }, 900);
+      if(can("mbReports") && navigator.onLine){ loadEsc(false); loadMm(false); } }, 900);
   } else {
     w.append(hero); { const ic=installCard(renderHome); if(ic) w.append(ic); }
     w.append(h("div",{class:"tiles grid2"}, ticketTile(), soonTile()));   // Home keeps one Tickets card; the brand cards are on the Tickets screen
@@ -2913,7 +2916,10 @@ function renderOutletHome(){
     : (d.outlets.some(x=>!x.sub)? "Some outlets still to check" : "All outlets checked")+" · "+d.slotLabel;
   const openTk=(iss.list||[]).filter(t=>t.status!=="resolved").length;
   w.append(h("div",{class:"tiles grid2"}, nzTile(tile("store", rm? "Availability check" : "Availability", sub, ()=>go("avail"), false, "mint"), "avail"),
-    can("mbReports")? nzTile(tile("scorecard","Reports", repSummary(), ()=>go("rep"), false, "violet"),"mbrep") : (rm? soonTile() : null)));   // Restaurant Managers see their own outlet (simpler view); the Tickets tile moved into Escalations
+    can("mbReports")? nzTile(tile("scorecard","Reports", repSummary(), ()=>go("rep"), false, "violet"),"mbrep") : (rm? soonTile() : null),
+    can("mbReports")? tile("team","Manpower", mmSummary(), ()=>go("mm"), false, "violet") : null));   // Restaurant Managers see their own outlet (simpler view); the Tickets tile moved into Escalations; Manpower is its own card (15 Dec 2026)
+  { const mr=mmReminder(); if(mr) w.append(mr); }
+  if(can("mbReports") && navigator.onLine) loadMm(false);
   if(rm && navigator.onLine && !iss.list) loadIssues(false);
   if(can("mbReports") && navigator.onLine) loadEsc(false);
   if(d && !rm){
@@ -2949,6 +2955,89 @@ function renderRep(){
     nzTile(tile("ticket","Escalations", escSummary(), ()=>{ esc.tab=rm? "review" : "tickets"; esc.touched=rm; go("esc"); }, false, "amber"),"esc"),
     nzTile(tile("scorecard","Kitchen insights", mbrSummary(), ()=>go("mbrep"), false, "violet"),"mbrep")));
   $("app").replaceChildren(w);
+}
+/* ---------- Megabite manpower (15 Dec 2026, MbManpower.gs): Ideal and Actual per kitchen and brand, two ways with the Megabite sheet's tab ---------- */
+let mm={data:null, loading:false, err:null, at:0, kitchen:"", open:null, form:null, saving:null, msg:null};
+function loadMm(force){
+  if(mm.loading) return;
+  if(!force && mm.data && Date.now()-mm.at<60000) return;
+  if(!force && mm.err && Date.now()-(mm.errAt||0)<120000) return;
+  mm.loading=true; mm.err=null;
+  call("mbManpower", S.auth).then(d=>{ mm.data=d; mm.at=Date.now(); })
+    .catch(e=>{ mm.errAt=Date.now(); mm.err= navigator.onLine? e.message : "You're offline. Manpower shows when you have signal."; })
+    .finally(()=>{ mm.loading=false; if(page==="mm") keepScroll(renderMm); else if(page==="home" && S.auth && !S.visit) homeSoon(); });
+}
+const mmHas=r=> r.ideal!=="" && r.actual!=="";
+const mmGap=r=> mmHas(r)? r.actual-r.ideal : null;
+const mmStale=r=> !r.at || Date.now()-r.at > ((mm.data&&mm.data.staleDays)||2)*864e5;   // not updated for more than 2 days (an "Auto" stamp = never updated by a person)
+function mmSummary(){ const d=mm.data; if(!d) return "Ideal vs actual staff"; const s=d.rows.filter(r=>mmGap(r)<0).length, o=d.rows.filter(mmStale).length;
+  return (s? plural(s,"brand")+" short" : "Ideal vs actual staff")+(o? " · updates due" : ""); }
+// Reminder card for Home: numbers not updated for more than 2 days (an RM sees only their outlet's rows).
+function mmReminder(){
+  const d=mm.data; if(!d || !can("mbReports")) return null;
+  const late=d.rows.filter(mmStale); if(!late.length) return null;
+  const ks=[...new Set(late.map(r=>r.kitchen))];
+  return h("section",{class:"card", style:"border:2px solid #F2C46D"}, h("div",{class:"card-h"}, h("span",{class:"tile-ic amber", style:"width:34px;height:34px;border-radius:10px"}, icon("alert")), h("h2",{text:"Update your manpower"})),
+    h("p",{class:"small muted", style:"margin:4px 0 10px", text:plural(late.length,"brand")+" at "+ks.slice(0,3).join(", ")+(ks.length>3? " and "+(ks.length-3)+" more" : "")+" not updated for more than "+(d.staleDays||2)+" days. Update ideal and actual staff every 2 days."}),
+    h("button",{class:"btn small go", onclick:()=>go("mm")}, "Open manpower"));
+}
+function renderMm(){
+  loadMm(false);
+  const d=mm.data, w=h("div",{class:"wrap slide"});
+  w.append(pageHead("Manpower","Ideal and actual staff for each brand at each kitchen. It is the same as the Megabite sheet: change it here or there.",
+    h("button",{class:"btn small ghost", "aria-label":"Refresh", disabled:mm.loading||null, onclick:()=>{ loadMm(true); renderMm(); }}, icon("refresh"))));
+  if(!d){ w.append(mm.err? h("p",{class:"err", text:mm.err}) : h("p",{class:"muted", text:"Loading manpower…"})); return $("app").replaceChildren(w); }
+  if(mm.err) w.append(h("p",{class:"err", text:mm.err}));
+  const kits=[...new Set(d.rows.map(r=>r.kitchen))];
+  if(mm.kitchen && !kits.includes(mm.kitchen)) mm.kitchen="";
+  if(kits.length>1) w.append(h("div",{class:"fbar"}, pick("Kitchen", mm.kitchen, [["","All ("+kits.length+")"]].concat(kits.map(k=>[k,k])), v=>{ mm.kitchen=v; mm.open=null; renderMm(); })));
+  const rows=d.rows.filter(r=>!mm.kitchen || r.kitchen===mm.kitchen);
+  const counted=rows.filter(mmHas), short=counted.filter(r=>mmGap(r)<0), miss=-short.reduce((s,r)=>s+mmGap(r),0), blank=rows.length-counted.length;
+  w.append(storyLine(short.length? [plural(miss,"person")+" short","bad"] : counted.length? ["Everyone is fully staffed","good"] : ["No counts entered yet","amber"],
+    (short.length? " across "+plural(short.length,"brand") : "")+(blank? (short.length||counted.length? ". " : " ")+plural(blank,"brand")+" without a count." : ".")));
+  if(d.sheetUrl) w.append(h("p",{class:"tiny", style:"margin:8px 2px 0"}, h("a",{href:d.sheetUrl, target:"_blank", rel:"noopener", text:"Open the sheet"})));
+  if(mm.msg && !mm.open) w.append(h("p",{class:"err", text:mm.msg}));
+  let last=null;
+  rows.sort((a,b)=> kits.indexOf(a.kitchen)-kits.indexOf(b.kitchen) || ((mmGap(a)==null?1:mmGap(a)<0?0:2)-(mmGap(b)==null?1:mmGap(b)<0?0:2)) || a.brand.localeCompare(b.brand));
+  rows.forEach(r=>{
+    if(r.kitchen!==last){ last=r.kitchen; w.append(h("p",{class:"lab", style:"margin:16px 2px 0", text:r.kitchen+" · "+plural(rows.filter(x=>x.kitchen===r.kitchen).length,"brand")})); }
+    w.append(mmCard(r));
+  });
+  if(!rows.length) w.append(h("p",{class:"muted", style:"margin-top:14px", text:"Nothing here yet. Ask your Frontend POC to check the sheet."}));
+  $("app").replaceChildren(w);
+}
+function mmCard(r){
+  const g=mmGap(r), gp= g==null? ["No count","amber"] : g<0? [g+" short","red"] : g>0? ["+"+g+" extra","green"] : ["Full","green"];
+  const open=mm.open===r.row, frame= g!=null && g<0? "border:2px solid #F2C46D" : g>0? "border:2px solid var(--pass)" : null;
+  const card=h("section",{class:"card", style:frame},
+    h("button",{class:"icard-top", style:"width:100%; background:none; border:0; padding:0; text-align:left; color:inherit", "aria-expanded":String(open), onclick:()=>{ mm.open=open? null : r.row; mm.form={ideal:r.ideal, actual:r.actual}; mm.msg=null; keepScroll(renderMm); }},
+      h("span",null, h("b",{text:r.brand})), h("span",{class:"pill "+gp[1], text:gp[0]})),
+    h("p",{class:"small", style:"margin:6px 0 0", text:"Actual "+(r.actual===""?"—":r.actual)+" of ideal "+(r.ideal===""?"—":r.ideal)}),
+    r.kpt!=null? h("p",{class:"tiny muted", style:"margin:4px 0 0", text:"Kitchen time "+r.kpt+" min average"+(r.p80!=null? ", "+r.p80+" min for the slowest 20%" : "")+(r.wait!=null? " · handover "+r.wait+" min" : "")}) : null,
+    r.stamp? h("p",{class:"tiny muted", style:"margin:6px 0 0", text:"Updated: "+r.stamp.replace(/^Auto, /,"counts filled automatically, ")}) : null);
+  if(open){
+    const f=mm.form, max=mm.data.max||200;
+    const step=(k,label)=>h("div",{style:"display:flex; align-items:center; justify-content:space-between; margin:12px 0 0"}, h("span",{class:"small", text:label}),
+      h("div",{style:"display:flex; align-items:center; gap:10px"},
+        h("button",{class:"btn small ghost", "aria-label":"One less", onclick:()=>{ f[k]=Math.max(0,(+f[k]||0)-1); keepScroll(renderMm); }}, icon("minus")),
+        h("b",{style:"min-width:28px; text-align:center; font-size:20px", text:f[k]===""?"—":String(f[k])}),
+        h("button",{class:"btn small ghost", "aria-label":"One more", onclick:()=>{ f[k]=Math.min(max,(+f[k]||0)+1); keepScroll(renderMm); }}, icon("plus"))));
+    card.append(h("div",{style:"border-top:1px solid var(--line); margin-top:10px"},
+      step("actual","Actual staff now"), step("ideal","Ideal staff"),
+      mm.msg? h("p",{class:"err", text:mm.msg}) : null,
+      h("div",{class:"row", style:"gap:8px; margin-top:12px"},
+        h("button",{class:"btn go", style:"flex:1", disabled:mm.saving||null, onclick:()=>mmSave(r)}, mm.saving===r.row? "Saving…" : "Save"),
+        h("button",{class:"btn ghost", onclick:()=>{ mm.open=null; keepScroll(renderMm); }}, "Cancel"))));
+  }
+  return card;
+}
+async function mmSave(r){
+  if(mm.saving) return;
+  const f=mm.form;
+  mm.saving=r.row; mm.msg=null; keepScroll(renderMm);
+  try{ const d=await call("mbManpowerSave", S.auth, r.kitchen, r.brand, f.ideal, f.actual); mm.data=d; mm.at=Date.now(); mm.open=null; buzz(); toast("Saved to the Megabite sheet"); }
+  catch(e){ mm.msg= navigator.onLine? e.message : "You're offline. Save when you have signal."; }
+  mm.saving=null; keepScroll(renderMm);
 }
 function escSummary(){
   const d=esc.data; if(!d) return "Orders to raise a ticket for";
