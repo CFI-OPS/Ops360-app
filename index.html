@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612151317";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612151352";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -2964,7 +2964,8 @@ function escTimeline(o){
   const rows=steps.map((x,i)=>({l:x[0], t:x[1], g:i? Math.round((x[1]-steps[i-1][1])/60000) : null}));
   const worst=rows.filter(r=>r.g!=null && r.g>0).sort((a,b)=>b.g-a.g)[0];
   const box=h("div",{style:"margin-top:10px"});
-  if(rows.length<3) { box.append(h("p",{class:"tiny muted", text:"Only a few steps are recorded for this order so far."})); }
+  if(!live && !tl.assigned && !tl.picked) box.append(h("p",{class:"tiny muted", style:"margin:8px 0 0", text:"Rider times (assigned, at kitchen, picked up) are not recorded for this order, so the road part is not split out."}));
+  else if(rows.length<3) box.append(h("p",{class:"tiny muted", text:"Only a few steps are recorded for this order so far."}));
   box.append(h("ol",{class:"tl"}, ...rows.map(r=>h("li",{class:(worst&&r===worst&&r.g>=5? "slow" : "")+(live&&r.l.startsWith("Now")? " wait" : "")},
     h("b",{text:r.l}), h("span",{text:clk(r.t)+(r.g!=null? " · +"+r.g+" min" : "")})))));
   if(worst && worst.g>=5){ const i=rows.indexOf(worst), nowRow=live&&i===rows.length-1;
