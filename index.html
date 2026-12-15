@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612102305";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612151307";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -1969,12 +1969,15 @@ function renderPayAm(){
 /* ---------- tickets (internally "issues"): raise, track, resolve ---------- */
 const ISSUE_CATS = ["Maintenance & equipment","Pest control","IT / systems","Other"];
 // Megabite tickets (order escalations, Megabite.gs): raised by a Restaurant Manager, closed by Frontend / Backend POCs. Same lists as the server's.
-const MB_TYPES = ["Late Delivery > 45 Min","Self Delivery","Modified - OOS Issue","Cancelled - OOS Issue","Cancelled - Uengage"];
+const MB_TYPES_FALLBACK = ["Late Delivery > 30 Mins","High KPT > 15 Mins","Self Delivery","Modified - OOS Issue","Cancelled - OOS Issue","Any Other Issue"];
+/** The issue types: the server sends the sheet's own dropdown list with the Escalations data; this is used until it arrives. */
+function mbTypeList(){ return (esc.data && esc.data.types && esc.data.types.length)? esc.data.types : MB_TYPES_FALLBACK; }
 // The type chips on the ticket list: a Restaurant Manager sees Megabite types; POCs see the Olio++ types, plus Megabite's when there are Megabite tickets.
 function issueCats(){
-  if(isOutletRole()) return MB_TYPES;
-  if(iss.brand) return sameBrand(iss.brand,"Megabite")? MB_TYPES : ISSUE_CATS;
-  return ISSUE_CATS.concat((iss.list||[]).some(t=>t.mb)? MB_TYPES : []);
+  const old=[...new Set((iss.list||[]).filter(t=>t.mb).map(t=>String(t.category||"").trim()).filter(Boolean))], mbAll=[...new Set(mbTypeList().concat(old))];   // plus the older names still on existing tickets
+  if(isOutletRole()) return mbAll;
+  if(iss.brand) return sameBrand(iss.brand,"Megabite")? mbAll : ISSUE_CATS;
+  return ISSUE_CATS.concat((iss.list||[]).some(t=>t.mb)? mbAll : []);
 }
 // Brand cards (user, 7 Dec 2026): wherever a Home card covers more than one brand, Home shows one card per brand so each stays short.
 // A POC with Stack "All" sees every brand; otherwise just theirs.
@@ -2340,7 +2343,8 @@ async function saveMbEdit(){
 function openMbRaise(opts){
   const o=opts&&opts.order;   // from Escalations: the flagged order fills the form
   mbs={back:(opts&&opts.back)||"issues", type:"", orderId:o? o.id : "", date:o? o.day : isoDay(Date.now()), desc:o? "Flagged: "+escReasons(o)+". Root cause: " : "", pending:"", expense:"", delTime:"", inv:null, invBusy:false, invMsg:null, working:false, msg:null, escId:o? o.id : ""};
-  if(o){ const f=o.flags.find(x=>x.k==="o2d"); if(f && f.v>45) mbs.type="Late Delivery > 45 Min"; }
+  if(o){ const f=o.flags.find(x=>x.k==="o2d"); const lt=f && mbTypeList().find(x=>/^late delivery/i.test(x)); if(lt) mbs.type=lt; }   // a late order starts on the late-delivery type
+  if(!esc.data) loadEsc(false);   // brings the sheet's current list of issue types
   go("raise");
 }
 function renderMbRaise(){
@@ -2354,7 +2358,7 @@ function renderMbRaise(){
     h("label",{class:"lab", for:"mbOd"},"Order date"),
     h("input",{class:"field", id:"mbOd", type:"date", max:isoDay(Date.now()), value:mbs.date, oninput:e=>{ mbs.date=e.target.value; }})));
   w.append(h("section",{class:"card"}, h("div",{class:"card-h"}, h("span",{class:"num"+(mbs.type&&mbs.desc.trim()&&(mbs.type!==MB_SELF||mbs.delTime)?" ok":""), text:"2"}), h("h2",{text:"What happened"})),
-    h("p",{class:"lab"},"Issue type"), chips("Issue type", MB_TYPES, mbs.type, v=>{ mbs.type=v; keepScroll(renderMbRaise); }),
+    h("p",{class:"lab"},"Issue type"), chips("Issue type", mbTypeList(), mbs.type, v=>{ mbs.type=v; keepScroll(renderMbRaise); }),
     mbs.type===MB_SELF? h("div",null, h("label",{class:"lab", for:"mbDt"},"Delivery time (when it reached the customer)"), h("input",{class:"field", id:"mbDt", type:"time", value:mbs.delTime, oninput:e=>{ mbs.delTime=e.target.value; }})) : null,
     h("label",{class:"lab", for:"mbDesc"},"Root cause (RCA)"),
     h("textarea",{class:"field", id:"mbDesc", placeholder:"Why did this happen, and what will you change", oninput:e=>{ mbs.desc=e.target.value; }}, mbs.desc),
