@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612161141";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612161145";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -1538,10 +1538,10 @@ function nzBell(w, go, redraw, brand){   // brand: a reminder tagged with anothe
 function nzHome(){ if(page!=="home") return; loadNudges(); }
 function loadNudges(){
   if(!S.auth) return;   // Restaurant Managers get their Megabite ticket reminders from the server too (availability ones are worked out in the app)
-  if(nz.who!==nzWho()) nz={who:nzWho(), items:null, at:0, loading:false};
+  if(nz.who!==nzWho()){ nz={who:nzWho(), items:null, at:0, loading:false}; const c=cacheGet("nz"); if(c&&c.items) nz.items=c.items; }   // last reminders from this phone at once; at:0 = refresh now
   if(nz.loading || !navigator.onLine || (nz.items && Date.now()-nz.at<600000) || (nz.errAt && Date.now()-nz.errAt<120000)) return;
   nz.loading=true; const who=nz.who;
-  call("nudges", S.auth).then(r=>{ if(nz.who!==who) return; nz.items=(r&&r.items)||[]; nz.at=Date.now(); if(page==="home" && !S.visit) homeSoon(); })
+  call("nudges", S.auth).then(r=>{ if(nz.who!==who) return; nz.items=(r&&r.items)||[]; nz.at=Date.now(); cacheSet("nz", {items:nz.items}); if(page==="home" && !S.visit) homeSoon(); })
     .catch(()=>{ nz.errAt=Date.now(); }).finally(()=>{ nz.loading=false; });
 }
 // A reminder shows on the tile it belongs to, like new audits on the Audits tile: a count badge on the icon and the
@@ -2955,11 +2955,12 @@ function renderOutletHome(){
 /* ---------- Escalations (9 Dec 2026, Megabite.gs mbEscalations): flagged orders (late, cancelled, slow kitchen, slow handover) to raise a ticket for or skip ---------- */
 let esc={data:null, loading:false, err:null, at:0, tab:"review", skip:null, open:""};
 function loadEsc(force){
+  if(!esc.data){ const c=cacheGet("esc"); if(c){ esc.data=c; esc.at=0; } }   // last list from this phone at once; at:0 = refresh now
   if(esc.loading) return;
   if(!force && esc.data && Date.now()-esc.at<120000) return;
   if(!force && esc.err && Date.now()-(esc.errAt||0)<120000) return;   // after a failure, wait before asking again (redraws would retry non-stop)
   esc.loading=true; esc.err=null;
-  call("mbEscalations", S.auth).then(d=>{ esc.data=d; esc.at=Date.now(); })
+  call("mbEscalations", S.auth).then(d=>{ esc.data=d; esc.at=Date.now(); cacheSet("esc", d); })
     .catch(e=>{ esc.errAt=Date.now(); esc.err= navigator.onLine? e.message : "You're offline. Escalations show when you have signal."; })
     .finally(()=>{ esc.loading=false; if(page==="mbrep") keepScroll(renderMbr); else if(page==="esc") keepScroll(renderEsc); else if(page==="home" && S.auth && !S.visit) homeSoon(); });
 }
@@ -2981,11 +2982,12 @@ function renderRep(){
 /* ---------- Megabite manpower (15 Dec 2026, MbManpower.gs): Ideal and Actual per kitchen and brand, two ways with the Megabite sheet's tab ---------- */
 let mm={data:null, loading:false, err:null, at:0, kitchen:"", open:null, form:null, saving:null, msg:null};
 function loadMm(force){
+  if(!mm.data){ const c=cacheGet("mm"); if(c){ mm.data=c; mm.at=0; } }   // last numbers from this phone at once; at:0 = refresh now
   if(mm.loading) return;
   if(!force && mm.data && Date.now()-mm.at<60000) return;
   if(!force && mm.err && Date.now()-(mm.errAt||0)<120000) return;
   mm.loading=true; mm.err=null;
-  call("mbManpower", S.auth).then(d=>{ mm.data=d; mm.at=Date.now(); })
+  call("mbManpower", S.auth).then(d=>{ mm.data=d; mm.at=Date.now(); cacheSet("mm", d); })
     .catch(e=>{ mm.errAt=Date.now(); mm.err= navigator.onLine? e.message : "You're offline. Manpower shows when you have signal."; })
     .finally(()=>{ mm.loading=false; if(page==="mm") keepScroll(renderMm); else if(page==="manbrands") renderManBrands(); else if(page==="home" && S.auth && !S.visit) homeSoon(); });
 }
