@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612152044";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612161141";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -92,6 +92,7 @@ textarea.field{min-height:84px; resize:vertical}
 .empty{padding:28px 14px; text-align:center; color:var(--ink-2)}
 .pill{display:inline-flex; align-items:center; gap:4px; font-size:12px; font-weight:650; padding:3px 9px; border-radius:999px; background:var(--na-bg); color:var(--ink-2); white-space:nowrap}
 .pill.blue{background:var(--blue-soft); color:var(--blue-deep)}
+.pill.violet{background:#EDE7FB; color:#5B3FB0}
 .pill.red{background:var(--fail-bg); color:#9F2A22}
 .pill.green{background:var(--pass-bg); color:#16723E}
 .pill .ico{width:14px; height:14px}
@@ -578,9 +579,11 @@ let BRANDS = null;
 let ITEMS = (SECTIONS||[]).flatMap(s => s.items.map(i => Object.assign({sec:s.id}, i)));
 let STEPS = (SECTIONS||[]).map(s => s.id).concat(["finish"]);
 // Questions for the signed-in AM's brand: untagged questions plus those tagged with their brand.
+// Audit Questions column "For" (16 Dec 2026): who is asked a question: AM, AM Lead, Central Auditor; blank = everyone.
+function auditorKind(){ return (S&&S.access&&S.access.central)? "Central Auditor" : (S&&S.auth&&S.auth.role==="lead")? "AM Lead" : "AM"; }
 function applyQuestions(){
-  const b=(typeof S!=="undefined" && S && S.brand)||"";
-  SECTIONS=(ALL_SECTIONS||[]).map(s=>Object.assign({}, s, {items:s.items.filter(i=>!i.brand || !b || brandIn(i.brand,b))})).filter(s=>s.items.length);
+  const b=(typeof S!=="undefined" && S && S.brand)||"", kind=(typeof S!=="undefined" && S && S.auth)? auditorKind() : "";
+  SECTIONS=(ALL_SECTIONS||[]).map(s=>Object.assign({}, s, {items:s.items.filter(i=>(!i.brand || !b || brandIn(i.brand,b)) && (!i.for || !kind || brandIn(i.for,kind)))})).filter(s=>s.items.length);
   ITEMS=SECTIONS.flatMap(s => s.items.map(i => Object.assign({sec:s.id}, i))); STEPS=SECTIONS.map(s => s.id).concat(["finish"]);
 }
 const API_URL = window.OPS_API || "";   // set only on the GitHub-hosted page
@@ -835,7 +838,7 @@ setTimeout(async function(){
     if(r.role==="rm"){ S.outlet=r.outlet||""; S.outlets=r.outlets||[]; if(r.stack) S.brand=r.stack; }   // picks up outlet changes made in the AMs tab
     if(r.role==="frontend" && r.stack) S.brand=r.stack;   // the brand this Frontend POC covers
     if(r.role==="lead") S.team=r.team||[];   // picks up Lead column changes
-    if(r.access) S.access=r.access;
+    if(r.access){ S.access=r.access; if(!S.visit) applyQuestions(); }   // the questions follow the auditor kind
     // The visit on this phone is no longer open on the server: it was submitted (maybe without its answers
     // reaching the sheet) or cancelled. Send the answers once more; the server only fills in what's missing.
     if(S.visit && !(r.active && S.visit.id===r.active.visitId)) await resendIfNeeded(S.visit);
@@ -1636,7 +1639,7 @@ function audCard(v, isNew){
     h("div",{class:"icard-top"}, h("b",{text:v.kitchen+" · "+v.city}),
       v.status==="submitted"? h("span",{class:"pill "+scoreClass(v.score), text:v.score===""?"—":v.score+"%"}) : h("span",{class:"pill "+(onSiteNow(v)?"blue":""), text:onSiteNow(v)?"On site": v.status==="in_progress"? "Closing (4 h+)" : v.status==="expired"? "Expired (4 h)" : String(v.status).replace("_"," ")})),
     (isNew||v.fails||v.flags)? h("div",{class:"icard-meta", style:"margin-top:8px"}, isNew? h("span",{class:"pill blue", text:"New"}) : null, v.fails? h("span",{class:"pill red", text:plural(+v.fails,"fail")}) : null, v.flags? h("span",{class:"pill amber", text:v.flags}) : null) : null,
-    h("div",{class:"icard-foot"}, h("span",null, icon("user"), v.am+(v.stack? " · "+v.stack : "")),
+    h("div",{class:"icard-foot"}, h("span",null, icon("user"), v.am+(v.stack? " · "+v.stack : ""), v.central? h("span",{class:"pill violet", style:"margin-left:6px", text:"Central Auditor"}) : null),
       h("span",null, icon("history"), fmtDT(v.checkInAt)+(v.minutes!==""&&v.minutes!=null? " · "+v.minutes+" min" : ""))));
 }
 function ntfPanel(al, nzd){
@@ -2861,7 +2864,7 @@ function renderAuditView(){
   const done=s.status==="submitted";
   w.append(h("section",{class:"card"}, h("div",{class:"vhead"}, ring(done&&s.score!==""? +s.score : null),
       h("div",{style:"min-width:0"}, h("h2",{text:s.kitchen}), h("p",{class:"small muted", style:"margin:2px 0 0", text:s.city+(s.stack? " · "+s.stack : "")}),
-        h("p",{class:"small", style:"margin:2px 0 0"}, h("b",{text:s.am||""}), " · "+fmtDT(s.checkInAt)+(s.checkOutAt? " to "+fmtT(s.checkOutAt) : "")+(s.minutes!==""&&s.minutes!=null? " · "+s.minutes+" min" : "")))),
+        h("p",{class:"small", style:"margin:2px 0 0"}, h("b",{text:s.am||""}), (s.central||(d&&d.central))? h("span",{class:"pill violet", style:"margin-left:6px", text:"Central Auditor"}) : null, " · "+fmtDT(s.checkInAt)+(s.checkOutAt? " to "+fmtT(s.checkOutAt) : "")+(s.minutes!==""&&s.minutes!=null? " · "+s.minutes+" min" : "")))),
     done? h("div",{class:"stats"}, ...[["Hygiene",s.H],["Product",s.P],["People",s.O]].map(([l,x])=>h("div",{class:"stat"}, h("b",{text:x===""||x==null?"—":x+"%"}), h("span",{text:l})))) : h("p",{class:"pill blue", style:"margin-top:10px", text:"On site now"}),
     s.flags? h("p",{class:"err", style:"margin:12px 0 0", text:"Flagged: "+s.flags}) : null,
     d&&d.checkinPhoto? h("div",{class:"row", style:"gap:6px; margin-top:10px"}, h("a",{class:"pill blue", href:d.checkinPhoto, target:"_blank", rel:"noopener"}, icon("camera"), "Check-in photo"),
