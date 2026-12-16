@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612161242";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612161307";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -1000,7 +1000,8 @@ function installCard(redraw){
   return null;   // desktop browsers and phones that can't install: nothing to show
 }
 // Brand names match ignoring capitals and spacing (the sheet has some non-breaking spaces).
-function brandKey(x){ return String(x||"").replace(/\s+/g," ").trim().toLowerCase(); }
+const STACK_ALIASES={"cakezone++":"eatfit++","rolls++":"eatfit++","mcrc++":"arambam++"};   // old stack names now inside EatFit++ (16 Dec 2026)
+function brandKey(x){ const k=String(x||"").replace(/\s+/g," ").trim().toLowerCase(); return STACK_ALIASES[k]||k; }
 function sameBrand(a,b){ return brandKey(a)===brandKey(b); }
 // A question's Brand cell can hold several brands ("Olio++, Megabite", from a multi-select dropdown).
 function brandIn(list,b){ return String(list||"").split(/[,;\n]/).some(p=>brandKey(p)===brandKey(b)); }
@@ -2928,6 +2929,7 @@ function renderAuditView(){
         box.append(h("div",{class:"ans"}, h("div",{class:"ans-top"}, h("span",{text:x.q}), h("span",{class:"pill "+r[1], text:r[0]})),
           x.note? h("p",{class:"small", style:"margin:6px 0 0; white-space:pre-wrap", text:x.note}) : null,
           x.brands? h("div",{style:"margin:6px 0 0; display:flex; flex-wrap:wrap; gap:6px; align-items:center"}, h("span",{class:"tiny muted", text:"Brand"+(x.brands.indexOf(",")>=0?"s":"")+":"}), ...x.brands.split(", ").map(b=>h("span",{class:"pill violet", text:b}))) : null,
+          x.brands && x.kitchenAm? h("p",{class:"tiny muted", style:"margin:4px 0 0", text:x.kitchenAm}) : null,
           x.photos.length? photoChips(x.photos) : null,
           (()=>{ const a=aiBy[x.id], e=a&&EV[String(a.ev)]; if(!e) return null;
             return h("div",{style:"margin:6px 0 0"}, h("span",{class:"pill "+e[1], text:"AI: "+e[0]}),
