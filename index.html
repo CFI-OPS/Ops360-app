@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612161352";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612161544";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -840,6 +840,7 @@ setTimeout(async function(){
       if(r.role==="lead") dash={data:null, loading:false, err:null, period:"cycle", stack:S.brand||"Olio++", at:0};
     }
     if(r.role==="rm"){ S.outlet=r.outlet||""; S.outlets=r.outlets||[]; if(r.stack) S.brand=r.stack; }   // picks up outlet changes made in the AMs tab
+    else if((r.outlets||[]).length) S.outlets=r.outlets;   // a Megabite AM or Lead raises RCAs for every outlet, so the form must offer them (16 Dec 2026)
     if(r.role==="frontend" && r.stack) S.brand=r.stack;   // the brand this Frontend POC covers
     if(r.role==="lead") S.team=r.team||[];   // picks up Lead column changes
     if(r.access){ S.access=r.access; if(!S.visit) applyQuestions(); }   // the questions follow the auditor kind
@@ -1228,7 +1229,7 @@ async function finishLogin(auth, r, brand){
       // An AM's open visit on this phone is parked, not lost, while a POC uses it.
       if(S.visit){ S.parked=S.visit; S.visit=null; }
       const own=auth.role==="rm";   // a Restaurant Manager belongs to one brand and one outlet
-      S.auth=auth; S.me=r.name; S.brand= own || auth.role==="frontend"? (r.stack||brand) : ""; S.outlet= own? (r.outlet||"") : ""; S.outlets= own? (r.outlets||[]) : []; S.access=r.access||null;
+      S.auth=auth; S.me=r.name; S.brand= own || auth.role==="frontend"? (r.stack||brand) : ""; S.outlet= own? (r.outlet||"") : ""; S.outlets= r.outlets||[]; S.access=r.access||null;
       S.remember=Object.assign({}, S.remember, auth.tok? {role:auth.role} : {role:auth.role, brand:own? S.brand : brand, name:auth.name});
       av=null;
     } else {
