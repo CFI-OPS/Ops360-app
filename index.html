@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612161544";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612161829";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -582,12 +582,13 @@ let SECTIONS = ALL_SECTIONS;                 // the ones for this AM's brand: se
 let BRANDS = null;
 let ITEMS = (SECTIONS||[]).flatMap(s => s.items.map(i => Object.assign({sec:s.id}, i)));
 let STEPS = (SECTIONS||[]).map(s => s.id).concat(["finish"]);
+// Central audits use only the questions marked All brands (16 Dec 2026).
 // Questions for the signed-in AM's brand: untagged questions plus those tagged with their brand.
 // Audit Questions column "For" (16 Dec 2026): who is asked a question: AM, AM Lead, Central Auditor; blank = everyone.
 function auditorKind(){ if(S&&S.visit&&S.visit.auditAs==="Central Auditor") return "Central Auditor"; if(S&&S.access&&S.access.central) return "Central Auditor"; return (S&&S.auth&&S.auth.role==="lead")? "AM Lead" : "AM"; }   // Central is chosen per audit at check-in (S.visit.auditAs), or always for "Only"
 function applyQuestions(){
   const b=(typeof S!=="undefined" && S && S.brand)||"", kind=(typeof S!=="undefined" && S && S.auth)? auditorKind() : "";
-  SECTIONS=(ALL_SECTIONS||[]).map(s=>Object.assign({}, s, {items:s.items.filter(i=>(!i.brand || !b || brandIn(i.brand,b)) && (!i.for || !kind || brandIn(i.for,kind) || brandIn(i.for,"All")))})).filter(s=>s.items.length);
+  SECTIONS=(ALL_SECTIONS||[]).map(s=>Object.assign({}, s, {items:s.items.filter(i=>(!i.brand || !b || brandIn(i.brand,b)) && (!i.for || !kind || brandIn(i.for,kind) || brandIn(i.for,"All")) && !(kind==="Central Auditor" && i.brand && !/^all\b/i.test(String(i.brand).trim())))})).filter(s=>s.items.length);
   ITEMS=SECTIONS.flatMap(s => s.items.map(i => Object.assign({sec:s.id}, i))); STEPS=SECTIONS.map(s => s.id).concat(["finish"]);
 }
 const API_URL = window.OPS_API || "";   // set only on the GitHub-hosted page
@@ -1693,6 +1694,60 @@ function renderAuditBrands(){
   if(aud.err) w.append(h("p",{class:"err", style:"margin-top:12px", text:aud.err}));
   $("app").replaceChildren(w);
 }
+
+// Central audits (16 Dec 2026): score, rating and money per brand for every central audit. Preview for Frontend POCs only: AMs do not see it yet.
+let cp={data:null, loading:false, err:"", open:{}, edit:"", sel:null, why:"", busy:false, msg:""};
+function loadCentral(force){
+  if(cp.loading || (cp.data && !force) || !navigator.onLine) return;
+  cp.loading=true; cp.err="";
+  call("centralPay", S.auth).then(d=>{ cp.data=d; }).catch(e=>{ cp.err=(e&&e.message)||"Could not load"; }).finally(()=>{ cp.loading=false; if(page==="dashboard" && dash.tab==="central") keepScroll(renderDashboard); });
+}
+const cpMoney=a=> (a>0? "+" : a<0? "-" : "")+"\u20B9"+Math.abs(a);
+function cpSave(r, amount){
+  if(cp.busy) return;
+  if(amount!==null && cp.why.trim().length<5){ cp.msg="Please write the reason for the change."; keepScroll(renderDashboard); return; }
+  cp.busy=true; cp.msg=""; keepScroll(renderDashboard);
+  call("centralPayOverride", S.auth, r.id, r.brand, amount, cp.why).then(()=>{ cp.edit=""; cp.sel=null; cp.why=""; cp.busy=false; loadCentral(true); })
+    .catch(e=>{ cp.busy=false; cp.msg=(e&&e.message)||"Could not save"; keepScroll(renderDashboard); });
+}
+function cpEditor(r){
+  const box=h("div",{style:"margin-top:8px; padding:10px; border-radius:12px; background:#F6F4FD"},
+    h("p",{class:"small", style:"margin:0 0 6px"}, h("b",{text:"Set the amount"}), " (calculated "+cpMoney(r.calc!=null? r.calc : r.amount)+")"),
+    h("div",{class:"bchips", style:"margin-top:0"}, ...[-200,-100,0,200].map(a=>h("button",{class:"bchip", "aria-pressed":String(cp.sel===a), onclick:()=>{ cp.sel=a; keepScroll(renderDashboard); }}, cpMoney(a)))),
+    h("input",{class:"field", style:"margin-top:8px; width:100%", placeholder:"Reason (required)", value:cp.why, oninput:e=>{ cp.why=e.target.value; }}),
+    cp.msg? h("p",{class:"err", style:"margin:6px 0 0", text:cp.msg}) : null,
+    h("div",{style:"display:flex; gap:8px; flex-wrap:wrap; margin-top:8px"},
+      h("button",{class:"btn small", disabled:cp.busy||cp.sel===null||null, onclick:()=>cpSave(r, cp.sel)}, cp.busy? "Saving…" : "Save"),
+      r.override? h("button",{class:"btn small ghost", disabled:cp.busy||null, onclick:()=>cpSave(r, null)}, "Back to calculated") : null,
+      h("button",{class:"btn small ghost", onclick:()=>{ cp.edit=""; cp.sel=null; cp.why=""; cp.msg=""; keepScroll(renderDashboard); }}, "Cancel")));
+  return box;
+}
+function dashCentral(w, inPer){
+  loadCentral(false);
+  w.append(h("p",{class:"small muted", style:"margin:12px 4px 4px", text:"Preview for Frontend POCs. AMs do not see this yet and nothing is paid from it."}));
+  if(cp.err){ w.append(h("p",{class:"err", text:cp.err})); return; }
+  if(!cp.data){ w.append(h("p",{class:"empty", text:"Loading…"})); return; }
+  if(!cp.data.weights){ w.append(h("p",{class:"empty", text:"No question has a weight yet (column Weight on the Audit Questions tab)."})); return; }
+  const rows=cp.data.rows.filter(inPer);
+  if(!rows.length){ w.append(h("p",{class:"empty", text:"No central audits in this period."})); return; }
+  const byAm={}; rows.forEach(r=>{ const k=r.am||"(no AM listed)"; const o=byAm[k]||(byAm[k]={n:0, net:0, open:0}); o.n++; if(r.open) o.open+=r.amount; else o.net+=r.amount; });
+  const tot=rows.reduce((s,r)=>s+(r.open? 0 : r.amount),0), pend=rows.filter(r=>r.open).reduce((s,r)=>s+r.amount,0);
+  w.append(h("section",{class:"card"}, h("div",{class:"card-h"}, h("h2",{text:"By AM · "+plural(rows.length,"brand result")})),
+    h("p",{class:"small", style:"margin:0 0 8px"}, "Settled "+cpMoney(tot)+(pend? " · penalties still open "+cpMoney(pend) : "")),
+    ...Object.keys(byAm).sort((a,b)=>byAm[a].net-byAm[b].net).map(k=>h("div",{class:"mini", style:"cursor:default"}, h("b",{text:k}), h("span",{text:plural(byAm[k].n,"result")+" · "+cpMoney(byAm[k].net)+(byAm[k].open? " (+ "+cpMoney(byAm[k].open)+" open)" : "")})))));
+  rows.forEach(r=>{
+    const key=r.id+"|"+r.brand, band=r.amount<0? "high" : r.amount===0? "medium" : "ok", pc=r.amount<0? "red" : r.amount===0? "amber" : "green";
+    w.append(h("div",{class:"icard pri-"+band},
+      h("div",{class:"icard-top"}, h("b",{text:r.kitchen+" · "+r.city}), h("span",{class:"pill "+pc, text:cpMoney(r.amount)})),
+      h("div",{class:"icard-meta", style:"margin-top:8px"}, h("span",{class:"pill violet", title:r.brands||"", text:r.brand}), h("span",{class:"pill", text:r.pct+"% · "+r.band}),
+        r.amount<0? h("span",{class:"pill "+(r.open? "amber" : "red"), text:r.open? "Fix by "+fmtDT(r.dueAt) : "Window closed"}) : null),
+      h("div",{class:"icard-foot"}, h("span",null, icon("user"), r.am? r.am+(r.lead? " (lead "+r.lead+")" : "") : "no AM listed"), h("span",null, icon("history"), fmtDT(r.checkInAt))),
+      r.gaps.length? h("button",{class:"btn small ghost", style:"margin-top:8px", onclick:()=>{ cp.open[key]=!cp.open[key]; keepScroll(renderDashboard); }}, plural(r.gaps.length,"gap")+(cp.open[key]? " (hide)" : " (show)")) : null,
+      cp.open[key]? h("div",{style:"margin-top:6px"}, ...r.gaps.map(g=>h("p",{class:"small", style:"margin:3px 0", text:g.id+" · "+g.q+" (weight "+g.w+")"}))) : null,
+      r.override? h("p",{class:"small", style:"margin:8px 0 0; color:#5B3FB0"}, h("b",{text:"Changed by "+r.override.by}), " from "+cpMoney(r.calc)+(r.override.reason? ": "+r.override.reason : "")) : null,
+      cp.edit===key? cpEditor(r) : h("button",{class:"btn small ghost", style:"margin-top:8px; margin-left:6px", onclick:()=>{ cp.edit=key; cp.sel=null; cp.why=""; cp.msg=""; keepScroll(renderDashboard); }}, r.amount<0? "Remove or change penalty" : "Apply a penalty")));
+  });
+}
 function renderDashboard(){
   if(S.brand && S.brand!=="All" && dash.stack!==S.brand){ dash.stack=S.brand; dash.data=null; }   // a brand's Frontend POC: their brand only
   if(!dash.tab) dash.tab="overview";
@@ -1716,9 +1771,10 @@ function renderDashboard(){
   // Layers
   const [p0,p1]=periodRange(dash.period), inPer=v=>{ const t=v.checkInAt||0; return t>=p0 && t<p1; };
   const plist=audScope().filter(inPer);
-  w.append(h("div",{class:"seg seg-ic", role:"tablist"}, ...[["overview","Overview","scorecard"],["ams","AMs","team"],["audits","Audits","visit"]].map(([k,l,ic])=>
+  w.append(h("div",{class:"seg seg-ic", role:"tablist"}, ...[["overview","Overview","scorecard"],["ams","AMs","team"],["audits","Audits","visit"]].concat(can("centralPay")? [["central","Central","trophy"]] : []).map(([k,l,ic])=>
     h("button",{role:"tab", "aria-selected":String(dash.tab===k), onclick:()=>{ dashTab(k); renderDashboard(); window.scrollTo(0,0); }}, icon(ic), h("span",{text:l+(k==="audits"&&aud.list? " · "+plist.length : "")})))));
   if(dash.tab==="audits"){ dashAudits(w, plist); $("app").replaceChildren(w); return; }
+  if(dash.tab==="central" && can("centralPay")){ dashCentral(w, inPer); $("app").replaceChildren(w); return; }
   if(dash.err){ w.append(h("p",{class:"err", style:"margin-top:12px", text:dash.err})); $("app").replaceChildren(w); return; }
   if(!d){ w.append(h("p",{class:"empty", text:"Loading…"})); $("app").replaceChildren(w); return; }
   const openAm=name=>{ aud.am=name; aud.filter="all"; aud.q=""; dashTab("audits"); renderDashboard(); window.scrollTo(0,0); };
