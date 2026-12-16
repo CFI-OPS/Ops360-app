@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612161829";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612161919";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -471,6 +471,9 @@ table{display:block; max-width:100%; overflow-x:auto}
 .pick .field{min-height:44px; padding:8px 34px 8px 12px; font-size:14.5px; background-color:var(--panel)}
 .seg-ic button{display:flex; flex-direction:column; align-items:center; gap:3px; font-size:12.5px; padding:8px 2px}
 .seg-ic button .ico svg{width:19px; height:19px}
+.seg.seg4{grid-template-columns:repeat(4,minmax(0,1fr))}   /* Audits dashboard with the Central tab (16 Dec 2026): four tabs on one row, labels may wrap on small phones */
+.seg.seg4 button{min-width:0; font-size:12px; padding:8px 1px; line-height:1.15; text-align:center; overflow-wrap:anywhere}
+@media (max-width:360px){ .seg.seg4 button{font-size:11px} .seg.seg4 button .ico svg{width:17px; height:17px} }
 .ntf{border:1.5px solid var(--mint)}
 .ntf-t{display:flex; align-items:center; gap:8px; font-weight:700; font-size:13.5px; margin:12px 0 4px}
 .ntf-t .tile-ic{width:26px; height:26px; border-radius:8px}
@@ -588,6 +591,9 @@ let STEPS = (SECTIONS||[]).map(s => s.id).concat(["finish"]);
 function auditorKind(){ if(S&&S.visit&&S.visit.auditAs==="Central Auditor") return "Central Auditor"; if(S&&S.access&&S.access.central) return "Central Auditor"; return (S&&S.auth&&S.auth.role==="lead")? "AM Lead" : "AM"; }   // Central is chosen per audit at check-in (S.visit.auditAs), or always for "Only"
 function applyQuestions(){
   const b=(typeof S!=="undefined" && S && S.brand)||"", kind=(typeof S!=="undefined" && S && S.auth)? auditorKind() : "";
+  const fx=(typeof S!=="undefined" && S && S.visit && S.visit.fix)? S.visit.fix.gaps.map(x=>String(x).toUpperCase()) : null;   // fixing a central audit: only its failed questions, each with a photo (16 Dec 2026)
+  if(fx){ SECTIONS=(ALL_SECTIONS||[]).map(s=>Object.assign({}, s, {items:s.items.filter(i=>fx.indexOf(String(i.id).toUpperCase())>=0).map(i=>Object.assign({}, i, {photo:true}))})).filter(s=>s.items.length);
+    ITEMS=SECTIONS.flatMap(s => s.items.map(i => Object.assign({sec:s.id}, i))); STEPS=SECTIONS.map(s => s.id).concat(["finish"]); return; }
   SECTIONS=(ALL_SECTIONS||[]).map(s=>Object.assign({}, s, {items:s.items.filter(i=>(!i.brand || !b || brandIn(i.brand,b)) && (!i.for || !kind || brandIn(i.for,kind) || brandIn(i.for,"All")) && !(kind==="Central Auditor" && i.brand && !/^all\b/i.test(String(i.brand).trim())))})).filter(s=>s.items.length);
   ITEMS=SECTIONS.flatMap(s => s.items.map(i => Object.assign({sec:s.id}, i))); STEPS=SECTIONS.map(s => s.id).concat(["finish"]);
 }
@@ -849,7 +855,7 @@ setTimeout(async function(){
     // reaching the sheet) or cancelled. Send the answers once more; the server only fills in what's missing.
     if(S.visit && !(r.active && S.visit.id===r.active.visitId)) await resendIfNeeded(S.visit);
     if(r.active && (!S.visit || S.visit.id!==r.active.visitId)){
-      S.visit={id:r.active.visitId, kitchen:{c:r.active.kitchen, city:r.active.city}, checkInAt:r.active.checkInAt, answers:{}, issues:[], notes:"", recovered:true, step:0, auditAs:r.active.auditAs||""}; applyQuestions();
+      S.visit={id:r.active.visitId, kitchen:{c:r.active.kitchen, city:r.active.city}, checkInAt:r.active.checkInAt, answers:{}, issues:[], notes:"", recovered:true, step:0, auditAs:r.active.auditAs||"", fix:r.active.fix||null}; applyQuestions();
     }
     if(!r.active && S.visit) S.visit=null;
     save();
@@ -881,7 +887,7 @@ function isMbAm(){ return !!S.auth && (role()==="am"||role()==="lead") && !!S.br
 function isMbMgr(){ return isOutletRole() || isMbAm(); }
 function isFrontend(){ return !!S.auth && role()==="frontend"; }
 function isBackend(){ return !!S.auth && role()==="backend"; }
-function go(p){ page=p; render(); window.scrollTo(0,0); }
+function go(p){ if(p!=="visit" && typeof st!=="undefined" && st && st.fix) st=null; page=p; render(); window.scrollTo(0,0); }
 function nav(){
   const tb=$("tabbar"), av=$("avatar");
   if(!S.auth){ tb.hidden=true; av.hidden=true; return; }
@@ -913,7 +919,8 @@ function render(){
   if(role()==="am" && page==="audits") page="history";
   if(page==="dashboard") return isFrontend() || isLead()? renderDashboard() : renderHome();   // AM Lead: their team only
   if(scSoon() && ["payscore","payam","mysc","topperf"].includes(page)) page="home";   // Scorecard hidden for now
-  if(page==="hub") return isLead()? renderHub() : renderHome();   // AM Lead: Home tile -> yours and your team's
+  if(page==="hub") return isLead()? renderHub() : renderHome();
+  if(page==="central") return (role()==="am"||role()==="lead")? renderMyCentral() : renderHome();   // central audits of the AM's kitchens (16 Dec 2026)   // AM Lead: Home tile -> yours and your team's
   if(page==="payscore") return isFrontend() && can("scorecard")? renderPayScore() : renderHome();   // Scorecard: Olio++ Frontend POCs only
   if(page==="payam") return isFrontend() && can("scorecard")? renderPayAm() : renderHome();
   if(page==="topperf") return isFrontend()? renderTopPerf() : renderHome();   // full ranked list: Frontend POCs only
@@ -945,6 +952,7 @@ function resetState(){
   ps={data:null, loading:false, err:null, month:"", at:0, am:null, cyc:null};
   iss={list:null, filter:"open", loading:false, err:null, type:"", late:false, brand:""};
   aud={list:null, loading:false, err:null, filter:"all", q:"", am:"", city:""};
+  cp={data:null, loading:false, err:"", open:{}, edit:"", sel:null, why:"", busy:false, msg:""}; cpm={data:null, loading:false, err:"", tab:"mine", open:{}};
 }
 function logout(){ if(S.visit && !confirm("You have a visit open. Sign out anyway? You can sign back in and continue.")) return; cacheClear(); resetState(); const keep=S.remember, open=S.visit, parked=S.parked; S={remember:keep, visit:open, parked:parked}; /* the open visit stays on the phone until the same AM signs back in */ st=null; lg=null; save(); page="home"; render(); }
 const EXPIRE_MS=4*3600000;   // the server closes audits open longer than 4 hours; the phone follows the same rule
@@ -1242,7 +1250,7 @@ async function finishLogin(auth, r, brand){
       delete S.parked;
       if(S.visit && !(r.active && S.visit.id===r.active.visitId)) await resendIfNeeded(S.visit);   // save answers that may have missed the sheet
       // Signing back in to an open visit keeps the answers already saved on this phone.
-      if(r.active && !(S.visit && S.visit.id===r.active.visitId)){ S.visit={id:r.active.visitId, kitchen:{c:r.active.kitchen, city:r.active.city}, checkInAt:r.active.checkInAt, answers:{}, issues:[], notes:"", recovered:true, step:0, auditAs:r.active.auditAs||""}; applyQuestions(); }
+      if(r.active && !(S.visit && S.visit.id===r.active.visitId)){ S.visit={id:r.active.visitId, kitchen:{c:r.active.kitchen, city:r.active.city}, checkInAt:r.active.checkInAt, answers:{}, issues:[], notes:"", recovered:true, step:0, auditAs:r.active.auditAs||"", fix:r.active.fix||null}; applyQuestions(); }
       if(!r.active) S.visit=null;
     }
     lg=null; st=null; save(); buzz(); page= S.visit? "visit" : "home"; render(); window.scrollTo(0,0);
@@ -1368,6 +1376,7 @@ function loadWeek(){
   if(wk && Date.now()-wk.at<300000) return Promise.resolve(wk);
   if(wkP) return wkP;
   return wkP=call("myVisits", S.auth).finally(()=>{ wkP=null; }).then(rows=>{
+    rows=(rows||[]).filter(r=>r.auditAs!=="Central fix");   // fixing a central audit is not an audit (16 Dec 2026)
     const since=periodRange("cycle")[0];
     const done=rows.filter(r=>r.status==="submitted" && r.checkInAt>=since);
     const scored=done.filter(r=>r.score!=="" && r.score!=null);
@@ -1447,7 +1456,7 @@ function renderHub(){
     audit:["Reporting and Audit","Your own audits, and your team's.",
       S.visit? tile("visit","Continue audit", S.visit.kitchen.c+" · in progress", ()=>go("visit"), false, "mint")
              : nzTile(tile("visit","My audit","Check in and run the audit", ()=>go("visit"), false, "mint"), "visit"),
-      audTile(false)],
+      audTile(false), cpAmTile(true)],
     tickets:["Tickets","Your own tickets, and your team's.",
       nzTile(tile("ticket","My tickets", iss.list? (iss.list.some(t=>t.status!=="resolved" && t.am===S.me)? "Open tickets to follow" : "All clear") : "Raise and track problems", ()=>{ iss.mine=true; iss.filter="open"; iss.type=""; iss.late=false; go("issues"); }, false, "amber"), "issues"),
       nzTile(tile("ticket","Team tickets","Tickets raised by your team", ()=>{ iss.mine=false; iss.filter="open"; iss.type=""; iss.late=false; go("issues"); }, false, "amber"), "issues")],
@@ -1456,7 +1465,8 @@ function renderHub(){
       tile("team","Team scorecard","Your AMs' results and KPIs", ()=>{ ps.am=null; ps.cyc=null; ps.leadView="team"; go("mysc"); }, false, "violet")]}[k];
   if(!T){ page="home"; return renderHome(); }
   w.append(pageHead(T[0], T[1], null, "home"));
-  w.append(h("div",{class:"tiles grid2"}, T[2], T[3]));
+  w.append(h("div",{class:"tiles grid2"}, T[2], T[3], T[4]||null));
+  if(k==="audit") loadMyCentral(false);
   if(team.length) w.append(h("p",{class:"tiny muted", style:"margin:10px 4px 0", text:"Your team: "+team.join(", ")}));
   $("app").replaceChildren(w);
   if(navigator.onLine && !iss.list) loadIssues(false);
@@ -1493,9 +1503,11 @@ function renderHome(){
       S.visit? tile("visit","Continue Reporting and Audit", S.visit.kitchen.c+" · in progress", ()=>go("visit"), true)
              : nzTile(tile("visit","Reporting and Audit","Check in at a kitchen and run the audit", ()=>go("visit")), "visit"),
       nzTile(tile("ticket","Tickets", iss.list? (iss.list.some(t=>t.status!=="resolved")? "Open tickets to follow" : "All clear") : "Raise and track problems at kitchens", ()=>go("issues"), false, "amber"), "issues"),
+      cpAmTile(false),
       tile("scorecard","Audit dashboard","Your visits and average score", ()=>go("scorecard"), false, "mint"),
       rosTile, ...mbTiles, scTile));
   }
+  if(role()==="am"||role()==="lead") loadMyCentral(false);
   $("app").replaceChildren(w);
   if(navigator.onLine && !iss.list) loadIssues(false);
   if(isLead() && navigator.onLine && !aud.list && !aud.loading) loadAudits(false);
@@ -1713,7 +1725,7 @@ function cpSave(r, amount){
 function cpEditor(r){
   const box=h("div",{style:"margin-top:8px; padding:10px; border-radius:12px; background:#F6F4FD"},
     h("p",{class:"small", style:"margin:0 0 6px"}, h("b",{text:"Set the amount"}), " (calculated "+cpMoney(r.calc!=null? r.calc : r.amount)+")"),
-    h("div",{class:"bchips", style:"margin-top:0"}, ...[-200,-100,0,200].map(a=>h("button",{class:"bchip", "aria-pressed":String(cp.sel===a), onclick:()=>{ cp.sel=a; keepScroll(renderDashboard); }}, cpMoney(a)))),
+    h("div",{class:"bchips", style:"margin-top:0"}, ...[-200,-100,-50,0].map(a=>h("button",{class:"bchip", "aria-pressed":String(cp.sel===a), onclick:()=>{ cp.sel=a; keepScroll(renderDashboard); }}, cpMoney(a)))),
     h("input",{class:"field", style:"margin-top:8px; width:100%", placeholder:"Reason (required)", value:cp.why, oninput:e=>{ cp.why=e.target.value; }}),
     cp.msg? h("p",{class:"err", style:"margin:6px 0 0", text:cp.msg}) : null,
     h("div",{style:"display:flex; gap:8px; flex-wrap:wrap; margin-top:8px"},
@@ -1736,17 +1748,77 @@ function dashCentral(w, inPer){
     h("p",{class:"small", style:"margin:0 0 8px"}, "Settled "+cpMoney(tot)+(pend? " · penalties still open "+cpMoney(pend) : "")),
     ...Object.keys(byAm).sort((a,b)=>byAm[a].net-byAm[b].net).map(k=>h("div",{class:"mini", style:"cursor:default"}, h("b",{text:k}), h("span",{text:plural(byAm[k].n,"result")+" · "+cpMoney(byAm[k].net)+(byAm[k].open? " (+ "+cpMoney(byAm[k].open)+" open)" : "")})))));
   rows.forEach(r=>{
-    const key=r.id+"|"+r.brand, band=r.amount<0? "high" : r.amount===0? "medium" : "ok", pc=r.amount<0? "red" : r.amount===0? "amber" : "green";
+    const key=r.id+"|"+r.brand, band=r.amount<=-100? "high" : r.amount<0? "medium" : "ok", pc=r.amount<=-100? "red" : r.amount<0? "amber" : "green";   // no + amounts (slabs of 16 Dec 2026): 0 is the best
     w.append(h("div",{class:"icard pri-"+band},
       h("div",{class:"icard-top"}, h("b",{text:r.kitchen+" · "+r.city}), h("span",{class:"pill "+pc, text:cpMoney(r.amount)})),
       h("div",{class:"icard-meta", style:"margin-top:8px"}, h("span",{class:"pill violet", title:r.brands||"", text:r.brand}), h("span",{class:"pill", text:r.pct+"% · "+r.band}),
-        r.amount<0? h("span",{class:"pill "+(r.open? "amber" : "red"), text:r.open? "Fix by "+fmtDT(r.dueAt) : "Window closed"}) : null),
+        r.fixed? h("span",{class:"pill green", text:"Fixed "+fmtDT(r.fixed.at)}) : r.amount<0? h("span",{class:"pill "+(r.open? "amber" : "red"), text:r.open? "Fix by "+fmtDT(r.dueAt) : "Window closed"}) : null,
+        r.fixTried && !r.fixed? h("span",{class:"pill amber", text:"Fix incomplete"}) : null),
+      (r.fixed||r.fixTried)? h("button",{class:"btn small ghost", style:"margin-top:8px", onclick:()=>openAudit({id:(r.fixed||r.fixTried).id, kitchen:r.kitchen, city:r.city, am:r.am, stack:r.brand, status:"submitted", checkInAt:(r.fixed||r.fixTried).at, score:"", fails:0, flags:"", minutes:""},"dashboard")}, "Open the AM's fix") : null,
       h("div",{class:"icard-foot"}, h("span",null, icon("user"), r.am? r.am+(r.lead? " (lead "+r.lead+")" : "") : "no AM listed"), h("span",null, icon("history"), fmtDT(r.checkInAt))),
       r.gaps.length? h("button",{class:"btn small ghost", style:"margin-top:8px", onclick:()=>{ cp.open[key]=!cp.open[key]; keepScroll(renderDashboard); }}, plural(r.gaps.length,"gap")+(cp.open[key]? " (hide)" : " (show)")) : null,
       cp.open[key]? h("div",{style:"margin-top:6px"}, ...r.gaps.map(g=>h("p",{class:"small", style:"margin:3px 0", text:g.id+" · "+g.q+" (weight "+g.w+")"}))) : null,
       r.override? h("p",{class:"small", style:"margin:8px 0 0; color:#5B3FB0"}, h("b",{text:"Changed by "+r.override.by}), " from "+cpMoney(r.calc)+(r.override.reason? ": "+r.override.reason : "")) : null,
-      cp.edit===key? cpEditor(r) : h("button",{class:"btn small ghost", style:"margin-top:8px; margin-left:6px", onclick:()=>{ cp.edit=key; cp.sel=null; cp.why=""; cp.msg=""; keepScroll(renderDashboard); }}, r.amount<0? "Remove or change penalty" : "Apply a penalty")));
+      cp.edit===key? cpEditor(r) : h("button",{class:"btn small ghost", style:"margin-top:8px; margin-left:6px", onclick:()=>{ cp.edit=key; cp.sel=null; cp.why=""; cp.msg=""; keepScroll(renderDashboard); }}, r.amount<0? "Remove or change penalty" : "Apply a penalty")));   // amounts: -200, -100, -50, 0
   });
+}
+
+// AMs and AM Leads (16 Dec 2026): central audits of their kitchens. Score and rating only: no money yet, no auditor name.
+let cpm={data:null, loading:false, err:"", tab:"mine", open:{}};
+function loadMyCentral(force){
+  if(cpm.loading || (cpm.data && !force && Date.now()-cpm.at<120000) || !navigator.onLine || !S.auth) return;
+  cpm.loading=true; cpm.err="";
+  call("myCentral", S.auth).then(d=>{ cpm.data=d; cpm.at=Date.now(); }).catch(e=>{ cpm.err=(e&&e.message)||"Could not load"; })
+    .finally(()=>{ cpm.loading=false; if(page==="central") keepScroll(renderMyCentral); else if((page==="home"||page==="hub") && !S.visit) keepScroll(render); });
+}
+const cpmRows=()=> (cpm.data&&cpm.data.rows)||[];
+function cpLeft(ms){ const m=Math.max(0, Math.round((ms-Date.now())/60000)); return m>=60? Math.floor(m/60)+" h "+(m%60)+" min left" : m+" min left"; }
+function cpAmTile(lead){
+  const mine=cpmRows().filter(r=>r.mine), team=cpmRows().filter(r=>!r.mine);
+  if(!lead && !mine.length) return null;   // an AM sees the tile once there is a central audit of their kitchens
+  const fix=mine.filter(r=>r.state==="fix").sort((a,b)=>a.dueAt-b.dueAt), tfix=team.filter(r=>r.state==="fix");
+  const sub= fix.length? plural(fix.length,"audit")+" to fix · "+cpLeft(fix[0].dueAt) : tfix.length? plural(tfix.length,"team audit")+" waiting for a fix" : cpm.data? (cpmRows().length? "No fixes waiting" : "No central audits yet") : "Audits by the central team";
+  const t=tile("trophy","Central audits", sub, ()=>{ cpm.tab="mine"; go("central"); }, false, "violet");
+  if(fix.length) t.querySelector(".tile-ic").append(h("span",{class:"badge", text:String(fix.length)}));
+  return nzTile(t, "central");
+}
+function renderMyCentral(){
+  loadMyCentral(false);
+  const lead=isLead(), w=h("div",{class:"wrap slide"});
+  w.append(pageHead("Central audits", lead? "Audits by the central team at your kitchens and your team's." : "Audits by the central team at your kitchens.",
+    h("div",{class:"phead-acts"}, h("button",{class:"btn small ghost", "aria-label":"Refresh", onclick:()=>{ loadMyCentral(true); renderMyCentral(); }}, icon("refresh"))), lead? "hub" : "home"));
+  nzBell(w,"central",renderMyCentral);
+  if(lead) w.append(h("div",{class:"seg", role:"tablist", style:"grid-template-columns:1fr 1fr"}, ...[["mine","Mine"],["team","My team"]].map(([k,l])=>
+    h("button",{role:"tab", "aria-selected":String(cpm.tab===k), onclick:()=>{ cpm.tab=k; renderMyCentral(); }}, l))));
+  if(cpm.err) w.append(h("p",{class:"err", style:"margin-top:12px", text:cpm.err}));
+  if(!cpm.data){ if(!cpm.err) w.append(h("p",{class:"empty", text:"Loading…"})); $("app").replaceChildren(w); return; }
+  const rows=cpmRows().filter(r=> !lead || (cpm.tab==="team"? !r.mine : r.mine));
+  if(!rows.length){ w.append(h("p",{class:"empty", text: cpm.tab==="team"&&lead? "No central audits of your team's kitchens yet." : "No central audits of your kitchens yet."})); $("app").replaceChildren(w); return; }
+  const order={fix:0, missed:1, closed:2, fixed:3, ok:4};
+  rows.slice().sort((a,b)=>order[a.state]-order[b.state] || b.checkInAt-a.checkInAt).forEach(r=>{
+    const key=r.id+"|"+r.stack, rc=r.pct>=85? "green" : r.pct>=70? "amber" : "red";
+    const stTxt={fix:"Fix by "+fmtDT(r.dueAt)+" · "+cpLeft(r.dueAt), fixed:"Fixed "+fmtDT(r.fixedAt), missed:"Not fixed in time", closed:"Closed by the ops team", ok:"No fix needed"}[r.state];
+    const stCls={fix:"amber", fixed:"green", missed:"red", closed:"", ok:"green"}[r.state];
+    w.append(h("div",{class:"icard pri-"+(r.state==="fix"||r.state==="missed"? "high" : r.state==="ok"||r.state==="fixed"? "ok" : "medium")},
+      h("div",{class:"icard-top"}, h("b",{text:r.kitchen+" · "+r.city}), h("span",{class:"pill "+rc, text:r.pct+"% · "+r.rating})),
+      h("div",{class:"icard-meta", style:"margin-top:8px"}, h("span",{class:"pill violet", text:r.stack}), h("span",{class:"pill "+stCls, text:stTxt}),
+        r.tried && r.state!=="fixed"? h("span",{class:"pill amber", text:"Last fix was incomplete"}) : null),
+      h("div",{class:"icard-foot"}, h("span",null, icon("user"), r.mine? "Central auditor" : r.am+" · central auditor"), h("span",null, icon("history"), fmtDT(r.checkInAt))),
+      r.gaps.length? h("button",{class:"btn small ghost", style:"margin-top:8px", onclick:()=>{ cpm.open[key]=!cpm.open[key]; keepScroll(renderMyCentral); }}, plural(r.gaps.length,"failed question")+(cpm.open[key]? " (hide)" : " (show)")) : null,
+      cpm.open[key]? h("div",{style:"margin-top:6px"}, ...r.gaps.map(g=>h("div",{style:"margin:6px 0; padding:8px 10px; background:#FBFAFE; border-radius:10px"},
+        h("p",{class:"small", style:"margin:0"}, h("b",{text:g.id+" · "}), g.q),
+        g.note? h("p",{class:"small muted", style:"margin:4px 0 0", text:"Note: "+g.note}) : null,
+        g.photos.length? h("p",{class:"small", style:"margin:4px 0 0"}, ...g.photos.map((u,i)=>h("a",{href:u, target:"_blank", rel:"noopener", style:"margin-right:10px"}, "Photo "+(i+1)))) : null))) : null,
+      r.mine && r.state==="fix"? h("button",{class:"btn go block", style:"margin-top:10px", disabled:!!S.visit||null, onclick:()=>cpStartFix(r)}, S.visit? "Finish your open audit first" : "Start fixing", S.visit? null : icon("chev")) : null));
+  });
+  $("app").replaceChildren(w);
+}
+function cpStartFix(r){
+  if(S.visit) return toast("Finish or cancel your open audit first.", true);
+  const ix=KITCHENS.findIndex(k=>k.c===r.kitchen && k.city===r.city);
+  if(ix<0) return toast("This kitchen is not in your kitchen list. Refresh the app.", true);
+  st=freshSt(); st.city=r.city; st.ki=String(ix); st.fix={id:r.id, stack:r.stack, kitchen:r.kitchen, city:r.city, gaps:r.gaps.map(g=>g.id), dueAt:r.dueAt};
+  page="visit"; render(); window.scrollTo(0,0);
 }
 function renderDashboard(){
   if(S.brand && S.brand!=="All" && dash.stack!==S.brand){ dash.stack=S.brand; dash.data=null; }   // a brand's Frontend POC: their brand only
@@ -1771,7 +1843,7 @@ function renderDashboard(){
   // Layers
   const [p0,p1]=periodRange(dash.period), inPer=v=>{ const t=v.checkInAt||0; return t>=p0 && t<p1; };
   const plist=audScope().filter(inPer);
-  w.append(h("div",{class:"seg seg-ic", role:"tablist"}, ...[["overview","Overview","scorecard"],["ams","AMs","team"],["audits","Audits","visit"]].concat(can("centralPay")? [["central","Central","trophy"]] : []).map(([k,l,ic])=>
+  w.append(h("div",{class:"seg seg-ic"+(can("centralPay")? " seg4" : ""), role:"tablist"}, ...[["overview","Overview","scorecard"],["ams","AMs","team"],["audits","Audits","visit"]].concat(can("centralPay")? [["central","Central","trophy"]] : []).map(([k,l,ic])=>
     h("button",{role:"tab", "aria-selected":String(dash.tab===k), onclick:()=>{ dashTab(k); renderDashboard(); window.scrollTo(0,0); }}, icon(ic), h("span",{text:l+(k==="audits"&&aud.list? " · "+plist.length : "")})))));
   if(dash.tab==="audits"){ dashAudits(w, plist); $("app").replaceChildren(w); return; }
   if(dash.tab==="central" && can("centralPay")){ dashCentral(w, inPer); $("app").replaceChildren(w); return; }
@@ -2516,9 +2588,12 @@ function renderStart(){
   if(!st) st=freshSt();
   if(!st.pos && !st.locErr) locate();
   const w=h("div",{class:"wrap slide"});
-  w.append(pageHead("Reporting and Audit", "Pick the kitchen and take a live photo there. The audit starts right after."));
-  nzBell(w,"visit",renderStart);
-  if(can("centralChoice")) w.append(h("section",{class:"card"}, h("div",{class:"card-h"}, h("h2",{text:"Audit as"})),
+  w.append(pageHead(st.fix? "Fix central audit" : "Reporting and Audit", st.fix? "Check in at the kitchen with a live photo, then fix only the failed questions." : "Pick the kitchen and take a live photo there. The audit starts right after.", null, st.fix? "central" : undefined));
+  if(!st.fix) nzBell(w,"visit",renderStart);
+  if(st.fix) w.append(h("section",{class:"card", style:"border-left:4px solid #6941C6"}, h("div",{class:"card-h"}, h("span",{class:"tile-ic violet", style:"width:34px;height:34px;border-radius:10px"}, icon("trophy")), h("h2",{text:st.fix.kitchen+" · "+st.fix.stack})),
+    h("p",{class:"small", style:"margin:6px 0 0", text:plural(st.fix.gaps.length,"question")+" to fix, each with a new photo. Fix by "+fmtDT(st.fix.dueAt)+"."}),
+    h("button",{class:"btn small ghost", style:"margin-top:8px", onclick:()=>{ st=null; go("central"); }}, "Cancel")));
+  if(can("centralChoice") && !st.fix) w.append(h("section",{class:"card"}, h("div",{class:"card-h"}, h("h2",{text:"Audit as"})),
     h("div",{class:"seg", role:"tablist", style:"grid-template-columns:1fr 1fr"}, ...[["", isLead()? "AM Lead" : "AM"],["Central Auditor","Central Auditor"]].map(([v,l])=>h("button",{role:"tab", "aria-selected":String((st.auditAs||"")===v), onclick:()=>{ st.auditAs=v; renderStart(); }}, l))),
     h("p",{class:"small muted", style:"margin:8px 0 0", text:"A central audit is tagged in the Audits list, skips the questions not meant for Central Auditors, and is not counted in your AM numbers."})));
 
@@ -2529,8 +2604,8 @@ function renderStart(){
   const k=st.ki!==""? KITCHENS[+st.ki] : null;
   const where=h("section",{class:"card"}, h("div",{class:"card-h"}, h("span",{class:"num"+(k?" ok":""), text:"1"}), h("h2",{text:"Kitchen"}),
       h("span",{class:"pill"+(st.pos?" green":""), style:"margin-left:auto"}, icon("pin"), st.locating? "Locating…" : st.pos? "±"+st.pos.acc+" m" : "No location")),
-    h("label",{class:"lab", for:"city"},"City"), city);
-  if(st.city){
+    st.fix? null : h("label",{class:"lab", for:"city"},"City"), st.fix? null : city);
+  if(st.city && !st.fix){
     const inCity=KITCHENS.map((kk,ix)=>({k:kk, ix, d:st.pos? distM(st.pos,kk):null})).filter(x=>x.k.city===st.city);
     const ofBrand=stackOf(S.brand)? inCity.filter(x=>inStack(x.k,S.brand)) : inCity;
     const ks=(ofBrand.length? ofBrand : inCity).sort((a,b)=> a.d!=null&&b.d!=null? a.d-b.d : a.k.c.localeCompare(b.k.c));
@@ -2577,7 +2652,7 @@ function renderStart(){
       h("li",{text:"Keep videos to 15 seconds or less."}),
       h("li",{text:"Use the camera live; gallery files aren't accepted."}),
       h("li",{text:"Photos upload in the background while you keep going."}))));
-  w.append(h("button",{class:"btn go block", style:"margin-top:16px", disabled:(!st.photo||st.working)||null, onclick:startVisit}, st.working? "Starting…" : "Start audit", st.working? null : icon("chev")));
+  w.append(h("button",{class:"btn go block", style:"margin-top:16px", disabled:(!st.photo||st.working)||null, onclick:startVisit}, st.working? "Starting…" : st.fix? "Start fixing" : "Start audit", st.working? null : icon("chev")));
   $("app").replaceChildren(w);
 }
 async function startVisit(){
@@ -2585,10 +2660,11 @@ async function startVisit(){
   st.working=true; st.msg=null; renderStart();
   let pos=st.pos; if(!pos||Date.now()-pos.at>300000){ const p=await getPos(8000); if(!p.err) pos=p; }
   try{
-    const r=await call("checkIn", S.auth, {kitchen:{c:k.c, city:k.city, lat:k.lat, lng:k.lng}, brand:S.brand||"", auditAs:st.auditAs||"", lat:pos?pos.lat:null, lng:pos?pos.lng:null, acc:pos?pos.acc:null,
+    const r=await call("checkIn", S.auth, {kitchen:{c:k.c, city:k.city, lat:k.lat, lng:k.lng}, brand:S.brand||"", auditAs:st.auditAs||"", fixOf: st.fix? {id:st.fix.id, stack:st.fix.stack} : null, lat:pos?pos.lat:null, lng:pos?pos.lng:null, acc:pos?pos.acc:null,
       photo:{url:st.photo.url, receivedAt:st.photo.receivedAt, takenAt:st.photo.at, gap:st.photo.gap}, device:navigator.userAgent});
-    S.visit={id:r.visitId, kitchen:{c:k.c, city:k.city, lat:k.lat, lng:k.lng}, checkInAt:r.checkInAt, dist:r.dist, flags:r.flags, checkinThumb:st.photo.thumb, answers:{}, issues:[], notes:"", step:0, auditAs:r.auditAs||""}; applyQuestions();   // the questions for this kind of audit
+    S.visit={id:r.visitId, kitchen:{c:k.c, city:k.city, lat:k.lat, lng:k.lng}, checkInAt:r.checkInAt, dist:r.dist, flags:r.flags, checkinThumb:st.photo.thumb, answers:{}, issues:[], notes:"", step:0, auditAs:r.auditAs||"", fix:r.fix||null}; applyQuestions();   // the questions for this kind of audit
     S.remember=Object.assign({}, S.remember, {city:k.city});
+    if(r.fix){ cpm.data=null; }   // the list changes once the fix is in
     save(); st=null; buzz();
     page="visit"; render(); window.scrollTo(0,0);
   }catch(e){
