@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612161204";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612161210";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -1131,7 +1131,7 @@ function renderMaster(){
         ...g.map(p=>h("button",{class:"mini", onclick:()=>masterEnter(p)}, h("b",{text:p.name}), h("span",{text:[p.stack, p.outlet, p.city].filter(Boolean).join(" · ")})))]; }));
   };
   w.append(h("section",{class:"card"}, h("h2",{text:"Use the app as…"}),
-    h("p",{class:"small muted", style:"margin:4px 0 10px", text:"Pick anyone from the Logins tab. You see and do exactly what they can until you tap Exit at the top. Each start is written to the Master log tab."}),
+    h("p",{class:"small muted", style:"margin:4px 0 10px", text:"Pick anyone from the Logins tab. You see and do exactly what they can until you tap Exit at the top."}),
     h("input",{class:"field", type:"search", placeholder:"Search name, brand, outlet or city", "aria-label":"Search people", value:mst.q, oninput:e=>{ mst.q=e.target.value; paint(); }}), box));
   paint();
   $("app").replaceChildren(w);
