@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612161157";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612161204";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -580,7 +580,7 @@ let ITEMS = (SECTIONS||[]).flatMap(s => s.items.map(i => Object.assign({sec:s.id
 let STEPS = (SECTIONS||[]).map(s => s.id).concat(["finish"]);
 // Questions for the signed-in AM's brand: untagged questions plus those tagged with their brand.
 // Audit Questions column "For" (16 Dec 2026): who is asked a question: AM, AM Lead, Central Auditor; blank = everyone.
-function auditorKind(){ return (S&&S.access&&S.access.central)? "Central Auditor" : (S&&S.auth&&S.auth.role==="lead")? "AM Lead" : "AM"; }
+function auditorKind(){ if(S&&S.visit&&S.visit.auditAs==="Central Auditor") return "Central Auditor"; if(S&&S.access&&S.access.central) return "Central Auditor"; return (S&&S.auth&&S.auth.role==="lead")? "AM Lead" : "AM"; }   // Central is chosen per audit at check-in (S.visit.auditAs), or always for "Only"
 function applyQuestions(){
   const b=(typeof S!=="undefined" && S && S.brand)||"", kind=(typeof S!=="undefined" && S && S.auth)? auditorKind() : "";
   SECTIONS=(ALL_SECTIONS||[]).map(s=>Object.assign({}, s, {items:s.items.filter(i=>(!i.brand || !b || brandIn(i.brand,b)) && (!i.for || !kind || brandIn(i.for,kind) || brandIn(i.for,"All")))})).filter(s=>s.items.length);
@@ -843,7 +843,7 @@ setTimeout(async function(){
     // reaching the sheet) or cancelled. Send the answers once more; the server only fills in what's missing.
     if(S.visit && !(r.active && S.visit.id===r.active.visitId)) await resendIfNeeded(S.visit);
     if(r.active && (!S.visit || S.visit.id!==r.active.visitId)){
-      S.visit={id:r.active.visitId, kitchen:{c:r.active.kitchen, city:r.active.city}, checkInAt:r.active.checkInAt, answers:{}, issues:[], notes:"", recovered:true, step:0};
+      S.visit={id:r.active.visitId, kitchen:{c:r.active.kitchen, city:r.active.city}, checkInAt:r.active.checkInAt, answers:{}, issues:[], notes:"", recovered:true, step:0, auditAs:r.active.auditAs||""}; applyQuestions();
     }
     if(!r.active && S.visit) S.visit=null;
     save();
@@ -1235,7 +1235,7 @@ async function finishLogin(auth, r, brand){
       delete S.parked;
       if(S.visit && !(r.active && S.visit.id===r.active.visitId)) await resendIfNeeded(S.visit);   // save answers that may have missed the sheet
       // Signing back in to an open visit keeps the answers already saved on this phone.
-      if(r.active && !(S.visit && S.visit.id===r.active.visitId)){ S.visit={id:r.active.visitId, kitchen:{c:r.active.kitchen, city:r.active.city}, checkInAt:r.active.checkInAt, answers:{}, issues:[], notes:"", recovered:true, step:0}; }
+      if(r.active && !(S.visit && S.visit.id===r.active.visitId)){ S.visit={id:r.active.visitId, kitchen:{c:r.active.kitchen, city:r.active.city}, checkInAt:r.active.checkInAt, answers:{}, issues:[], notes:"", recovered:true, step:0, auditAs:r.active.auditAs||""}; applyQuestions(); }
       if(!r.active) S.visit=null;
     }
     lg=null; st=null; save(); buzz(); page= S.visit? "visit" : "home"; render(); window.scrollTo(0,0);
@@ -2453,6 +2453,9 @@ function renderStart(){
   const w=h("div",{class:"wrap slide"});
   w.append(pageHead("Reporting and Audit", "Pick the kitchen and take a live photo there. The audit starts right after."));
   nzBell(w,"visit",renderStart);
+  if(can("centralChoice")) w.append(h("section",{class:"card"}, h("div",{class:"card-h"}, h("h2",{text:"Audit as"})),
+    h("div",{class:"seg", role:"tablist", style:"grid-template-columns:1fr 1fr"}, ...[["", isLead()? "AM Lead" : "AM"],["Central Auditor","Central Auditor"]].map(([v,l])=>h("button",{role:"tab", "aria-selected":String((st.auditAs||"")===v), onclick:()=>{ st.auditAs=v; renderStart(); }}, l))),
+    h("p",{class:"small muted", style:"margin:8px 0 0", text:"A central audit is tagged in the Audits list, skips the questions not meant for Central Auditors, and is not counted in your AM numbers."})));
 
   // 1. Where
   const cities=[...new Set(KITCHENS.map(k=>k.city))].sort();
@@ -2517,9 +2520,9 @@ async function startVisit(){
   st.working=true; st.msg=null; renderStart();
   let pos=st.pos; if(!pos||Date.now()-pos.at>300000){ const p=await getPos(8000); if(!p.err) pos=p; }
   try{
-    const r=await call("checkIn", S.auth, {kitchen:{c:k.c, city:k.city, lat:k.lat, lng:k.lng}, brand:S.brand||"", lat:pos?pos.lat:null, lng:pos?pos.lng:null, acc:pos?pos.acc:null,
+    const r=await call("checkIn", S.auth, {kitchen:{c:k.c, city:k.city, lat:k.lat, lng:k.lng}, brand:S.brand||"", auditAs:st.auditAs||"", lat:pos?pos.lat:null, lng:pos?pos.lng:null, acc:pos?pos.acc:null,
       photo:{url:st.photo.url, receivedAt:st.photo.receivedAt, takenAt:st.photo.at, gap:st.photo.gap}, device:navigator.userAgent});
-    S.visit={id:r.visitId, kitchen:{c:k.c, city:k.city, lat:k.lat, lng:k.lng}, checkInAt:r.checkInAt, dist:r.dist, flags:r.flags, checkinThumb:st.photo.thumb, answers:{}, issues:[], notes:"", step:0};
+    S.visit={id:r.visitId, kitchen:{c:k.c, city:k.city, lat:k.lat, lng:k.lng}, checkInAt:r.checkInAt, dist:r.dist, flags:r.flags, checkinThumb:st.photo.thumb, answers:{}, issues:[], notes:"", step:0, auditAs:r.auditAs||""}; applyQuestions();   // the questions for this kind of audit
     S.remember=Object.assign({}, S.remember, {city:k.city});
     save(); st=null; buzz();
     page="visit"; render(); window.scrollTo(0,0);
