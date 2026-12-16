@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612161307";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612161352";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -910,7 +910,7 @@ function render(){
   if(isBackend() && ["audits","auditv","scorecard","dashboard"].includes(page)) page="home"; // Backend POCs work on tickets only
   if(role()==="am" && page==="audits") page="history";
   if(page==="dashboard") return isFrontend() || isLead()? renderDashboard() : renderHome();   // AM Lead: their team only
-  if(SC_SOON && ["payscore","payam","mysc","topperf"].includes(page)) page="home";   // Scorecard hidden for now
+  if(scSoon() && ["payscore","payam","mysc","topperf"].includes(page)) page="home";   // Scorecard hidden for now
   if(page==="hub") return isLead()? renderHub() : renderHome();   // AM Lead: Home tile -> yours and your team's
   if(page==="payscore") return isFrontend() && can("scorecard")? renderPayScore() : renderHome();   // Scorecard: Olio++ Frontend POCs only
   if(page==="payam") return isFrontend() && can("scorecard")? renderPayAm() : renderHome();
@@ -1335,6 +1335,9 @@ function homeHero(pills){
     h("div",{class:"hero-pills"}, ...pills.filter(Boolean)));
 }
 // "Scorecard · Coming soon" on every Home (user, 3 Dec 2026). Frontend POCs with Scorecard access keep the real tile.
+/* 16 Dec 2026: the Scorecard is real for Olio++ only; every other brand (and its AMs and Leads) sees "Coming soon". A Frontend POC on All brands keeps the real one. */
+function scLive(){ const b=S&&S.brand; return !b || /^all/i.test(b) || sameBrand(b,"Olio++"); }
+function scSoon(){ return SC_SOON || !scLive(); }
 const SC_SOON=false;   // 9 Dec 2026: shown again (Frontend POCs only, as before) to check the real Nov/Dec numbers. Set true to hide it ("Coming soon") for everyone.
 function soonTile(){
   if(S.brand && sameBrand(S.brand,"Megabite")) return null;   // no Scorecard for Megabite
@@ -1418,7 +1421,7 @@ function renderPocHome(){
     w.append(h("p",{class:"sec-t", text:"What do you want to do?"}), h("div",{class:"tiles grid2"},
       audTile(false),
       ticketTile(),
-      can("scorecard") && !SC_SOON? nzTile(tile("trophy","Scorecard","Cycle results and top performers", ()=>go("payscore"), false, "amber"), "scorecard") : soonTile(),
+      can("scorecard") && !scSoon()? nzTile(tile("trophy","Scorecard","Cycle results and top performers", ()=>go("payscore"), false, "amber"), "scorecard") : soonTile(),
       can("availability")? nzTile(tile("store","Availability", availSummary(), ()=>go("avail"), false, "mint"), "avail") : null,
     manTile(),
       can("mbReports")? nzTile(tile("scorecard","Reports", repSummary(), ()=>go("rep"), false, "violet"),"mbrep") : null));   // one Manpower card (15 Dec 2026): with more than one brand it opens a tile per brand
@@ -1469,8 +1472,8 @@ function renderHome(){
   const ic=installCard(renderHome); if(ic) w.append(ic);
   if(isMbAm()){ if(!av || (!av.loading && !av.data && !av.err)) loadAvail(); if(navigator.onLine) loadEsc(false); }
   if(can("roster")){ if(!ro || (!ro.loading && !ro.data && !ro.err)) loadRoster(); }   // manpower not updated for 3+ days
-  const noSc=(S.brand && sameBrand(S.brand,"Megabite")) || SC_SOON;
-  const scTile=(S.brand && sameBrand(S.brand,"Megabite"))? null : SC_SOON? soonTile() : nzTile(tile("trophy","Scorecard", isLead()? "Your cycle results, your team and the top 3" : "Your cycle results and the top 3", ()=>{ ps.am=null; ps.cyc=null; go("mysc"); }, false, "amber"), "scorecard");   // 10 Dec 2026: AMs see their own December result plus the top 3 (the server blanks other months)
+  const noSc=(S.brand && sameBrand(S.brand,"Megabite"));
+  const scTile=(S.brand && sameBrand(S.brand,"Megabite"))? null : scSoon()? soonTile() : nzTile(tile("trophy","Scorecard", isLead()? "Your cycle results, your team and the top 3" : "Your cycle results and the top 3", ()=>{ ps.am=null; ps.cyc=null; go("mysc"); }, false, "amber"), "scorecard");   // 10 Dec 2026: AMs see their own December result plus the top 3 (the server blanks other months)
   const rosTile=can("roster")? nzTile(tile("team", isLead()? "Manpower · my team" : "Manpower", rosterSummary(), ()=>go("staff"), false, "violet"), "staff") : null;
   const mbTiles=[isMbAm()? nzTile(tile("store","Availability check", av&&av.data? ((av.data.outlets||[]).some(x=>!x.sub)? plural((av.data.outlets||[]).filter(x=>!x.sub).length,"outlet")+" to check" : "All outlets checked") : "Items not live on Swiggy and Zomato", ()=>go("avail"), false, "mint"), "avail") : null, isMbAm()? nzTile(tile("ticket","Escalations and reports", escSummary(), ()=>{ esc.tab="review"; esc.touched=true; go("rep"); }, false, "violet"), "esc") : null];   // 15 Dec 2026: a Megabite AM has the Restaurant Manager tools
   w.append(h("p",{class:"sec-t", text:"What do you want to do?"}));
@@ -1482,7 +1485,7 @@ function renderHome(){
       nzTile(tile("ticket","Tickets","Yours and your team's", open("tickets"), false, "amber"), "issues"),
       tile("scorecard","Audit dashboard","Your visits and average score", ()=>go("scorecard"), false, "mint"),
       rosTile, ...mbTiles,
-      noSc? null : nzTile(tile("trophy","Scorecard","Yours and your team's", open("score"), false, "amber"), "scorecard")));
+      noSc? null : scSoon()? soonTile() : nzTile(tile("trophy","Scorecard","Yours and your team's", open("score"), false, "amber"), "scorecard")));
   } else {
     w.append(h("div",{class:"tiles grid2"},
       S.visit? tile("visit","Continue Reporting and Audit", S.visit.kitchen.c+" · in progress", ()=>go("visit"), true)
