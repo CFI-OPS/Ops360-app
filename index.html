@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612161210";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612161242";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -92,6 +92,10 @@ textarea.field{min-height:84px; resize:vertical}
 .empty{padding:28px 14px; text-align:center; color:var(--ink-2)}
 .pill{display:inline-flex; align-items:center; gap:4px; font-size:12px; font-weight:650; padding:3px 9px; border-radius:999px; background:var(--na-bg); color:var(--ink-2); white-space:nowrap}
 .pill.blue{background:var(--blue-soft); color:var(--blue-deep)}
+.bchips{display:flex; flex-wrap:wrap; gap:6px; margin-top:10px}
+.bchip{border:1.5px solid var(--line,#d6dde0); background:#fff; color:var(--ink-2); border-radius:999px; padding:6px 12px; font-size:13px; font-weight:650}
+.bchip[aria-pressed="true"]{background:var(--mint); border-color:var(--teal-deep); color:var(--teal-deep)}
+.bnote{font-size:12px; font-weight:650; color:#5B3FB0; margin:8px 0 0}
 .pill.violet{background:#EDE7FB; color:#5B3FB0}
 .pill.red{background:var(--fail-bg); color:#9F2A22}
 .pill.green{background:var(--pass-bg); color:#16723E}
@@ -788,7 +792,7 @@ addEventListener("offline", netUI);
 // Recovery: re-send a submitted visit's answers if they never reached the sheet (server checks; never submits an open visit).
 async function resendIfNeeded(v){
   if(!v || v.recovered || !v.answers || !Object.keys(v.answers).length) return;
-  const answers={}; for(const id in v.answers){ const a=v.answers[id]; answers[id]={r:a.r, note:a.note||"", media:(a.media||[]).filter(m=>m.fileId).map(m=>({fileId:m.fileId, kind:m.kind}))}; }
+  const answers={}; for(const id in v.answers){ const a=v.answers[id]; answers[id]={r:a.r, note:a.note||"", brands:a.brands||[], media:(a.media||[]).filter(m=>m.fileId).map(m=>({fileId:m.fileId, kind:m.kind, brands:m.brands||[]}))}; }
   try{
     const r=await call("submitVisit", S.auth, {visitId:v.id, answers, issues:v.issues||[], notes:v.notes||"", lat:null, lng:null, acc:null, clockGap:!!v.clockGap, recoverOnly:true});
     if(r && r.recovered) toast("Your answers for the audit at "+v.kitchen.c+" have now been saved.");
@@ -2675,10 +2679,22 @@ function itemMissing(i,a){
   if(i.type==="yesno"){ if(!(a.note||"").trim()) out.push("Add a note"); return out; }   // Yes or No: note always, photo never required
   const ph=hasProof(i,a);
   if(i.photo && !ph) out.push(i.video? "Photo or video needed" : "Photo needed");
+  if(a.r==="fail" && tagging() && !brandsOf(a).length) out.push("Tag the brand(s)");
   if(a.r==="fail"){ if(!ph && !i.photo) out.push(i.video? "Photo or video of the problem needed" : "Photo of the problem needed"); if(!(a.note||"").trim()) out.push("Note what's wrong"); }
   return out;
 }
 const itemOk=(i,a)=>!itemMissing(i,a).length;
+/* Central audits: every fail is tagged with the brand(s) it is about (kitchens with several brands). Each tagged brand takes the whole fail. */
+function kitchenBrands(){ const v=S&&S.visit; if(!v) return []; const k=(KITCHENS||[]).find(x=>x.c===v.kitchen.c && x.city===v.kitchen.city); return k? k.b : []; }
+function tagging(){ return auditorKind()==="Central Auditor" && kitchenBrands().length>1; }
+function brandsOf(a){ const o=[]; (a.brands||[]).concat(...(a.media||[]).map(m=>m.brands||[])).forEach(b=>{ if(o.indexOf(b)<0) o.push(b); }); return o; }
+let tagOpen=null;   // the photo whose brand chips are open
+function chipRow(sel, onToggle, onAll){
+  const kb=kitchenBrands();
+  return h("div",{class:"bchips", role:"group", "aria-label":"Brands"},
+    h("button",{class:"bchip", "aria-pressed":String(kb.every(b=>sel.indexOf(b)>=0)), onclick:onAll}, "All brands"),
+    ...kb.map(b=>h("button",{class:"bchip", "aria-pressed":String(sel.indexOf(b)>=0), onclick:()=>onToggle(b)}, b)));
+}
 function missing(v){ const out=[]; for(const i of ITEMS) for(const why of itemMissing(i,v.answers[i.id])) out.push([i,why]); return out; }
 function stepIx(v){ return Math.min(Math.max(v.step|0,0), STEPS.length-1); }
 function goStep(n, itemId){
@@ -2758,19 +2774,37 @@ function item(i, n, total){
   const set=r=>{ const c=v.answers[i.id]||{media:[]}; const was=itemOk(i,c); c.r=c.r===r?null:r; c.at=Date.now(); v.answers[i.id]=c; buzz(); save(); refresh(i,was); };
   const opts= yn? [["yes","Yes","alert"],["no","No","minus"]] : [["pass","Pass","check"],["fail","Fail","x"]];   // no N/A: every check is Pass or Fail
   box.append(h("div",{class:"verdict"+(yn?" yn":""), role:"group", "aria-label":"Answer"}, ...opts.map(([k,l,ic])=>h("button",{class:"vbtn", "data-v":k, "aria-pressed":String(a.r===k), onclick:()=>set(k)}, icon(ic), l))));
+  if(a.r==="fail" && tagging()){
+    const kb=kitchenBrands(), c=v.answers[i.id];
+    box.append(h("div",{class:"bnote", text:"Which brand(s) is this about? Each tagged brand takes the whole fail."}),
+      chipRow(c.brands||[], b=>{ const s=(c.brands||[]).slice(), ix=s.indexOf(b); if(ix>=0){ s.splice(ix,1); (c.media||[]).forEach(m=>{ m.brands=(m.brands||[]).filter(x=>x!==b); }); } else s.push(b); c.brands=s; save(); keepScroll(()=>renderAudit()); },
+        ()=>{ const was=kb.every(b=>(c.brands||[]).indexOf(b)>=0); c.brands=was? [] : kb.slice(); if(was) (c.media||[]).forEach(m=>{ m.brands=[]; }); save(); keepScroll(()=>renderAudit()); }));
+  }
   const mr=h("div",{class:"media-row"});
-  for(const m of (a.media||[])) mr.append(thumb(m, ()=>{ a.media=a.media.filter(x=>x!==m); if(!m.fileId) forget(m); save(); refresh(i); }));
+  for(const m of (a.media||[])){
+    const key=m.lid||m.fileId;
+    if(a.r==="fail" && tagging()){
+      const wrap=h("div",{style:"display:flex; flex-direction:column; align-items:flex-start; gap:4px"},
+        thumb(m, ()=>{ a.media=a.media.filter(x=>x!==m); if(!m.fileId) forget(m); save(); refresh(i); }),
+        h("button",{class:"bchip", style:"padding:3px 9px; font-size:12px", onclick:()=>{ tagOpen=(tagOpen===key)? null : key; keepScroll(()=>renderAudit()); }}, (m.brands&&m.brands.length)? m.brands.join(", ") : "Tag brands"));
+      mr.append(wrap);
+    } else mr.append(thumb(m, ()=>{ a.media=a.media.filter(x=>x!==m); if(!m.fileId) forget(m); save(); refresh(i); }));
+  }
   const add=async(f,kind)=>{
     const m=await prepMedia(f,kind,{kitchen:v.kitchen.c, label:i.q.slice(0,48)}); if(!m) return;
     const lid="m"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
     MEM[lid]=m.blob; IDB.put(lid,m.blob).catch(()=>{});
     const c=v.answers[i.id]||{media:[]}; const was=itemOk(i,c);
-    c.media=(c.media||[]).concat([{lid, kind:m.kind, mime:m.mime, at:m.at, thumb:m.thumb, lat:m.lat, lng:m.lng}]);
+    c.media=(c.media||[]).concat([{lid, kind:m.kind, mime:m.mime, at:m.at, thumb:m.thumb, lat:m.lat, lng:m.lng, brands:(c.brands||[]).slice()}]);
     v.answers[i.id]=c; buzz(); save(); pump(); refresh(i,was);
   };
   mr.append(mediaBtn("image",f=>add(f,"image")));
   if(i.video) mr.append(mediaBtn("video",f=>add(f,"video")));
   box.append(mr);
+  if(a.r==="fail" && tagging()){ const om=(a.media||[]).find(m=>(m.lid||m.fileId)===tagOpen);
+    if(om){ const kb=kitchenBrands();
+      box.append(h("div",{class:"bnote", text:"This photo shows:"}), chipRow(om.brands||[], b=>{ const s=(om.brands||[]).slice(), ix=s.indexOf(b); if(ix>=0) s.splice(ix,1); else s.push(b); om.brands=s; save(); keepScroll(()=>renderAudit()); },
+        ()=>{ om.brands=(kb.every(b=>(om.brands||[]).indexOf(b)>=0))? [] : kb.slice(); save(); keepScroll(()=>renderAudit()); })); } }
   if(a.r==="fail"||(yn&&a.r)||a.note) box.append(h("textarea",{class:"field note", placeholder: yn? (a.r==="yes"? "Details: who, what, since when" : "Note (required)") : "What's wrong and what was done about it", "aria-label":"Note",
     oninput:e=>{ const c=v.answers[i.id]||{media:[]}; c.note=e.target.value; v.answers[i.id]=c; saveSoon(); },
     onchange:()=>{ if(itemOk(i,v.answers[i.id])){ const el=$("it-"+i.id); if(el) el.classList.add("done"); advance(i); } }}, a.note||""));
@@ -2795,7 +2829,7 @@ async function checkOut(){
   const v=S.visit; if(missing(v).length||queued().length) return;
   const b=$("coBtn"); b.dataset.busy="1"; b.disabled=true; b.textContent="Checking out…";
   const p=await getPos(8000);
-  const answers={}; for(const id in v.answers){ const a=v.answers[id]; answers[id]={r:a.r, note:a.note||"", media:(a.media||[]).map(m=>({fileId:m.fileId, kind:m.kind}))}; }
+  const answers={}; for(const id in v.answers){ const a=v.answers[id]; answers[id]={r:a.r, note:a.note||"", brands:a.brands||[], media:(a.media||[]).map(m=>({fileId:m.fileId, kind:m.kind, brands:m.brands||[]}))}; }
   try{
     const r=await call("submitVisit", S.auth, {visitId:v.id, answers, issues:v.issues, notes:v.notes, lat:p.err?null:p.lat, lng:p.err?null:p.lng, acc:p.err?null:p.acc, clockGap:!!v.clockGap});
     S.last=Object.assign({kitchen:v.kitchen.c}, r); S.visit=null; save(); buzz(); page="done"; render(); window.scrollTo(0,0);
@@ -2893,6 +2927,7 @@ function renderAuditView(){
       items.forEach(x=>{ const r=RES[x.result]||[x.result||"—",""];
         box.append(h("div",{class:"ans"}, h("div",{class:"ans-top"}, h("span",{text:x.q}), h("span",{class:"pill "+r[1], text:r[0]})),
           x.note? h("p",{class:"small", style:"margin:6px 0 0; white-space:pre-wrap", text:x.note}) : null,
+          x.brands? h("div",{style:"margin:6px 0 0; display:flex; flex-wrap:wrap; gap:6px; align-items:center"}, h("span",{class:"tiny muted", text:"Brand"+(x.brands.indexOf(",")>=0?"s":"")+":"}), ...x.brands.split(", ").map(b=>h("span",{class:"pill violet", text:b}))) : null,
           x.photos.length? photoChips(x.photos) : null,
           (()=>{ const a=aiBy[x.id], e=a&&EV[String(a.ev)]; if(!e) return null;
             return h("div",{style:"margin:6px 0 0"}, h("span",{class:"pill "+e[1], text:"AI: "+e[0]}),
