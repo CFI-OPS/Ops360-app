@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612171349";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612171357";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -652,14 +652,25 @@ const ICONS = {
 function icon(name){ const s=document.createElement("span"); s.className="ico"; s.setAttribute("aria-hidden","true"); s.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+ICONS[name]+'</svg>'; return s; }
 
 /* ---------- helpers ---------- */
+/** Headings in Title Case (17 Dec 2026): every word starts with a capital except small joining words ("and", "of", "to"...), which stay lower unless they open the heading or follow "·" or ":". Words with digits, capitals, or "_" are left alone (BLR_HSR, 7d, RCA). */
+const TC_SMALL=new Set(["a","an","and","as","at","but","by","for","from","in","of","on","or","the","to","vs","via","with","per","than"]);
+function titleCase(s){
+  s=String(s==null?"":s); let first=true;
+  return s.replace(/([^\s·:()\/–—-]+)|([·:(\/–—-])/g,(m,w,sep)=>{
+    if(sep){ if(sep==="·"||sep===":"||sep==="–"||sep==="—") first=true; return m; }
+    const lead=w.match(/^[^A-Za-z]*/)[0], core=w.slice(lead.length), plain=/^[a-z][a-z'’]*[.,!?]?$/.test(core);
+    const out= plain && (first || !TC_SMALL.has(core.replace(/[.,!?]$/,""))) ? lead+core.charAt(0).toUpperCase()+core.slice(1) : w;
+    first=false; return out;
+  });
+}
 function h(tag, attrs, ...kids){
-  const el=document.createElement(tag);
+  const el=document.createElement(tag), isHead= tag==="h1"||tag==="h2"||(attrs&&typeof attrs.class==="string"&&/(^|\s)sec-t(\s|$)/.test(attrs.class));
   if(attrs) for(const k in attrs){ const v=attrs[k];
     if(v===null||v===undefined||v===false) continue;
-    if(k==="class") el.className=v; else if(k==="text") el.textContent=v;
+    if(k==="class") el.className=v; else if(k==="text") el.textContent= isHead? titleCase(v) : v;
     else if(k.startsWith("on")) el.addEventListener(k.slice(2), v);
     else el.setAttribute(k, v===true?"":v); }
-  for(const c of kids.flat()){ if(c===null||c===undefined||c===false) continue; el.append(c instanceof Node? c : document.createTextNode(String(c))); }
+  for(const c of kids.flat()){ if(c===null||c===undefined||c===false) continue; el.append(c instanceof Node? c : document.createTextNode(isHead? titleCase(c) : String(c))); }
   return el;
 }
 const $=id=>document.getElementById(id);
@@ -3583,7 +3594,7 @@ function renderMbr(){
   // Figure cards: the coloured edge shows the target (green on target, amber near, red off). Merged view: three groups, tap a card to open its chart in place.
   if(merged && tab==="overview"){
     w.append(h("p",{class:"sechint", text:"Tap a card to see its chart."}));
-    [["Kitchen and delivery",["kpt","readyMark","foodWait","reach","ride","o2d","late","cost"]],["Sales",["orders","sales","aov","disc","cancel"]]].forEach(([gl,keys])=>{   // one group, in the order an order travels: kitchen, rider wait, ride, then the totals
+    [["Kitchen and delivery",["kpt","foodWait","ride","o2d","late","cost"]],["Sales",["orders","sales","aov","disc","cancel"]]].forEach(([gl,keys])=>{   // one group, in the order an order travels: kitchen, rider wait, ride, then the totals
       const gm=keys.map(k=>Mall.find(m=>m.k===k)).filter(Boolean); if(!gm.length) return;
       w.append(h("p",{class:"sec-t", text:gl}), h("div",{class:"kgrid"}, ...gm.map(m=>{
         const dl=mbrDelta(m, P.cur[m.k], P.prev[m.k]), st=tstat(m,P.cur[m.k]), pv=mbrParts(m,P.cur[m.k]);
