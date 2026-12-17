@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612171743";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612171749";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -4019,14 +4019,18 @@ function renderAvRep(){
     h("div",{class:"mleg"}, h("span",null,h("i",{style:"background:#2F6FDE"}),"Under 20%"), h("span",null,h("i",{style:"background:#E8A33D"}),"20%+ off"), h("span",null,h("i",{style:"background:#D93B30"}),"35%+ off")),
     h("div",{class:"chips scroll", style:"margin-top:10px"}, ...d.dow.filter(x=>x.off!=null).map(x=>h("span",{class:"chip", text:x.d+" "+Math.round(x.off)+"% off"})))));
   const itemsSec=()=>h("section",{class:"card"}, h("div",{class:"card-h"}, h("h2",{text:"Items off now"})),
-    d.tracked? h("p",{class:"tiny muted", style:"margin:-6px 0 8px", text:"\"Off since\" comes from UrbanPiper's switch log (last 10 days, via the MIS sheet). \"Off in\" uses Ops360's own history, kept since "+fmtDT(d.tracked.from)+" ("+d.tracked.runs+" reports so far) for comparing over time."})
+    d.tracked? h("p",{class:"tiny muted", style:"margin:-6px 0 8px", text:"How long each item has been off, from UrbanPiper's switch log. The log keeps 10 days, so \"9 d+\" means off since before the log starts."})
       : h("p",{class:"tiny muted", style:"margin:-6px 0 8px", text:"Item history starts with the next report; until then only the current list shows."}),
     d.items.length && d.tracked? h("div",{class:"mleg", style:"margin:0 0 6px"}, h("span",null,h("i",{style:"background:#1F9D55"}),"Off under 3 hours"), h("span",null,h("i",{style:"background:#E8A33D"}),"3 to 12 hours"), h("span",null,h("i",{style:"background:#D93B30"}),"Over 12 hours")) : null,
-    ...(d.items.length? d.items.map(i=>{
+    ...(d.items.length? (()=>{ const g={}; d.items.forEach(i=>(g[i.store||"Other"]=g[i.store||"Other"]||[]).push(i)); return Object.keys(g).sort(); })().flatMap(k=>{ const list=d.items.filter(i=>(i.store||"Other")===k), red=list.filter(i=>i.sinceStart || (i.since && Date.now()-i.since>=432e5)).length;   // 17 Dec 2026: one block per kitchen
+      return [h("div",{style:"display:flex; align-items:baseline; gap:8px; margin:14px 0 6px; padding-bottom:6px; border-bottom:1px solid var(--line)"}, h("b",{style:"font-size:15px", text:k}), h("span",{class:"tiny muted", text:plural(list.length,"item")+" off"+(red? " · "+red+" over 12 hours" : "")})),
+      ...list.map(i=>{
       const age= i.since? Date.now()-i.since : null, hrs= age==null? null : age/36e5, long= i.sinceStart || (hrs!=null && hrs>=12), col= age==null? "#B8C2CF" : long? "#D93B30" : hrs>=3? "#E8A33D" : "#1F9D55";
-      const dur= age==null? "" : hrs<1? "under 1 hour" : hrs<24? Math.floor(hrs)+" hr" : Math.floor(hrs/24)+" d "+Math.floor(hrs%24)+" hr";
-      return h("div",{class:"mini", style:"border-left:4px solid "+col+"; padding-left:10px"}, h("b",{text:i.item}),
-        h("span",{text:[i.brand, i.category, i.store].filter(Boolean).join(" · ")+(i.since? " · off "+(i.sinceStart? "for at least "+(()=>{ const from=i.before||d.tracked.from, hh=(Date.now()-from)/36e5; return hh<24? Math.floor(hh)+" hr" : Math.floor(hh/24)+" d "+Math.floor(hh%24)+" hr"; })()+(i.before? " (UrbanPiper's log only goes back to "+fmtDT(i.before)+")" : " (we only started tracking on "+fmtDT(d.tracked.from)+")") : "for "+dur+", since "+fmtDT(i.since))+(i.offPct!=null? " · off in "+i.offPct+"% of reports" : "") : "")})); }) : [h("p",{class:"muted", style:"margin:0", text:"Everything is live."})]),
+      const short= age==null? "—" : hrs<1? "<1 hr" : hrs<24? Math.floor(hrs)+" hr" : Math.floor(hrs/24)+" d"+(i.sinceStart? "+" : " "+Math.floor(hrs%24)+" hr");   // "+" = off since before the log starts
+      const tint= age==null? "#EEF1F4;color:#5B6573" : long? "#FDECEA;color:#9F2A22" : hrs>=3? "#FFF4DE;color:#8A5A00" : "#E6F5EC;color:#16723E";
+      return h("div",{style:"display:flex; align-items:center; gap:10px; padding:8px 0 8px 10px; border-left:4px solid "+col+"; border-bottom:1px solid var(--line)", title: i.since? (i.sinceStart? "Off since before "+fmtDT(i.before||d.tracked.from) : "Off since "+fmtDT(i.since)) : ""},
+        h("div",{style:"flex:1; min-width:0"}, h("b",{style:"display:block; font-size:14px", text:i.item}), h("span",{class:"tiny muted", text:[i.brand, i.category].filter(Boolean).join(" · ")+(i.since && !i.sinceStart? " · since "+fmtDT(i.since) : "")})),
+        h("span",{style:"flex:none; font-size:13px; font-weight:700; padding:4px 10px; border-radius:999px; background:"+tint, text:short})); })]; }) : [h("p",{class:"muted", style:"margin:0", text:"Everything is live."})]),
     d.backHours && d.backHours.length? h("p",{class:"tiny muted", style:"margin:10px 0 0", text:"Items came back live most around "+d.backHours.slice().sort((a,b)=>b.n-a.n).slice(0,3).map(x=>avrHr(x.h)+" ("+x.n+")").join(", ")+"."}) : null);
   if(avr.per==="off"){ while(w.lastChild!==segEl) w.removeChild(w.lastChild); w.append(itemsSec()); }   // the Items off tab shows only the live list
   w.append(h("p",{class:"tiny muted", style:"margin:14px 4px 24px", text:"Trends come from the availability sheet's own history (every report since "+since+"). Item-level history is saved by Ops360 from each new report. Tapping \"Live now\" in a check changes nothing in UrbanPiper."}));
