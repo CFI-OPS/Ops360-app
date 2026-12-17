@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612171336";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612171338";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -3576,8 +3576,8 @@ function renderMbr(){
   // Figure cards: the coloured edge shows the target (green on target, amber near, red off). Merged view: three groups, tap a card to open its chart in place.
   if(merged && tab==="overview"){
     w.append(h("p",{class:"sechint", text:"Tap a card to see its chart."}));
-    [["Kitchen",["kpt","readyMark","foodWait"]],["Delivery",["o2d","late","reach","ride","cost"]],["Sales",["orders","sales","aov","disc","cancel"]]].forEach(([gl,keys])=>{
-      const gm=Mall.filter(m=>keys.indexOf(m.k)>=0); if(!gm.length) return;
+    [["Kitchen and delivery",["kpt","readyMark","foodWait","reach","ride","o2d","late","cost"]],["Sales",["orders","sales","aov","disc","cancel"]]].forEach(([gl,keys])=>{   // one group, in the order an order travels: kitchen, rider wait, ride, then the totals
+      const gm=keys.map(k=>Mall.find(m=>m.k===k)).filter(Boolean); if(!gm.length) return;
       w.append(h("p",{class:"sec-t", text:gl}), h("div",{class:"kgrid"}, ...gm.map(m=>{
         const dl=mbrDelta(m, P.cur[m.k], P.prev[m.k]), st=tstat(m,P.cur[m.k]), pv=mbrParts(m,P.cur[m.k]);
         return h("button",{class:"kpi"+(st? " st-"+st.slice(2) : "")+(mbr.open===m.k?" on":""), onclick:()=>{ mbr.open= mbr.open===m.k? "" : m.k; mbr.metric=m.k; keepScroll(renderMbr); }},
