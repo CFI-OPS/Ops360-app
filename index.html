@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612171723";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612171727";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -472,7 +472,7 @@ table{display:block; max-width:100%; overflow-x:auto}
 /* Audits section redesign (17 Dec 2026) */
 .pchips{display:flex; gap:6px; margin-top:12px; overflow-x:auto; scrollbar-width:none; padding-bottom:2px}
 .pchips::-webkit-scrollbar{display:none}
-.pchips .bchip{flex:0 0 auto; white-space:nowrap; margin:0}
+.pchips .bchip{flex:0 0 auto; white-space:nowrap; margin:0; min-height:40px; padding:8px 14px}
 .bchip .cnt{color:var(--ink-3); margin-left:5px; font-weight:700}
 .bchip[aria-pressed="true"] .cnt{color:var(--teal-deep)}
 .dperiod{margin:8px 4px 0}
@@ -503,9 +503,9 @@ button.ktile{cursor:pointer}
 .amline-n{min-width:0} .amline-n b{display:block; font-size:14px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis} .amline-n small{font-size:12px}
 .adots{display:inline-flex; gap:3px; align-items:center}
 .adots i{width:9px; height:9px; border-radius:50%; background:var(--line)} .adots i.on{background:#14A085} .adots i.lo{background:#E8A33D}
-.adots em{font-style:normal; font-size:11px; font-weight:800; color:var(--teal-deep); margin-left:2px}
+.adots em{font-style:normal; font-size:12px; font-weight:800; color:var(--teal-deep); margin-left:2px}
 .adots.meter{width:84px}
-.linkbtn{border:0; background:none; color:var(--teal-deep); font-weight:700; font-size:13.5px; padding:10px 0 2px; cursor:pointer}
+.linkbtn{border:0; background:none; color:var(--teal-deep); font-weight:700; font-size:13.5px; padding:10px 0 2px; min-height:40px; cursor:pointer}
 .duo{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin:12px 0}
 .duo .card{margin:0; padding:12px 12px 10px; min-width:0}
 .duo-h{font-size:13.5px; margin:0 0 10px}
@@ -514,14 +514,14 @@ button.ktile{cursor:pointer}
 .tbars{display:flex; gap:8px; height:100px; align-items:flex-end}
 .tbar{flex:1; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; height:100%; gap:3px; min-width:0}
 .tbar i{display:block; width:100%; border-radius:6px 6px 2px 2px}
-.tbar-v{font-size:11.5px; font-weight:700; color:var(--ink-2)} .tbar.cur .tbar-v{color:var(--ink)}
-.tbar-l{font-size:11px; color:var(--ink-3)}
+.tbar-v{font-size:12px; font-weight:700; color:var(--ink-2)} .tbar.cur .tbar-v{color:var(--ink)}
+.tbar-l{font-size:12px; color:var(--ink-3)}
 .amsum{display:flex; align-items:center; justify-content:space-between; gap:8px; margin:14px 4px 0} .amsum b{font-size:22px; font-weight:800}
 .dayh{margin:16px 4px 2px; font-size:12.5px; font-weight:750; color:var(--ink-2)}
 .acard{display:grid; grid-template-columns:46px minmax(0,1fr) 16px; gap:12px; align-items:center}
 .aring{width:46px; height:46px; border-radius:50%; display:grid; place-items:center}
 .aring b{width:36px; height:36px; border-radius:50%; background:#fff; display:grid; place-items:center; font-size:12.5px; font-weight:800}
-.aring.none{background:var(--soft); font-size:11px; font-weight:750; color:var(--ink-2)}
+.aring.none{background:var(--soft); font-size:12px; font-weight:750; color:var(--ink-2)}
 .acard-b{min-width:0; display:flex; flex-direction:column; gap:2px}
 .acard-k{white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
 .acard-s{font-size:12.5px; color:var(--ink-2)}
