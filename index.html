@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612171519";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612171611";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -3616,7 +3616,7 @@ function renderMbr(){
   $("app").replaceChildren(w);
 }
 /* ---------- Availability report (8 Dec 2026, Availability.gs availReport): trends and patterns from the sheet's report history ---------- */
-let avr={data:null, loading:false, err:null, at:0, errAt:0, per:"week", open:"", bar:{}};
+let avr={data:null, loading:false, err:null, at:0, errAt:0, per:"off", open:"", bar:{}};
 function loadAvr(force){
   if(avr.loading) return;
   if(!force && avr.data && Date.now()-avr.at<600000) return;
@@ -3652,8 +3652,9 @@ function renderAvRep(){
   const per=d.periods[avr.per]||d.periods.week, pc=per.cur, pp=per.prev;
   const subP=h("p",{class:"tiny muted", style:"margin:8px 2px 0", text:"Items not live on Swiggy and Zomato · report of "+(d.reportLabel||"—")+" · history since "+since});
   w.append(subP);
-  w.append(h("div",{class:"seg", role:"tablist", style:"margin-top:12px"}, ...[["day","Yesterday"],["week","7 days"],["month","Month"]].map(([k,l])=>
-    h("button",{role:"tab", "aria-selected":String(avr.per===k), onclick:()=>{ avr.per=k; keepScroll(renderAvRep); }}, l))));
+  const segEl=h("div",{class:"seg", role:"tablist", style:"margin-top:12px"}, ...[["off","Items off"],["day","Yesterday"],["week","7 days"],["month","Month"]].map(([k,l])=>
+    h("button",{role:"tab", "aria-selected":String(avr.per===k), onclick:()=>{ avr.per=k; keepScroll(renderAvRep); }}, l)));
+  w.append(segEl);   // 17 Dec 2026: "Items off" is its own tab (the live list); the other tabs are the period comparisons
   const fd=x=>new Date(x+"T12:00:00").toLocaleDateString("en-IN",{day:"numeric",month:"short"}), span= per.from===per.to? new Date(per.from+"T12:00:00").toLocaleDateString("en-IN",{weekday:"short",day:"numeric",month:"short"}) : fd(per.from)+" – "+fd(per.to);
   w.append(h("p",{class:"tiny muted", style:"margin:10px 2px 0", text:per.label+" · "+span+" · arrows "+per.vs}));
   // Figure cards, the same look as Kitchen Insights: tap one to open its chart.
@@ -3686,7 +3687,7 @@ function renderAvRep(){
     h("div",{class:"mchart"}, avrHours(d.hours)),
     h("div",{class:"mleg"}, h("span",null,h("i",{style:"background:#2F6FDE"}),"Under 20%"), h("span",null,h("i",{style:"background:#E8A33D"}),"20%+ off"), h("span",null,h("i",{style:"background:#D93B30"}),"35%+ off")),
     h("div",{class:"chips scroll", style:"margin-top:10px"}, ...d.dow.filter(x=>x.off!=null).map(x=>h("span",{class:"chip", text:x.d+" "+Math.round(x.off)+"% off"})))));
-  w.insertBefore(h("section",{class:"card"}, h("div",{class:"card-h"}, h("h2",{text:"Items off now"})),
+  const itemsSec=()=>h("section",{class:"card"}, h("div",{class:"card-h"}, h("h2",{text:"Items off now"})),
     d.tracked? h("p",{class:"tiny muted", style:"margin:-6px 0 8px", text:"Item history started "+fmtDT(d.tracked.from)+" ("+d.tracked.runs+" reports so far), so \"off since\" and \"off in\" fill in as it builds."})
       : h("p",{class:"tiny muted", style:"margin:-6px 0 8px", text:"Item history starts with the next report; until then only the current list shows."}),
     d.items.length && d.tracked? h("div",{class:"mleg", style:"margin:0 0 6px"}, h("span",null,h("i",{style:"background:#1F9D55"}),"Off under 3 hours"), h("span",null,h("i",{style:"background:#E8A33D"}),"3 to 12 hours"), h("span",null,h("i",{style:"background:#D93B30"}),"Over 12 hours")) : null,
@@ -3694,8 +3695,9 @@ function renderAvRep(){
       const age= i.since? Date.now()-i.since : null, hrs= age==null? null : age/36e5, long= i.sinceStart || (hrs!=null && hrs>=12), col= age==null? "#B8C2CF" : long? "#D93B30" : hrs>=3? "#E8A33D" : "#1F9D55";
       const dur= age==null? "" : hrs<1? "under 1 hour" : hrs<24? Math.floor(hrs)+" hr" : Math.floor(hrs/24)+" d "+Math.floor(hrs%24)+" hr";
       return h("div",{class:"mini", style:"border-left:4px solid "+col+"; padding-left:10px"}, h("b",{text:i.item}),
-        h("span",{text:[i.brand, i.category, i.store].filter(Boolean).join(" · ")+(i.since? " · off "+(i.sinceStart? "since before "+fmtDT(d.tracked.from) : "for "+dur+", since "+fmtDT(i.since))+(i.offPct!=null? " · off in "+i.offPct+"% of reports" : "") : "")})); }) : [h("p",{class:"muted", style:"margin:0", text:"Everything is live."})]),
-    d.backHours && d.backHours.length? h("p",{class:"tiny muted", style:"margin:10px 0 0", text:"Items came back live most around "+d.backHours.slice().sort((a,b)=>b.n-a.n).slice(0,3).map(x=>avrHr(x.h)+" ("+x.n+")").join(", ")+"."}) : null), subP.nextSibling);   // 17 Dec 2026: the live list sits at the top, right under the subtitle
+        h("span",{text:[i.brand, i.category, i.store].filter(Boolean).join(" · ")+(i.since? " · off "+(i.sinceStart? "for at least "+(()=>{ const hh=(Date.now()-d.tracked.from)/36e5; return hh<24? Math.floor(hh)+" hr" : Math.floor(hh/24)+" d "+Math.floor(hh%24)+" hr"; })()+" (we only started tracking on "+fmtDT(d.tracked.from)+")" : "for "+dur+", since "+fmtDT(i.since))+(i.offPct!=null? " · off in "+i.offPct+"% of reports" : "") : "")})); }) : [h("p",{class:"muted", style:"margin:0", text:"Everything is live."})]),
+    d.backHours && d.backHours.length? h("p",{class:"tiny muted", style:"margin:10px 0 0", text:"Items came back live most around "+d.backHours.slice().sort((a,b)=>b.n-a.n).slice(0,3).map(x=>avrHr(x.h)+" ("+x.n+")").join(", ")+"."}) : null);
+  if(avr.per==="off"){ while(w.lastChild!==segEl) w.removeChild(w.lastChild); w.append(itemsSec()); }   // the Items off tab shows only the live list
   w.append(h("p",{class:"tiny muted", style:"margin:14px 4px 24px", text:"Trends come from the availability sheet's own history (every report since "+since+"). Item-level history is saved by Ops360 from each new report. Tapping \"Live now\" in a check changes nothing in UrbanPiper."}));
   $("app").replaceChildren(w);
 }
