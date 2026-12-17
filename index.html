@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612171658";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612171713";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -564,7 +564,7 @@ button,.tile,.sum,.chip,.tab{touch-action:manipulation; -webkit-tap-highlight-co
 .ktab{width:100%; border-collapse:collapse; font-size:13px; margin-top:6px} .ktab th{font-size:11px; color:var(--ink-2); font-weight:600; text-align:left; padding:6px 4px} .ktab td{padding:7px 4px; border-top:1px solid var(--line); font-variant-numeric:tabular-nums}
 /* Scorecard redesign (17 Dec 2026) */
 .schero-amt{font-size:32px; font-weight:800; letter-spacing:-.02em; margin:2px 0 2px; font-variant-numeric:tabular-nums}
-.scstrip{display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-top:8px}
+.scstrip{display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-top:8px} .scstrip.four{grid-template-columns:repeat(4,1fr); gap:4px}
 .scseg{border:0; background:none; padding:6px 6px 4px; text-align:left; color:var(--ink); border-radius:10px; font:inherit; cursor:pointer}
 .scseg b{display:block; font-size:12px; margin-top:6px; font-variant-numeric:tabular-nums; white-space:nowrap} .scseg small{display:block; font-size:11px; color:var(--ink-2)}
 .scseg-bar{display:block; height:8px; border-radius:4px; background:var(--na-bg); overflow:hidden} .scseg-bar i{display:block; height:100%; border-radius:4px}
@@ -587,6 +587,15 @@ button,.tile,.sum,.chip,.tab{touch-action:manipulation; -webkit-tap-highlight-co
 .skel{height:14px; border-radius:7px; background:linear-gradient(90deg,var(--na-bg),var(--line),var(--na-bg)); background-size:200% 100%; animation:skel 1.2s linear infinite; margin:10px 0 0}
 @keyframes skel{from{background-position:200% 0} to{background-position:-200% 0}}
 @media (prefers-reduced-motion:reduce){ .skel{animation:none} }
+/* AM list: words + ₹ bar (17 Dec 2026) */
+.sclist{display:flex; flex-direction:column}
+.scrow{display:block; width:100%; text-align:left; border:0; border-top:1px solid var(--line); background:none; padding:11px 4px 12px; color:var(--ink); font:inherit; cursor:pointer}
+.scrow:first-child{border-top:0} .scrow:hover,.scrow:focus-visible{background:var(--na-bg)} .scrow.me{background:var(--blue-soft); border-radius:10px}
+.scrow-t{display:flex; justify-content:space-between; align-items:flex-start; gap:10px} .scrow-t b{font-size:14px} .scrow-t small{display:block; font-size:12px; color:var(--ink-2); margin-top:1px}
+.scrow-amt{font-size:15px; white-space:nowrap; font-variant-numeric:tabular-nums}
+.scchips{display:flex; flex-wrap:wrap; gap:4px; margin-top:6px}
+.scchip{font-size:11px; font-weight:600; padding:2px 8px; border-radius:999px} .scchip.bad{background:#FDE7E5; color:#9F2A22} .scchip.good{background:var(--pass-bg); color:#16723E} .scchip.none{background:var(--na-bg); color:var(--ink-2)}
+.scamt-bar{display:block; position:relative; height:6px; border-radius:3px; background:var(--na-bg); margin-top:8px} .scamt-bar i{position:absolute; top:0; bottom:0; border-radius:3px} .scamt-bar .mid{position:absolute; left:50%; top:-2px; width:1px; height:10px; background:var(--ink-2)}
 </style>
 </head>
 <body>
@@ -1978,7 +1987,7 @@ const scFmt=(k,v)=> v==null||v===""||isNaN(v)? "—" : k==="kpt"||k==="mp"? (+v)
 /** Each KPI's share of a cycle's ₹: weight × average impact, scaled so the parts add up to the cycle's result (after the cap and outlet factor). */
 function scKpiRs(d, a, ci){
   const c=a.cycles[ci], out={}; if(!c || c.assumed || !c.avg) return out;
-  const ks=scKpis(d), raw=ks.reduce((s,k)=>s+(d.weights[k.id]||0)*(isNaN(+c.avg[k.id])? 0 : +c.avg[k.id]),0), scale= raw? (c.impact||0)/raw : 1;
+  const ks=scKpis(d), raw=ks.reduce((s,k)=>s+(d.weights[k.id]||0)*(isNaN(+c.avg[k.id])? 0 : +c.avg[k.id]),0), q= raw? (c.impact||0)/raw : 1, scale= q>0 && q<=1.6? q : 1;   // cap and outlet factor keep q in (0, 1.5]; anything else: unscaled
   ks.forEach(k=>{ const v=c.avg[k.id]; out[k.id]= v===""||v==null||isNaN(+v)? null : a.ctc/3*(d.weights[k.id]||0)*(+v)*scale; });
   return out;
 }
@@ -1991,37 +2000,57 @@ function scKpiRow(d, a, ci, k){
   const act=mean("value"), tgt=mean("target");
   return {av, act, tgt, txt: act==null? "—" : scFmt(k.id,act)+(tgt!=null? " / "+scFmt(k.id,tgt) : "")+unit};
 }
-function scKpiEl(d, a, ci, k, rs){
+function scKpiEl(d, a, ci, k, rs, scope){
   const r=scKpiRow(d,a,ci,k), st=scSt(r.av), low=k.id==="kpt";
   const ach= r.act==null||!r.tgt? null : low? (r.act? r.tgt/r.act : null) : r.act/r.tgt;
   return h("div",{class:"sck"},
     h("div",{class:"sck-h"}, h("span",null, SC_KPI_NAME[k.id], low? h("small",{text:" · lower is better"}) : null),
       h("span",null, h("b",{text:r.txt}), st? h("span",{class:"scst "+(st==="r"?"sc-r":"sc-g"), text:SC_ST[st]}) : null)),
     h("div",{class:"scbar", role:"img", "aria-label":SC_KPI_NAME[k.id]+": "+r.txt+(st? ", "+SC_ST[st] : "")}, h("i",{class:"s-"+(st||"n"), style:"width:"+(ach==null? 0 : Math.round(Math.min(ach,1.2)/1.2*100))+"%"}), h("b")),
-    rs!=null && Math.abs(rs)>=1? h("small",{class:rs>=0?"sc-g":"sc-r", text:(rs>=0? "Adds about " : "Costs about ")+inr(Math.abs(rs))+" this cycle"}) : null);
+    rs!=null && Math.abs(rs)>=1? h("small",{class:rs>=0?"sc-g":"sc-r", text:(rs>=0? "Adds about " : "Costs about ")+inr(Math.abs(rs))+" "+(scope||"this cycle")}) : null);
 }
 /** The one thing to fix: the KPI costing most this cycle, and where. */
-function scLever(d, a, ci){
-  const rs=scKpiRs(d,a,ci), ks=scKpis(d).filter(k=>rs[k.id]!=null);
+function scLever(d, a, ci, rs, scope){
+  const ks=scKpis(d).filter(k=>rs[k.id]!=null);
   if(!ks.length) return null;
   const k=ks.slice().sort((x,y)=>rs[x.id]-rs[y.id])[0];
-  if(rs[k.id]>-1) return h("div",{class:"lever good"}, h("b",{text:"Every KPI is at or above target"}), (cycChange(a,a.cycles[ci])>=0? "This cycle adds "+inr(cycChange(a,a.cycles[ci])) : "This cycle is at "+dInr(cycChange(a,a.cycles[ci])))+" so far. Keep it there.");
+  if(rs[k.id]>-1) return h("div",{class:"lever good"}, h("b",{text:"Every KPI is at or above target"}), "That holds "+scope+". Keep it there.");
   let tip="";
   if(k.id==="aud"){ const au=a.cycles[ci].audits; if(au) tip=au.done+" of "+au.target+" audits done. Each audit you add helps."; }
   else {
     const o=a.outlets.filter(o=>{ const x=o.cycles[ci]; return x && x.impact[k.id]!=="" && x.impact[k.id]!=null; }).sort((p,q)=>p.cycles[ci].impact[k.id]-q.cycles[ci].impact[k.id])[0];
     if(o){ const x=o.cycles[ci]; tip=o.kid+" is furthest off: "+scFmt(k.id,x.value[k.id])+" against a target of "+scFmt(k.id,x.target[k.id])+(k.id==="kpt"? " min (lower is better)." : "."); }
   }
-  return h("div",{class:"lever"}, h("b",{text:"Biggest lever: "+SC_KPI_NAME[k.id]}), "Costing about "+inr(Math.abs(rs[k.id]))+" this cycle. "+tip);
+  return h("div",{class:"lever"}, h("b",{text:"Biggest lever: "+SC_KPI_NAME[k.id]}), "Costing about "+inr(Math.abs(rs[k.id]))+" "+scope+". "+tip);
 }
+/* The month so far (17 Dec 2026, user: "it should be so far, not this cycle"): every KPI averaged over the cycles that have data,
+   so a cycle that has just started (no KPT or staff yet) doesn't turn the dots grey. Same shape as one AM, with one cycle. */
+const scSfMemo=new WeakMap();
+function scSoFar(d, a){
+  if(scSfMemo.has(a)) return scSfMemo.get(a);
+  const idx=a.cycles.map((c,i)=>c.assumed? -1 : i).filter(i=>i>=0), ks=d.kpis.concat(d.amKpis||[]).map(k=>k.id);
+  const num=v=> v!==""&&v!=null&&!isNaN(+v);
+  const mean=arr=>{ const v=arr.filter(num).map(Number); return v.length? v.reduce((s,x)=>s+x,0)/v.length : ""; };
+  const avg={}; ks.forEach(k=>{ avg[k]=mean(idx.map(i=>a.cycles[i].avg? a.cycles[i].avg[k] : "")); });
+  let au=null; idx.forEach(i=>{ const x=a.cycles[i].audits; if(x){ au=au||{done:0, target:0}; au.done+=+x.done||0; au.target+=+x.target||0; } });
+  const outlets=a.outlets.map(o=>{ const cs=idx.map(i=>o.cycles[i]).filter(Boolean); if(!cs.length) return {kid:o.kid, city:o.city, cycles:[null]};
+    const f=key=>{ const r={}; ks.forEach(k=>{ r[k]=mean(cs.map(x=>x[key]? x[key][k] : "")); }); return r; };
+    return {kid:o.kid, city:o.city, cycles:[{value:f("value"), target:f("target"), impact:f("impact"), total:mean(cs.map(x=>x.total))||0, ratingDay:cs[cs.length-1].ratingDay}]}; });
+  const v={name:a.name, payName:a.payName, cities:a.cities, ctc:a.ctc, cycles:[{assumed:!idx.length, avg:avg, audits:au, status:"sf"}], outlets:outlets, closed:a.closed};
+  scSfMemo.set(a, v); return v;
+}
+/** Each KPI's ₹ for the month so far: the sum over the cycles with data. */
+function scSoFarRs(d, a){ const out={}; a.cycles.forEach((c,i)=>{ const r=scKpiRs(d,a,i); Object.keys(r).forEach(k=>{ if(r[k]!=null) out[k]=(out[k]||0)+r[k]; }); }); return out; }
 /** The three cycles as a strip: each fills as it runs, green or red by its ₹, tap one to see it. */
-function scStrip(d, a, ci, onpick){
-  const fe=isFrontend();
-  return h("div",{class:"scstrip"}, ...d.cycles.map((cd,i)=>{
+function scStrip(d, a, sel, onpick){
+  const fe=isFrontend(), head= fe? a.projected-a.ctc : soFar(a);
+  const month=h("button",{class:"scseg"+(sel==="sf"?" on":""), "aria-pressed":String(sel==="sf"), onclick:()=>onpick("sf")},
+    h("span",{class:"scseg-bar"}, h("i",{class:head>=0? "s-g" : "s-r", style:"width:100%"})), h("b",{text:"Month"}), h("small",{text:fe? "projected" : "so far"}));
+  return h("div",{class:"scstrip four"}, month, ...d.cycles.map((cd,i)=>{
     const x=a.cycles[i], amt=cycChange(a,x);
     const word= x.assumed? (fe? "assumed" : cd.status==="next"? "not started" : "no data yet") : cd.status==="final"? "final" : cd.status==="live"? "so far" : cd.status==="complete"? "complete" : "waiting for data";
     let fill=100; if(cd.status==="live") fill=Math.max(8, Math.min(100, Math.round(100*(Math.floor((Date.now()-cd.start)/86400000)+1)/(Math.round((cd.end-cd.start)/86400000)+1))));
-    return h("button",{class:"scseg"+(ci===i?" on":""), "aria-pressed":String(ci===i), disabled:(x.assumed && !fe)||null, onclick:()=>onpick(i)},
+    return h("button",{class:"scseg"+(sel===i?" on":""), "aria-pressed":String(sel===i), disabled:(x.assumed && !fe)||null, onclick:()=>onpick(i)},
       h("span",{class:"scseg-bar"}, h("i",{class:x.assumed? "" : amt>=0? "s-g" : "s-r", style:"width:"+(x.assumed? 0 : fill)+"%"})),
       h("b",{text:"C"+cd.n+" "+(x.assumed&&!fe? "—" : dInr(amt))}), h("small",{text:word}));
   }));
@@ -2031,40 +2060,58 @@ function scCycNote(d){
   const c=(d.cycles||[]).find(x=>x.status==="live"); if(!c) return "";
   return "C"+c.n+" · day "+Math.max(1, Math.floor((Date.now()-c.start)/86400000)+1)+" of "+(Math.round((c.end-c.start)/86400000)+1);
 }
-/** Team grid (Leads and Frontend POCs): one row per AM, one dot per KPI (latest cycle with data), and the ₹. */
+/* AM list (17 Dec 2026, user chose "words + bar"): each AM says in words which KPIs are below target (month so far),
+   with a ₹ bar: right of the middle line for +, left for −, longest = the biggest amount in the list. No legend needed. */
 function scGrid(d, list, meName, onOpen){
-  const ks=scKpis(d), fe=isFrontend();
-  const t=h("table",{class:"scgrid"}, h("tr",null, h("th",{text:"AM"}), ...ks.map(k=>h("th",{text:SC_KPI_SHORT[k.id]})), h("th",{class:"r", text:fe? "Month" : "So far"})));
+  const ks=scKpis(d), fe=isFrontend(), amtOf=a=> fe? a.projected-a.ctc : soFar(a);
+  const max=Math.max(1, ...list.map(a=>Math.abs(amtOf(a))));
+  const box=h("div",{class:"sclist"});
   list.forEach(a=>{
-    const c=a.cycles[scLastCyc(a)], amt= fe? a.projected-a.ctc : soFar(a);
-    t.append(h("tr",{class:"scgrid-r"+(a.payName===meName? " me" : ""), tabindex:"0", role:"button", onclick:()=>onOpen(a), onkeydown:e=>{ if(e.key==="Enter"||e.key===" "){ e.preventDefault(); onOpen(a); } }},
-      h("td",null, h("b",{text:a.payName===meName? "You" : a.name}), h("small",{text:a.cities})),
-      ...ks.map(k=>{ const st=scSt(c.assumed||!c.avg? "" : c.avg[k.id]); return h("td",{class:"c"}, h("i",{class:"scdot s-"+(st||"n"), title:st? SC_ST[st] : "No data", "aria-label":SC_KPI_SHORT[k.id]+": "+(st? SC_ST[st] : "no data")})); }),
-      h("td",{class:"r"}, h("b",{class:amt>=0?"sc-g":"sc-r", text:dInr(amt)}))));
+    const c=scSoFar(d,a).cycles[0], amt=amtOf(a), num=v=> v!==""&&v!=null&&!isNaN(v);
+    const below=c.assumed? [] : ks.filter(k=>num(c.avg[k.id]) && c.avg[k.id]<0).sort((x,y)=>c.avg[x.id]-c.avg[y.id]);
+    const any=!c.assumed && ks.some(k=>num(c.avg[k.id]));
+    const chips= below.length? below.map(k=>h("span",{class:"scchip bad", text:SC_KPI_SHORT[k.id]+" below"}))
+      : [h("span",{class:"scchip "+(any? "good" : "none"), text:any? "All on target" : "No data yet"})];
+    const wpc=Math.round(Math.abs(amt)/max*50);
+    box.append(h("button",{class:"scrow"+(a.payName===meName? " me" : ""), onclick:()=>onOpen(a), "aria-label":(a.payName===meName? "You" : a.name)+", "+dInr(amt)+", "+(below.length? below.map(k=>SC_KPI_NAME[k.id]).join(", ")+" below target" : any? "all on target" : "no data yet")},
+      h("div",{class:"scrow-t"}, h("div",null, h("b",{text:a.payName===meName? "You" : a.name}), h("small",{text:a.cities})),
+        h("b",{class:"scrow-amt "+(amt>=0?"sc-g":"sc-r"), text:dInr(amt)})),
+      h("div",{class:"scchips"}, ...chips),
+      h("span",{class:"scamt-bar", "aria-hidden":"true"}, h("span",{class:"mid"}), h("i",{class:amt>=0? "s-g" : "s-r", style:(amt>=0? "left:50%" : "left:"+(50-wpc)+"%")+"; width:"+wpc+"%"}))));
   });
-  return t;
+  return box;
 }
-function scLegend(){ return h("div",{class:"sclegend"}, ...[["g","Ahead"],["t","On track"],["r","Below"],["n","No data"]].map(([c,l])=>h("span",null, h("i",{class:"scdot s-"+c}), l))); }
+function scLegend(){ return null; }   // words, not dots: no legend
 /** The KPI most AMs are below on, and its worst outlets. */
 function scWeak(d, list){
   let best=null;
-  scKpis(d).forEach(k=>{ let n=0, loss=0; list.forEach(a=>{ const c=a.cycles[scLastCyc(a)], v=c&&c.avg? c.avg[k.id] : ""; if(v!==""&&v!=null&&!isNaN(v)&&v<0){ n++; loss+=(d.weights[k.id]||0)*v*a.ctc; } });
+  scKpis(d).forEach(k=>{ let n=0, loss=0; list.forEach(a=>{ const v=scSoFar(d,a).cycles[0].avg[k.id]; if(v!==""&&v!=null&&!isNaN(v)&&v<0){ n++; loss+=(d.weights[k.id]||0)*v*a.ctc; } });
     if(n && (!best || n>best.n || (n===best.n && loss<best.loss))) best={k, n, loss}; });   // most AMs below; a tie goes to the one costing more
-  if(!best) return h("div",{class:"lever good"}, h("b",{text:"No KPI is below target"}), "Everyone is at or above target in their latest cycle.");
+  if(!best) return h("div",{class:"lever good"}, h("b",{text:"No KPI is below target"}), "Everyone is at or above target so far this month.");
   const worst=new Map();
-  if(best.k.id!=="aud") list.forEach(a=>{ const ci=scLastCyc(a); a.outlets.forEach(o=>{ const x=o.cycles[ci], v=x&&x.impact[best.k.id]; if(v!==""&&v!=null&&v<0 && (!worst.has(o.kid) || v<worst.get(o.kid))) worst.set(o.kid, v); }); });
+  if(best.k.id!=="aud") list.forEach(a=>{ scSoFar(d,a).outlets.forEach(o=>{ const x=o.cycles[0], v=x&&x.impact[best.k.id]; if(v!==""&&v!=null&&v<0 && (!worst.has(o.kid) || v<worst.get(o.kid))) worst.set(o.kid, v); }); });
   const w=[...worst.entries()].sort((x,y)=>x[1]-y[1]).slice(0,3).map(x=>x[0]);
-  return h("div",{class:"lever"}, h("b",{text:(isFrontend()? "Weak spot: " : "Team's weak spot: ")+SC_KPI_NAME[best.k.id]}), best.n+" of "+list.length+" AMs below target."+(w.length? " Worst outlets: "+w.join(", ")+"." : ""));
+  return h("div",{class:"lever"}, h("b",{text:(isFrontend()? "Weak spot: " : "Team's weak spot: ")+SC_KPI_NAME[best.k.id]}), best.n+" of "+list.length+" AMs below target so far this month."+(w.length? " Worst outlets: "+w.join(", ")+"." : ""));
 }
 /** "How is this worked out?": one short explanation, hidden until asked for. */
-function scHow(d){
+/** The outlet factor: a positive cycle is multiplied by it (more outlets = more, up to 1.5x). Table from the Slabs tab when the server sends it. */
+function scFactorText(d){
+  const t=d.outletFactor;
+  if(t && t.length){ const lo=t[0][1], hi=t[t.length-1][1];
+    return "Outlet factor: a positive cycle is multiplied by a factor set by how many outlets you run ("+t.map(r=>r[0]+(r===t[t.length-1]? "+" : "")+(r[0]===1? " outlet " : " outlets ")+r[1]+"x").join(", ")+"), from "+lo+"x up to "+hi+"x. A negative cycle is never changed."; }
+  return "Outlet factor: a positive cycle is multiplied by a factor set by how many outlets you run. 6 outlets is 1.0x; each outlet above 6 adds 0.1x, up to 1.5x (10 or more outlets); each outlet below 6 takes 0.1x off, down to 0.5x. A negative cycle is never changed.";
+}
+/** This AM's own factor (latest cycle that has one), e.g. "1.2x for 8 outlets". */
+function scMyFactor(a){ let f=null; (a.cycles||[]).forEach(c=>{ if(c.factor!=null && !c.assumed) f=c; }); return f? f.factor+"x for "+plural(f.outletsOwn,"outlet") : ""; }
+function scHow(d, a){
   const btn=h("button",{class:"btn small ghost", style:"display:block; margin:14px auto 0", "aria-expanded":String(!!ps.how), onclick:()=>{ ps.how=!ps.how; keepScroll(render); }}, ps.how? "Hide the explanation" : "How is this worked out?");
   if(!ps.how) return [btn];
   const ks=scKpis(d).map(k=>SC_KPI_NAME[k.id]+" "+Math.round(d.weights[k.id]*100)+"%").join(", ");
   return [btn, h("section",{class:"card"}, h("h3",{text:"How the Scorecard works"}),
     ...["The month runs from the 26th to the 25th in three 10-day cycles: 26th to 5th, 6th to 15th and 16th to 25th. Each cycle is a third of the month.",
       "In each cycle your outlets' numbers are compared with their targets. The KPIs and their weights: "+ks+".",
-      "Above target adds to your pay and below target takes away. The ₹ figure is your Ops360 variable: the amount above or below your in-hand pay. A positive cycle is scaled by how many outlets you run.",
+      "Above target adds to your pay and below target takes away. The ₹ figure is your Ops360 variable: the amount above or below your in-hand pay.",
+      scFactorText(d)+(a && scMyFactor(a)? " Yours: "+scMyFactor(a)+"." : ""),
       "Ratings use the average of the last 30 days. For KPT, lower is better.",
       isFrontend()? "Projected: a cycle without data yet counts at the latest cycle's result. A cycle becomes final once all its data has arrived." : "So far: only cycles with data count. A cycle becomes final once all its data has arrived."
     ].map(x=>h("p",{class:"small", style:"margin:6px 0 0", text:x})))];
@@ -2078,7 +2125,7 @@ function scMine(){ const d=ps.data; if(isFrontend() || !d || d.blank || !d.ams) 
 /** Home tile line: "KPT below target" (user, 17 Dec 2026: no ₹ amount on the tiles). */
 function scTileSub(fallback){
   const a=scMine(), d=ps.data; if(!a) return fallback;
-  const rs=scKpiRs(d,a,scLastCyc(a)), ks=scKpis(d).filter(k=>rs[k.id]!=null && rs[k.id]<-1).sort((x,y)=>rs[x.id]-rs[y.id]);
+  const rs=scSoFarRs(d,a), ks=scKpis(d).filter(k=>rs[k.id]!=null && rs[k.id]<-1).sort((x,y)=>rs[x.id]-rs[y.id]);
   return ks.length? SC_KPI_SHORT[ks[0].id]+" below target" : "All KPIs on target";
 }
 const SHOW_PCT=false;   // % pay-change figures are hidden everywhere until the owner says so (demo, 4 Dec 2026)
@@ -2129,7 +2176,7 @@ function renderPayScore(){
   w.append(h("section",{class:"card"}, h("div",{class:"card-h", style:"margin-bottom:2px; justify-content:space-between"}, h("h2",{text:"AMs"}), h("span",{class:"tiny muted", text:"highest first"})),
     list.length? scGrid(d, list, null, a=>{ ps.am=a.payName; ps.cyc=null; go("payam"); }) : h("p",{class:"small muted", text:"No AMs for this brand."}), scLegend()));
   w.append(...scHow(d));
-  w.append(h("p",{class:"tiny muted", style:"text-align:center", text:"Dots: each AM's latest cycle. Updated "+fmtT(ps.at)+"."}));
+  w.append(h("p",{class:"tiny muted", style:"text-align:center", text:"Month so far. Updated "+fmtT(ps.at)+"."}));
   $("app").replaceChildren(w);
 }
 /* Top performers: AMs, AM Leads, Frontend POCs. Absolute ₹ change only; % vs in-hand comes from the server for Frontend POCs only. */
@@ -2174,7 +2221,7 @@ function renderMyTeam(d){
   w.append(h("section",{class:"card"}, h("div",{class:"card-h", style:"margin-bottom:2px; justify-content:space-between"}, h("h2",{text:"Your team"}), h("span",{class:"tiny muted", text:"so far · highest first"})),
     scGrid(d, (me? [me] : []).concat(rest), d.me, a=>{ ps.am=a.payName; ps.cyc=null; go("payam"); }), scLegend()));
   w.append(...scHow(d));
-  w.append(h("p",{class:"tiny muted", style:"text-align:center", text:"Dots: each AM's latest cycle. Updated "+fmtT(ps.at)+"."}));
+  w.append(h("p",{class:"tiny muted", style:"text-align:center", text:"Month so far. Updated "+fmtT(ps.at)+"."}));
   $("app").replaceChildren(w);
 }
 function renderMySc(){
@@ -2197,8 +2244,9 @@ function renderMySc(){
 function renderPayAm(){
   const d=ps.data, a=d && d.ams && d.ams.find(x=>x.payName===ps.am), fe=isFrontend();
   if(!a){ go(fe? "payscore" : "mysc"); return; }
-  if(ps.cyc==null || !a.cycles[ps.cyc]) ps.cyc=scLastCyc(a);
-  const ci=ps.cyc, c=a.cycles[ci], cd=d.cycles[ci], note=scCycNote(d);
+  if(ps.cyc==null || (ps.cyc!=="sf" && !a.cycles[ps.cyc])) ps.cyc="sf";   // 17 Dec 2026: the month so far first
+  const sf=ps.cyc==="sf", va=sf? scSoFar(d,a) : a, ci=sf? 0 : ps.cyc, c=va.cycles[ci], cd=sf? null : d.cycles[ci], note=scCycNote(d);
+  const tag=sf? "Month so far" : "C"+cd.n, scope=sf? "so far this month" : "this cycle";
   const own=!fe && a.payName===(d.me||a.payName);
   if(isLead()) hub.kind="score";
   const back= fe? "payscore" : (d.team && d.ams.length>1 && ps.leadView!=="me")? "mysc" : isLead()? "hub" : "home";
@@ -2213,22 +2261,23 @@ function renderPayAm(){
   w.append(h("section",{class:"card"},
     h("div",{class:"tiny muted", text:"Ops360 variable"+(allFinal? "" : fe? ", projected for the month" : " so far")}),
     h("div",{class:"schero-amt "+(headAmt>=0?"sc-g":"sc-r"), text:dInr(headAmt)}),
-    scStrip(d, a, ci, i=>{ ps.cyc=i; keepScroll(renderPayAm); })));
-  if(c.assumed) w.append(h("section",{class:"card"}, h("p",{class:"small muted", style:"margin:0", text: fe? "C"+cd.n+": no data yet. The projection counts it at the latest cycle's result." : "C"+cd.n+": no data yet."})));
+    scStrip(d, a, ps.cyc, i=>{ ps.cyc=i; keepScroll(renderPayAm); }),
+    scMyFactor(a)? h("p",{class:"tiny muted", style:"margin:8px 2px 0", text:"Outlet factor "+scMyFactor(a)+": a positive cycle is multiplied by it (up to "+((d.outletFactor&&d.outletFactor.length)? d.outletFactor[d.outletFactor.length-1][1] : 1.5)+"x)."}) : null));
+  if(c.assumed) w.append(h("section",{class:"card"}, h("p",{class:"small muted", style:"margin:0", text: tag+": no data yet."+(fe&&!sf? " The projection counts it at the latest cycle's result." : "")})));
   else {
     // 2. What to fix
-    const lv=scLever(d,a,ci); if(lv) w.append(lv);
+    const rs=sf? scSoFarRs(d,a) : scKpiRs(d,a,ci);
+    const lv=scLever(d,va,ci,rs,scope); if(lv) w.append(lv);
     // 3. Each KPI against its target
-    const rs=scKpiRs(d,a,ci);
-    const kc=h("section",{class:"card"}, h("div",{class:"card-h", style:"justify-content:space-between; margin-bottom:2px"}, h("h2",{text:(own? "How you're doing" : "KPIs")+" · C"+cd.n}), h("span",{class:"tiny muted", text:"black line = target"})));
-    scKpis(d).forEach(k=>kc.append(scKpiEl(d,a,ci,k,rs[k.id])));
-    if(c.transfer && c.transfer.back) kc.append(h("p",{class:"tiny late-txt", style:"margin:8px 0 0", text:"Staff: penalty applied. "+roPeople(c.transfer.back)+" transferred earlier came back within 30 days."}));
-    else if(c.transfer && c.transfer.count) kc.append(h("p",{class:"tiny", style:"margin:8px 0 0", text:"Staff: transfer credit. Gave "+roPeople(c.transfer.people)+" to another AM this cycle."}));
+    const kc=h("section",{class:"card"}, h("div",{class:"card-h", style:"justify-content:space-between; margin-bottom:2px"}, h("h2",{text:(own? "How you're doing" : "KPIs")+" · "+tag}), h("span",{class:"tiny muted", text:"black line = target"})));
+    scKpis(d).forEach(k=>kc.append(scKpiEl(d,va,ci,k,rs[k.id],scope)));
+    if(!sf && c.transfer && c.transfer.back) kc.append(h("p",{class:"tiny late-txt", style:"margin:8px 0 0", text:"Staff: penalty applied. "+roPeople(c.transfer.back)+" transferred earlier came back within 30 days."}));
+    else if(!sf && c.transfer && c.transfer.count) kc.append(h("p",{class:"tiny", style:"margin:8px 0 0", text:"Staff: transfer credit. Gave "+roPeople(c.transfer.people)+" to another AM this cycle."}));
     w.append(kc);
     // 4. Outlets, worst first: a dot and the KPIs that are below
     const ok=d.kpis.filter(k=>(d.weights[k.id]||0)>0);
-    const outs=a.outlets.filter(o=>o.cycles[ci]).sort((x,y)=>x.cycles[ci].total-y.cycles[ci].total);
-    const oc=h("section",{class:"card"}, h("div",{class:"card-h", style:"justify-content:space-between; margin-bottom:2px"}, h("h2",{text:"Outlets · C"+cd.n}), h("span",{class:"tiny muted", text:"worst first · tap for numbers"})));
+    const outs=va.outlets.filter(o=>o.cycles[ci]).sort((x,y)=>x.cycles[ci].total-y.cycles[ci].total);
+    const oc=h("section",{class:"card"}, h("div",{class:"card-h", style:"justify-content:space-between; margin-bottom:2px"}, h("h2",{text:"Outlets · "+tag}), h("span",{class:"tiny muted", text:"worst first · tap for numbers"})));
     outs.forEach(o=>{
       const x=o.cycles[ci], bad=ok.filter(k=>{ const v=x.impact[k.id]; return v!==""&&v!=null&&v<0; }), dot= x.total<0? "r" : bad.length? "a" : "g";
       const det=h("div",{hidden:true, style:"padding:0 2px 10px"},
@@ -2240,13 +2289,13 @@ function renderPayAm(){
         h("div",{class:"scorow"}, h("i",{class:"scdot s-"+dot}), h("div",null, h("b",{text:o.kid}), h("small",{text:o.city}))),
         h("div",{class:"amt"}, h("small",{class:bad.length? "sc-r" : "sc-g", text:bad.length? bad.map(k=>SC_KPI_SHORT[k.id]).join(", ")+" below" : "all on target"}))), det);
     });
-    if(!outs.length) oc.append(h("p",{class:"small muted", text:"No outlet data in this cycle."}));
+    if(!outs.length) oc.append(h("p",{class:"small muted", text:"No outlet data yet."}));
     w.append(oc);
   }
-  const ms=(a.closed||[]).filter(m=>m.cycle==="C"+cd.n);
-  if(ms.length && !d.sample) w.append(h("section",{class:"card"}, h("h3",{text:"Days skipped (no data, treated as closed) · C"+cd.n}),
+  const ms=(a.closed||[]).filter(m=>sf || m.cycle==="C"+cd.n);
+  if(ms.length && !d.sample) w.append(h("section",{class:"card"}, h("h3",{text:"Days skipped (no data, treated as closed) · "+tag}),
     ...ms.map(m=>h("p",{class:"small", style:"margin:6px 0 0"}, h("b",{text:m.kid+": "}), m.dates.map(x=>dShort(new Date(x+"T00:00:00").getTime())).join(", ")))));
-  w.append(...scHow(d));
+  w.append(...scHow(d, a));
   w.append(h("p",{class:"tiny muted", style:"text-align:center", text:"Updated "+fmtT(ps.at)+"."}));
   $("app").replaceChildren(w);
 }
