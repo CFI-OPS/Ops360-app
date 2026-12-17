@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612171137";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612171336";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -3498,13 +3498,13 @@ function mbrStory(w,d,r,P,TG){
   });
 }
 /** Frontend POCs' Overview: two rings, a tappable hours strip and tappable delivery partners. */
-function mbrTower(w,d,r,P,TG){
+function mbrTower(w,d,r,P,TG,part){   // part: "rings" (the two rings) or "rest" (hours and partners); both when empty
   const c=P.cur, onTime= c.late==null? null : 100-c.late, notCx= c.cancel==null? null : 100-c.cancel;
   const ring=(pct,col)=>{ const R=36, C=2*Math.PI*R, s=svgEl("svg",{viewBox:"0 0 92 92", role:"img", "aria-label":Math.round(pct||0)+" percent"});
     s.append(svgEl("circle",{cx:46, cy:46, r:R, fill:"none", stroke:"#E1E9E8", "stroke-width":"9"}));
     if(pct!=null) s.append(svgEl("circle",{cx:46, cy:46, r:R, fill:"none", stroke:col, "stroke-width":"9", "stroke-linecap":"round", "stroke-dasharray":(C*pct/100).toFixed(1)+" "+C.toFixed(1), transform:"rotate(-90 46 46)"}));
     s.append(svgEl("text",{x:46, y:52, "text-anchor":"middle", "font-size":"20", "font-weight":"800", fill:"#111418"}, document.createTextNode(pct==null? "—" : Math.round(pct)+"%"))); return s; };
-  w.append(h("div",{class:"gauges"},
+  if(part!=="rest") w.append(h("div",{class:"gauges"},
     h("button",{class:"gauge"+(mbr.hmode==="late"?" on":""), onclick:()=>{ mbr.hmode="late"; keepScroll(renderMbr); }}, ring(onTime,"#14A085"), h("span",{text:"delivered in "+d.lateMin+" min or less"})),
     h("button",{class:"gauge"+(mbr.hmode==="orders"?" on":""), onclick:()=>{ mbr.hmode="orders"; keepScroll(renderMbr); }}, ring(notCx,"#2F6FDE"), h("span",{text:"not cancelled"}))));
   // Hours: bar height = orders, colour = late share. Number above each bar, hour below. Tap a bar for the details.
@@ -3524,14 +3524,14 @@ function mbrTower(w,d,r,P,TG){
       chart.append(g); }); }
   const dot=c=>h("i",{style:"display:inline-block; width:9px; height:9px; border-radius:3px; background:"+c+"; margin-right:4px"});
   const tile=(l,v)=>h("div",{style:"flex:1; min-width:0; background:var(--soft); border-radius:10px; padding:7px 8px"}, h("div",{class:"tiny muted", text:l}), h("b",{style:"font-size:15px", text:v}));
-  if(hrs.length) w.append(h("section",{class:"card"}, h("div",{class:"card-h"}, h("h2",{text:"Busy and late hours"})),
+  if(part!=="rings" && hrs.length) w.append(h("section",{class:"card"}, h("div",{class:"card-h"}, h("h2",{text:"Busy and late hours"})),
     h("div",{class:"seg2"}, h("button",{"aria-pressed":String(mode==="late"), onclick:()=>{ mbr.hmode="late"; keepScroll(renderMbr); }},"Late share %"), h("button",{"aria-pressed":String(mode==="orders"), onclick:()=>{ mbr.hmode="orders"; keepScroll(renderMbr); }},"Orders")),
     h("p",{class:"tiny muted", style:"margin:8px 0 4px", text:"Taller bar = more orders. Number above = "+(mode==="late"? "% delivered over "+d.lateMin+" min." : "orders in that hour.")+" Last 28 days."}),
     chart,
     mode==="late"? h("div",{class:"tiny muted", style:"margin-top:6px"}, dot("#D93B30"),"10% or more late  ", dot("#E8A33D"),"5 to 10%  ", dot("#8DB8F2"),"under 5%") : null,
     h("div",{style:"display:flex; gap:6px; margin-top:10px"}, sel? [tile(hl(sel)+" · orders", String(sel.orders)), tile("Over "+d.lateMin+" min", Math.round(sel.late||0)+"%"), tile("KPT", sel.kpt!=null? mbrFmt(fk("kpt"),sel.kpt) : "—"), tile("To deliver", sel.o2d!=null? mbrFmt(fk("o2d"),sel.o2d) : "—")] : h("div",{class:"hdetail", style:"flex:1; margin:0"}, h("span",{class:"muted", text:"Tap a bar to see that hour's numbers."})))));
   // Delivery partners, tap to open
-  if(r.partners.length){ const f=k=>d.metrics.find(m=>m.k===k), mx=Math.max(1,...r.partners.map(x=>x.orders));
+  if(part!=="rings" && r.partners.length){ const f=k=>d.metrics.find(m=>m.k===k), mx=Math.max(1,...r.partners.map(x=>x.orders));
     w.append(h("section",{class:"card"}, h("div",{class:"card-h"}, h("h2",{text:"Delivery partners"}), h("span",{class:"tiny muted", style:"margin-left:auto", text:"last 28 days"})),
       ...r.partners.map(p=>h("div",{class:"prow tap"+(mbr.partner===p.name?" open":""), onclick:()=>{ mbr.partner= mbr.partner===p.name? "" : p.name; keepScroll(renderMbr); }},
         h("div",{class:"pt"}, h("b",{text:p.name}), h("span",{text:plural(p.orders,"order")+" · "+mbrFmt(f("late"),p.late)+" late"})), h("div",{class:"pbar"}, h("i",{style:"width:"+Math.round(100*p.orders/mx)+"%"})),
@@ -3548,7 +3548,8 @@ function renderMbr(){
   nzBell(w,"mbrep",renderMbr);
   const r=d.r, P=r.periods[mbr.per], simple=!!d.simple, TG=d.targets||{};
   const Mall=simple? d.metrics.filter(m=>["orders","sales","aov","cancel","kpt","o2d","late"].indexOf(m.k)>=0) : d.metrics;   // Restaurant Managers: the simpler set
-  const tabs=MBR_TABS.filter(t=>!(simple && t[0]==="items")), tab=tabs.some(t=>t[0]===mbr.tab)? mbr.tab : "overview", tdef=MBR_TABS.find(t=>t[0]===tab);
+  const merged=!simple;   // 17 Dec 2026: Frontend POCs and AMs get one Overview (Kitchen, Delivery and Sales merged in) plus Items; Restaurant Managers keep their own view
+  const tabs=merged? MBR_TABS.filter(t=>t[0]==="overview"||t[0]==="items") : MBR_TABS.filter(t=>t[0]!=="items"), tab=tabs.some(t=>t[0]===mbr.tab)? mbr.tab : "overview", tdef=MBR_TABS.find(t=>t[0]===tab);
   const M= tdef[2]? Mall.filter(m=>tdef[2].indexOf(m.k)>=0) : Mall;
   const tstat=(m,v)=>{ const t=TG[m.k]; if(t==null||v==null||m.good!=="down") return ""; return v<=t? "t-ok" : v<=t*1.15? "t-warn" : "t-bad"; };
   if(d.outlets.length>2 || (d.simple && d.outlets.length>1)) w.append(h("div",{style:"margin-top:12px"}, chips("Outlet", d.outlets, mbr.outlet, v=>{ mbr.outlet=v; mbr.data=null; loadMbr(true); renderMbr(); })));
@@ -3559,20 +3560,35 @@ function renderMbr(){
   const span= P.from===P.to? new Date(P.from+"T12:00:00").toLocaleDateString("en-IN",{weekday:"short", day:"numeric", month:"short"})
     : new Date(P.from+"T12:00:00").toLocaleDateString("en-IN",{day:"numeric", month:"short"})+" – "+new Date(P.to+"T12:00:00").toLocaleDateString("en-IN",{day:"numeric", month:"short"});
   w.append(h("p",{class:"tiny muted", style:"margin:10px 2px 0", text:P.label+" · "+span+" · arrows "+P.vs}));
-  if(tab==="overview") (simple? mbrStory : mbrTower)(w,d,r,P,TG);
-  // Hero: the chosen figure, big, with its last 30 days. Tap a card below to change it.
-  const tm=M.find(m=>m.k===mbr.metric)||M[0], ts=r.series[tm.k], lastv=a=>{ for(let i=a.length-1;i>=0;i--) if(a[i]!=null) return a[i]; return null; };
-  if(tab!=="overview"){ const pv=mbrParts(tm,P.cur[tm.k]), dl=mbrDelta(tm,P.cur[tm.k],P.prev[tm.k]), per=(tm.k==="orders"||tm.k==="sales")? " /day" : "";
-    w.append(h("section",{class:"hero2", id:"mbrTrend"},
+  if(tab==="overview") (simple? mbrStory : (a,b,c,e,f)=>mbrTower(a,b,c,e,f,"rings"))(w,d,r,P,TG);
+  // Hero: the chosen figure, big, with its last 30 days. Tap a card to open it (merged view) or to change it (Restaurant Managers' tabs).
+  const lastv=a=>{ for(let i=a.length-1;i>=0;i--) if(a[i]!=null) return a[i]; return null; };
+  const tm=M.find(m=>m.k===mbr.metric)||M[0];   // the figure charted on a Restaurant Manager's Kitchen/Delivery/Sales tab
+  const hero=tm=>{ const ts=r.series[tm.k], pv=mbrParts(tm,P.cur[tm.k]), dl=mbrDelta(tm,P.cur[tm.k],P.prev[tm.k]), per=(tm.k==="orders"||tm.k==="sales")? " /day" : "";
+    return h("section",{class:"hero2", id:"mbrTrend"},
       h("div",{class:"hl", text:tm.l+" · "+P.label}),
       h("div",{class:"hv"}, pv.n, pv.u? h("small",{text:pv.u}) : null),
       h("div",{class:"hrow"}, h("span",{class:"chip2 "+dl.c, text:dl.t+" "+P.vs}), TG[tm.k]!=null? h("span",{class:"chip2", text:"Target "+mbrFmt(tm,TG[tm.k])}) : null, tm.p? h("span",{class:"chip2", text:"P80 "+mbrFmt(tm,P.cur[tm.k+"P"])}) : null),
       h("div",{style:"background:#fff; color:#111418; border-radius:14px; padding:8px 8px 6px; margin-top:12px"}, h("div",{class:"tiny muted", style:"margin:0 0 2px 4px", text:"Last 7 days · tap a bar · dashed line is the average"}), mbrBars(ts.d, r.days, tm, mbr.bar[tm.k], "#2F6FDE", "#CFE0FA", i=>{ mbr.bar[tm.k]=i; keepScroll(renderMbr); }), h("div",{class:"sd", style:"margin:2px 0 0 4px; font-size:12px; color:#5B6573", text:(()=>{ const dd=r.days.slice(-7), vv=ts.d.slice(-7), ix= mbr.bar[tm.k]==null? 6 : mbr.bar[tm.k]; return vv[ix]==null? mbrDayLbl(dd[ix])+" · no data" : mbrDayLbl(dd[ix])+" · "+mbrFmt(tm,vv[ix]); })()})),
-      h("div",{class:"hmeta"}, h("span",null,"7-day",h("b",{text:mbrFmt(tm,lastv(ts.ma7))+per})), h("span",null,"28-day",h("b",{text:mbrFmt(tm,lastv(ts.ma28))+per})), h("span",null,"Chart",h("b",{text:"30 days"})))));
+      h("div",{class:"hmeta"}, h("span",null,"7-day",h("b",{text:mbrFmt(tm,lastv(ts.ma7))+per})), h("span",null,"28-day",h("b",{text:mbrFmt(tm,lastv(ts.ma28))+per})), h("span",null,"Chart",h("b",{text:"30 days"}))));
+  };
+  if(simple && tab!=="overview") w.append(hero(tm));
+  // Figure cards: the coloured edge shows the target (green on target, amber near, red off). Merged view: three groups, tap a card to open its chart in place.
+  if(merged && tab==="overview"){
+    w.append(h("p",{class:"sechint", text:"Tap a card to see its chart."}));
+    [["Kitchen",["kpt","readyMark","foodWait"]],["Delivery",["o2d","late","reach","ride","cost"]],["Sales",["orders","sales","aov","disc","cancel"]]].forEach(([gl,keys])=>{
+      const gm=Mall.filter(m=>keys.indexOf(m.k)>=0); if(!gm.length) return;
+      w.append(h("p",{class:"sec-t", text:gl}), h("div",{class:"kgrid"}, ...gm.map(m=>{
+        const dl=mbrDelta(m, P.cur[m.k], P.prev[m.k]), st=tstat(m,P.cur[m.k]), pv=mbrParts(m,P.cur[m.k]);
+        return h("button",{class:"kpi"+(st? " st-"+st.slice(2) : "")+(mbr.open===m.k?" on":""), onclick:()=>{ mbr.open= mbr.open===m.k? "" : m.k; mbr.metric=m.k; keepScroll(renderMbr); }},
+          h("span",{class:"kl", text:m.l.replace(/ \(.*\)$/,"")}), h("span",{class:"kv"}, pv.n, pv.u? h("small",{text:pv.u}) : null), h("span",{class:"kd "+dl.c, text:dl.t}),
+          h("span",{class:"kp", text: TG[m.k]!=null? "target "+mbrFmt(m,TG[m.k]) : " "}));
+      })));
+      const om=gm.find(m=>m.k===mbr.open); if(om) w.append(hero(om));
+    });
   }
-  // Figure cards: the coloured edge shows the target (green on target, amber near, red off). Tap one to chart it.
-  if(!(tab==="overview" && simple)) w.append(h("p",{class:"sechint", text:tab==="overview"? "Tap a card to open its tab." : "Tap a card to chart it above."}));
-  if(!(tab==="overview" && simple)) w.append(h("div",{class:"kgrid"}, ...M.map(m=>{
+  if(!merged && !(tab==="overview" && simple)) w.append(h("p",{class:"sechint", text:tab==="overview"? "Tap a card to open its tab." : "Tap a card to chart it above."}));
+  if(!merged && !(tab==="overview" && simple)) w.append(h("div",{class:"kgrid"}, ...M.map(m=>{
     const dl=mbrDelta(m, P.cur[m.k], P.prev[m.k]), st=tstat(m,P.cur[m.k]), pv=mbrParts(m,P.cur[m.k]), col= st==="t-bad"? "#D93B30" : st==="t-warn"? "#E8A33D" : st==="t-ok"? "#1F9D55" : "#2F6FDE";
     return h("button",{class:"kpi"+(st? " st-"+st.slice(2) : "")+(tm.k===m.k?" on":""), onclick:()=>{ mbr.metric=m.k; if(tab==="overview"){ const t2=MBR_TABS.find(x=>x[2]&&x[2].indexOf(m.k)>=0); if(t2) mbr.tab=t2[0]; window.scrollTo(0,0); } keepScroll(renderMbr); const t=$("mbrTrend"); if(t) t.scrollIntoView({behavior:"smooth", block:"start"}); }},
       h("span",{class:"kl", text:m.l.replace(/ \(.*\)$/,"")}), h("span",{class:"kv"}, pv.n, pv.u? h("small",{text:pv.u}) : null), h("span",{class:"kd "+dl.c, text:dl.t}),
@@ -3589,6 +3605,7 @@ function renderMbr(){
       h("div",{class:"pm"}, ...figs(x).map(f=>h("div",null, h("em",{text:f[0]}), h("b",{class:f[2]||"", text:f[1]}))))))); };
   if(tab==="overview" && r.outlets && r.outlets.length>1) w.append(rows("Outlets · last 7 days", r.outlets, x=>x.name, x=>plural(x.orders,"order"),
     x=>[["Kitchen",mbrFmt(fm("kpt"),x.kpt)],["To deliver",mbrFmt(fm("o2d"),x.o2d)],["Late",mbrFmt(fm("late"),x.late), x.late>=10?"red":""]]));
+  if(merged && tab==="overview") mbrTower(w,d,r,P,TG,"rest");   // busy hours and delivery partners, once, after the figures
   if(tab==="delivery" && r.partners.length && !simple) w.append(rows("Delivery partners · last 28 days", r.partners, x=>x.name, x=>plural(x.orders,"order"),
     x=>[["To deliver",mbrFmt(fm("o2d"),x.o2d)],["Late",mbrFmt(fm("late"),x.late), x.late>=10?"red":""],["Cost / order",mbrFmt(fm("cost"),x.cost)]]));
   // Busy hours
