@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612171457";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612171503";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -3579,8 +3579,9 @@ function renderMbr(){
       w.append(h("p",{class:"sec-t", text:gl}), h("div",{class:"kgrid"}, ...gm.map(m=>{
         const dl=mbrDelta(m, P.cur[m.k], P.prev[m.k]), st=tstat(m,P.cur[m.k]), pv=mbrParts(m,P.cur[m.k]);
         return h("button",{class:"kpi"+(st? " st-"+st.slice(2) : "")+(mbr.open===m.k?" on":""), onclick:()=>{ mbr.open= mbr.open===m.k? "" : m.k; mbr.metric=m.k; keepScroll(renderMbr); }},
-          h("span",{class:"kl", text:m.l.replace(/ \(.*\)$/,"")}), h("span",{class:"kv"}, pv.n, pv.u? h("small",{text:pv.u}) : null), h("span",{class:"kd "+dl.c, text:dl.t}),
-          h("span",{class:"kp", text: TG[m.k]!=null? "target "+mbrFmt(m,TG[m.k]) : " "}));
+          h("span",{class:"kl", text:m.l.replace(/ \(.*\)$/,"")}), h("span",{class:"kv"}, pv.n, pv.u? h("small",{text:pv.u}) : null), h("span",{class:"kd "+dl.c, text:dl.t}), h("span",{class:"kp", text:P.vs+": "+mbrFmt(m,P.prev[m.k])}),
+          m.k==="o2d" && P.cur.o2dP!=null? h("span",{class:"kp", text:"P80 "+mbrFmt(m,P.cur.o2dP)+" (8 in 10 orders faster)"}) : null,
+          TG[m.k]!=null? h("span",{class:"kp", text:"target "+mbrFmt(m,TG[m.k])}) : null);
       })));
       const om=gm.find(m=>m.k===mbr.open); if(om) w.append(hero(om));
     });
@@ -3590,7 +3591,7 @@ function renderMbr(){
     const dl=mbrDelta(m, P.cur[m.k], P.prev[m.k]), st=tstat(m,P.cur[m.k]), pv=mbrParts(m,P.cur[m.k]), col= st==="t-bad"? "#D93B30" : st==="t-warn"? "#E8A33D" : st==="t-ok"? "#1F9D55" : "#2F6FDE";
     return h("button",{class:"kpi"+(st? " st-"+st.slice(2) : "")+(tm.k===m.k?" on":""), onclick:()=>{ mbr.metric=m.k; if(tab==="overview"){ const t2=MBR_TABS.find(x=>x[2]&&x[2].indexOf(m.k)>=0); if(t2) mbr.tab=t2[0]; window.scrollTo(0,0); } keepScroll(renderMbr); const t=$("mbrTrend"); if(t) t.scrollIntoView({behavior:"smooth", block:"start"}); }},
       h("span",{class:"kl", text:m.l.replace(/ \(.*\)$/,"")}), h("span",{class:"kv"}, pv.n, pv.u? h("small",{text:pv.u}) : null), h("span",{class:"kd "+dl.c, text:dl.t}),
-      h("span",{class:"kp", text:[m.p? "P80 "+mbrFmt(m, P.cur[m.k+"P"]) : "", TG[m.k]!=null? "target "+mbrFmt(m,TG[m.k]) : ""].filter(Boolean).join(" · ")}), h("span",{class:"kp", text:"Before: "+mbrFmt(m,P.prev[m.k])}));
+      h("span",{class:"kp", text:[m.p? "P80 "+mbrFmt(m, P.cur[m.k+"P"]) : "", TG[m.k]!=null? "target "+mbrFmt(m,TG[m.k]) : ""].filter(Boolean).join(" · ")}), h("span",{class:"kp", text:P.vs+": "+mbrFmt(m,P.prev[m.k])}));
   })));
   // What changed
   if(tab==="overview" && !simple) w.append(h("section",{class:"card"}, h("div",{class:"card-h"}, h("h2",{text:"What changed"})),
@@ -3666,7 +3667,7 @@ function renderAvRep(){
       h("div",{class:"hmeta"}, h("span",null,"7-day",h("b",{text:mbrFmt(m,lastv(s.ma7))})), h("span",null,"28-day",h("b",{text:mbrFmt(m,lastv(s.ma28))})), h("span",null,"Reports",h("b",{text:String(pc.runs)})))); };
   w.append(h("div",{class:"kgrid"}, ...AVM.map(m=>{ const dl=mbrDelta(m,pc[m.k],pp[m.k]), pv=mbrParts(m,pc[m.k]);
       return h("button",{class:"kpi"+(avr.open===m.k?" on":""), onclick:()=>{ avr.open= avr.open===m.k? "" : m.k; keepScroll(renderAvRep); }},
-        h("span",{class:"kl", text:m.l}), h("span",{class:"kv"}, pv.n, pv.u? h("small",{text:pv.u}) : null), h("span",{class:"kd "+dl.c, text:dl.t}), h("span",{class:"kp", text:"Before: "+mbrFmt(m,pp[m.k])})); }),
+        h("span",{class:"kl", text:m.l}), h("span",{class:"kv"}, pv.n, pv.u? h("small",{text:pv.u}) : null), h("span",{class:"kd "+dl.c, text:dl.t}), h("span",{class:"kp", text:per.vs+": "+mbrFmt(m,pp[m.k])})); }),
     h("div",{class:"kpi"}, h("span",{class:"kl", text:"Off right now"}), h("span",{class:"kv "+(d.now.live>=90?"t-ok":d.now.live>=75?"t-warn":"t-bad"), text:String(d.now.off)}), h("span",{class:"kd", text:"of "+d.now.total+" items · listed below"}))));
   { const om=AVM.find(m=>m.k===avr.open); if(om) w.append(avHero(om)); }
   w.append(h("section",{class:"card"}, h("div",{class:"card-h"}, h("h2",{text:"What stands out"})),
