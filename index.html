@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612171357";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612171457";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -921,10 +921,9 @@ function render(){
   if(page==="manbrands") return isFrontend() && manBrands().length>1? renderManBrands() : (page="home", renderHome());   // Manpower brand tiles (15 Dec 2026)
   if(page==="mm") return can("mbReports")? renderMm() : (page="home", renderHome());   // Megabite Manpower (15 Dec 2026)
   if(page==="mbrep") return can("mbReports")? renderMbr() : (page="home", renderHome());   // Megabite Reports
-  if(isOutletRole()){ if(page==="avail") return renderAvail(); if(page==="profile") return renderProfile(); if(page==="issues") return renderIssues(); if(page==="issue") return renderIssue(); if(page==="raise") return renderMbRaise(); page="home"; return renderOutletHome(); }   // Availability and Megabite tickets
+  if(isOutletRole()){ if(page==="avail"||page==="avrep") return renderAvRep(); if(page==="profile") return renderProfile(); if(page==="issues") return renderIssues(); if(page==="issue") return renderIssue(); if(page==="raise") return renderMbRaise(); page="home"; return renderOutletHome(); }   // Availability and Megabite tickets
   if(page==="raise" && isMbAm()) return renderMbRaise();
-  if(page==="avrep") return isFrontend() && can("availability")? renderAvRep() : (page="home", renderHome());   // Availability report: Frontend POCs
-  if(page==="avail") return (isFrontend() && can("availability")) || isMbAm()? renderAvail() : (page="home", renderHome());   // their brand's availability: Frontend POCs
+  if(page==="avrep"||page==="avail") return (isFrontend() && can("availability")) || isMbAm()? renderAvRep() : (page="home", renderHome());   // 17 Dec 2026: Availability is the report only (no check form, no emails), for Frontend POCs, Restaurant Managers and Megabite AMs
   if(isPoc() && ["visit","history","done"].includes(page)) page="home";        // Reporting and Audit is done by AMs only
   if(isBackend() && ["audits","auditv","scorecard","dashboard"].includes(page)) page="home"; // Backend POCs work on tickets only
   if(role()==="am" && page==="audits") page="history";
@@ -1378,7 +1377,7 @@ function avState(){ const d=av&&av.data; if(!d) return ""; const outs=d.outlets|
 function roState(){ const d=ro&&ro.data; if(!d) return ""; const x=roStats(d.rows); return x.long15? "red" : (x.short||x.overdue)? "amber" : "green"; }
 function tile(ic, title, sub, onclick, accent, tint){
   const st=TILE_STATE[title]? TILE_STATE[title]() : "";
-  return h("button",{class:"tile"+(accent?" accent":"")+(st? " st-"+st : ""), onclick}, h("span",{class:"tile-ic"+(tint?" "+tint:"")}, icon(ic)), h("span",{class:"tile-txt"}, h("b",{text:title}), h("span",{text:sub})), icon("chev"));
+  return h("button",{class:"tile"+(accent?" accent":"")+(st? " st-"+st : ""), onclick}, h("span",{class:"tile-ic"+(tint?" "+tint:"")}, icon(ic)), h("span",{class:"tile-txt"}, h("b",{text:titleCase(title)}), h("span",{text:sub})), icon("chev"));
 }
 // The AM's own numbers: submitted audits in this pay cycle (26–5, 6–15, 16–25; target 7) and their average score.
 let wk=null;   // {at, visits, avg} kept for 5 minutes
@@ -1444,12 +1443,12 @@ function renderPocHome(){
       audTile(false),
       ticketTile(),
       can("scorecard") && !scSoon()? nzTile(tile("trophy","Scorecard","Cycle results and top performers", ()=>go("payscore"), false, "amber"), "scorecard") : soonTile(),
-      can("availability")? nzTile(tile("store","Availability", availSummary(), ()=>go("avail"), false, "mint"), "avail") : null,
+      can("availability") && !can("mbReports")? nzTile(tile("store","Availability", availSummary(), ()=>go("avrep"), false, "mint"), "avail") : null,   // Megabite: inside Reports
     manTile(),
       can("mbReports")? nzTile(tile("scorecard","Reports", repSummary(), ()=>go("rep"), false, "violet"),"mbrep") : null));   // one Manpower card (15 Dec 2026): with more than one brand it opens a tile per brand
     // Tickets and audits load first; the rest follow shortly after so a weak connection isn't asked for seven things at once (10 Dec 2026).
     setTimeout(()=>{ if(page!=="home" || !S.auth) return;
-      if(can("availability") && (!av || (!av.loading && !av.data && !av.err))) loadAvail();
+      if(can("availability")) loadAvr(false);
       if(can("roster") && (!ro || (!ro.loading && !ro.data && !ro.err))) loadRoster();
       if(can("mbReports") && navigator.onLine){ loadEsc(false); loadMm(false); } }, 900);
   } else {
@@ -1493,12 +1492,12 @@ function renderHome(){
   w.append(homeHero([h("span",{class:"hp", text:ROLE_LABEL[role()]||"AM"}),
     h("span",{class:"hp soft", text:S.brand||"—"})]));
   const ic=installCard(renderHome); if(ic) w.append(ic);
-  if(isMbAm()){ if(!av || (!av.loading && !av.data && !av.err)) loadAvail(); if(navigator.onLine) loadEsc(false); }
+  if(isMbAm()){ loadAvr(false); if(navigator.onLine) loadEsc(false); }
   if(can("roster")){ if(!ro || (!ro.loading && !ro.data && !ro.err)) loadRoster(); }   // manpower not updated for 3+ days
   const noSc=(S.brand && sameBrand(S.brand,"Megabite"));
   const scTile=(S.brand && sameBrand(S.brand,"Megabite"))? null : scSoon()? soonTile() : nzTile(tile("trophy","Scorecard", isLead()? "Your cycle results, your team and the top 3" : "Your cycle results and the top 3", ()=>{ ps.am=null; ps.cyc=null; go("mysc"); }, false, "amber"), "scorecard");   // 10 Dec 2026: AMs see their own December result plus the top 3 (the server blanks other months)
   const rosTile=can("roster")? nzTile(tile("team", isLead()? "Manpower · my team" : "Manpower", rosterSummary(), ()=>go("staff"), false, "violet"), "staff") : null;
-  const mbTiles=[isMbAm()? nzTile(tile("store","Availability check", av&&av.data? ((av.data.outlets||[]).some(x=>!x.sub)? plural((av.data.outlets||[]).filter(x=>!x.sub).length,"outlet")+" to check" : "All outlets checked") : "Items not live on Swiggy and Zomato", ()=>go("avail"), false, "mint"), "avail") : null, isMbAm()? nzTile(tile("ticket","Escalations and reports", escSummary(), ()=>{ esc.tab="review"; esc.touched=true; go("rep"); }, false, "violet"), "esc") : null];   // 15 Dec 2026: a Megabite AM has the Restaurant Manager tools
+  const mbTiles=[null, isMbAm()? nzTile(tile("ticket","Escalations and reports", escSummary(), ()=>{ esc.tab="review"; esc.touched=true; go("rep"); }, false, "violet"), "esc") : null];   // 15 Dec 2026: a Megabite AM has the Restaurant Manager tools
   w.append(h("p",{class:"sec-t", text:"What do you want to do?"}));
   if(isLead()){   // 10 Dec 2026: AM Lead: one tile per set, like an AM; inside each, two tiles: yours and your team's
     const open=k=> ()=>{ hub.kind=k; go("hub"); };
@@ -1544,17 +1543,7 @@ function nzExtra(){
     if(tr.length) out.push({id:"xf:idea", go:"staff", title:tr.length===1? "1 staff move could fill a short kitchen" : tr.length+" staff moves could fill short kitchens",
       text:tr.slice(0,2).map(t=>plural(t.people,"person").replace("persons","people")+" from "+t.from+" to "+t.to).join(" · ")+(tr.length>2? " and "+(tr.length-2)+" more" : "")+"."});
   }
-  const a=av&&av.data, rm=role()==="rm" || isMbAm(), today=new Date().toLocaleDateString("en-CA");
-  if(a && (rm || (isFrontend() && can("availability"))) && String(a.slot||"").slice(0,10)===today){   // only once today's check time has passed
-    const outs=a.outlets||[], lab=String(a.slotLabel||"").replace(/ ·.*/,"");
-    if(rm){ const o=outs.find(x=>!x.sub && x.items.length); if(o) out.push({id:"av:due", go:"avail", title:lab+" is due", text:plural(o.items.length,"item")+" to check."}); }
-    else {
-      const todo=outs.filter(x=>!x.sub && x.items.length), still=outs.filter(x=>x.stillOff.length);
-      const list=l=>l.slice(0,4).map(x=>x.outlet).join(", ")+(l.length>4? " and "+(l.length-4)+" more" : "")+".";
-      if(todo.length) out.push({id:"av:todo", go:"avail", title:plural(todo.length,"outlet")+" not checked yet", text:lab+": "+list(todo)});
-      if(still.length) out.push({id:"av:still", go:"avail", title:plural(still.length,"outlet")+" with items marked live, still off", text:list(still)});
-    }
-  }
+  // 17 Dec 2026: no availability reminders; Availability is the report only (no checks to do).
   return out;
 }
 let nzOpen="";
@@ -3112,38 +3101,27 @@ function loadAvail(){
 }
 const avTime=ms=> ms? new Date(ms).toLocaleTimeString("en-IN",{hour:"numeric", minute:"2-digit"}) : "";
 // One line for the Frontend POC home tile: outlets checked and items not live (Megabite and any brand added later).
-function availSummary(){
-  const d=av&&av.data; if(!d) return "Items not live, checked by Restaurant Managers";
-  const outs=d.outlets||[], off=outs.reduce((s,o)=>s+o.items.length,0), done=outs.filter(o=>o.sub).length, bad=outs.reduce((s,o)=>s+o.stillOff.length,0);
-  return bad? "Some items marked live are still off" : done<outs.length? "Checks are pending" : off? "All outlets checked" : "Everything is live";
+function availSummary(){   // 17 Dec 2026: the report is all there is, so the tile says how much of the menu is live
+  const d=avr&&avr.data; if(!d || d.empty || !d.now) return "Items not live on Swiggy and Zomato";
+  return Math.round(d.now.live)+"% live now · "+plural(d.now.off,"item")+" off";
 }
 function avGroups(items){   // by brand, in the order they come
   const g=[]; items.forEach(i=>{ let x=g.find(y=>y.brand===i.brand); if(!x) g.push(x={brand:i.brand, items:[]}); x.items.push(i); }); return g;
 }
 function renderOutletHome(){
-  if(!av || (!av.loading && !av.data && !av.err)) loadAvail();
-  const d=av&&av.data, first=(S.me||"").split(" ")[0], rm=role()==="rm";
+  loadAvr(false);
+  const rm=role()==="rm";
   const w=h("div",{class:"wrap slide"});
   const hero=homeHero([h("span",{class:"hp", text:ROLE_LABEL[role()]}),
     h("span",{class:"hp soft", text:(S.brand||"")+(rm && S.outlet? " · "+S.outlet : rm? "" : " · every outlet")})]);
   w.append(hero); { const ic=installCard(renderHome); if(ic) w.append(ic); }
-  if(av && av.err && !d) w.append(h("section",{class:"card"}, h("p",{class:"err", style:"margin:0", text:av.err}), h("button",{class:"btn small", style:"margin-top:10px", onclick:()=>{ av.err=null; loadAvail(); renderOutletHome(); }},"Try again")));
-  const o=d&&rm? avPick(d) : null;
-  const sub= !d? "Loading…" : (rm && d.outlets.length>1)? (d.outlets.some(x=>!x.sub)? plural(d.outlets.filter(x=>!x.sub).length,"outlet")+" to check · "+d.slotLabel : "All outlets checked · next check "+d.next) : rm? (o&&o.sub? "Checked at "+avTime(o.sub.at)+" · next check "+d.next : d.slotLabel+" is due now")
-    : (d.outlets.some(x=>!x.sub)? "Some outlets still to check" : "All outlets checked")+" · "+d.slotLabel;
   const openTk=(iss.list||[]).filter(t=>t.status!=="resolved").length;
-  w.append(h("div",{class:"tiles grid2"}, nzTile(tile("store", rm? "Availability check" : "Availability", sub, ()=>go("avail"), false, "mint"), "avail"),
+  w.append(h("div",{class:"tiles grid2"}, can("mbReports")? null : nzTile(tile("store", "Availability", availSummary(), ()=>go("avrep"), false, "mint"), "avail"),
     can("mbReports")? nzTile(tile("scorecard","Reports", repSummary(), ()=>go("rep"), false, "violet"),"mbrep") : (rm? soonTile() : null),
     can("mbReports")? tile("team","Manpower", mmSummary(), ()=>go("mm"), false, "violet") : null));   // Restaurant Managers see their own outlet (simpler view); the Tickets tile moved into Escalations; Manpower is its own card (15 Dec 2026)
   if(can("mbReports") && navigator.onLine) loadMm(false);
   if(rm && navigator.onLine && !iss.list) loadIssues(false);
   if(can("mbReports") && navigator.onLine) loadEsc(false);
-  if(d && !rm){
-    const todo=d.outlets.filter(x=>!x.sub || x.stillOff.length);
-    if(todo.length) w.append(h("section",{class:"card"}, h("div",{class:"card-h"}, h("span",{class:"tile-ic amber", style:"width:34px;height:34px;border-radius:10px"}, icon("alert")), h("h2",{text:"Needs attention"})),
-      ...todo.slice(0,8).map(x=>h("button",{class:"mini", onclick:()=>go("avail")}, h("b",{text:x.outlet+(x.rms.length? " · "+x.rms.join(", ") : "")}),
-        h("span",{class:"late-txt", text: !x.sub? "Not checked yet · "+plural(x.items.length,"item")+" not live" : plural(x.stillOff.length,"item")+" marked live, still off"})))));
-  }
   $("app").replaceChildren(w);
 }
 /* ---------- Escalations (9 Dec 2026, Megabite.gs mbEscalations): flagged orders (late, cancelled, slow kitchen, slow handover) to raise a ticket for or skip ---------- */
@@ -3165,12 +3143,14 @@ function repSummary(){ const o=esc.data? esc.data.items.length : 0; return o? "O
 function renderRep(){
   loadEsc(false); if(navigator.onLine) loadMbr(false); if(isMbMgr() && !iss.list) loadIssues(false);
   const w=h("div",{class:"wrap slide"}), rm=isMbMgr();
-  w.append(pageHead("Reports","Escalations and kitchen insights for Megabite."));
+  if(can("availability")) loadAvr(false);
+  w.append(pageHead("Reports","Escalations, kitchen insights and availability for Megabite."));
   nzBell(w,"mbrep",renderRep);
   const openTk=(iss.list||[]).filter(t=>t.mb && t.status!=="resolved").length;
   w.append(h("div",{class:"tiles grid2"},
     nzTile(tile("ticket","Escalations", escSummary(), ()=>{ esc.tab=rm? "review" : "tickets"; esc.touched=rm; go("esc"); }, false, "amber"),"esc"),
-    nzTile(tile("scorecard","Kitchen insights", mbrSummary(), ()=>go("mbrep"), false, "violet"),"mbrep")));
+    nzTile(tile("scorecard","Kitchen insights", mbrSummary(), ()=>go("mbrep"), false, "violet"),"mbrep"),
+    can("availability")? nzTile(tile("store","Availability", availSummary(), ()=>go("avrep"), false, "mint"),"avail") : null));   // 17 Dec 2026: the availability report lives inside Reports, not on Home
   $("app").replaceChildren(w);
 }
 /* ---------- Megabite manpower (15 Dec 2026, MbManpower.gs): Ideal and Actual per kitchen and brand, two ways with the Megabite sheet's tab ---------- */
@@ -3635,12 +3615,12 @@ function renderMbr(){
   $("app").replaceChildren(w);
 }
 /* ---------- Availability report (8 Dec 2026, Availability.gs availReport): trends and patterns from the sheet's report history ---------- */
-let avr={data:null, loading:false, err:null, at:0, errAt:0};
+let avr={data:null, loading:false, err:null, at:0, errAt:0, per:"week", open:"", bar:{}};
 function loadAvr(force){
   if(avr.loading) return;
   if(!force && avr.data && Date.now()-avr.at<600000) return;
   if(!force && avr.err && Date.now()-avr.errAt<120000) return;
-  if(!avr.data){ const c=cacheGet("avr"); if(c) avr.data=c; }
+  if(!avr.data){ const c=cacheGet("avr"); if(c && (c.periods||c.empty)) avr.data=c; }
   avr.loading=true; avr.err=null;
   call("availReport", S.auth).then(d=>{ avr.data=d; avr.at=Date.now(); cacheSet("avr", d); })
     .catch(e=>{ avr.errAt=Date.now(); avr.err= navigator.onLine? e.message : "You're offline. The report shows when you have signal."; })
@@ -3662,31 +3642,43 @@ function renderAvRep(){
   loadAvr(false);
   const d=avr.data, w=h("div",{class:"wrap slide"});
   w.append(pageHead("Availability report", "Items off over time, from the report fetched every 2 hours",
-    h("button",{class:"btn small ghost", "aria-label":"Refresh", disabled:avr.loading||null, onclick:()=>{ loadAvr(true); renderAvRep(); }}, icon("refresh")), "avail"));
+    h("button",{class:"btn small ghost", "aria-label":"Refresh", disabled:avr.loading||null, onclick:()=>{ loadAvr(true); renderAvRep(); }}, icon("refresh")), can("mbReports")? "rep" : "home"));
   if(avr.err && !d){ w.append(h("section",{class:"card"}, h("p",{class:"err", style:"margin:0", text:avr.err}))); $("app").replaceChildren(w); return; }
   if(!d){ w.append(h("p",{class:"muted", style:"margin-top:16px", text:"Loading the report…"})); $("app").replaceChildren(w); return; }
   if(d.empty){ w.append(h("p",{class:"muted", style:"margin-top:16px", text:"There is no report history yet."})); $("app").replaceChildren(w); return; }
-  const pct={u:"%", good:"up"}, dl=mbrDelta(pct, d.d7, d.p7), since=new Date(d.since).toLocaleDateString("en-IN",{day:"numeric",month:"short"});
+  const since=new Date(d.since).toLocaleDateString("en-IN",{day:"numeric",month:"short"});
+  if(!d.periods){ w.append(h("p",{class:"muted", style:"margin-top:16px", text:"Updating the report…"})); loadAvr(true); $("app").replaceChildren(w); return; }
+  const per=d.periods[avr.per]||d.periods.week, pc=per.cur, pp=per.prev;
   w.append(h("p",{class:"tiny muted", style:"margin:8px 2px 0", text:"Items not live on Swiggy and Zomato · report of "+(d.reportLabel||"—")+" · history since "+since}));
-  w.append(h("div",{class:"kgrid"},
-    h("div",{class:"kpi"}, h("span",{class:"kl", text:"Live now"}), h("span",{class:"kv "+(d.now.live>=90?"t-ok":d.now.live>=75?"t-warn":"t-bad"), text:avrPc(d.now.live)}), h("span",{class:"kd", text:(d.now.total-d.now.off)+" of "+d.now.total+" items"})),
-    h("div",{class:"kpi"}, h("span",{class:"kl", text:"Live, last 7 days"}), h("span",{class:"kv", text:avrPc(d.d7)}), h("span",{class:"kd "+dl.c, text:dl.t+" vs the 7 before"})),
-    h("div",{class:"kpi"}, h("span",{class:"kl", text:"Items off now"}), h("span",{class:"kv", text:String(d.now.off)}), h("span",{class:"kd", text:"listed below"})),
-    h("div",{class:"kpi"}, h("span",{class:"kl", text:"Reports in history"}), h("span",{class:"kv", text:String(d.runs)}), h("span",{class:"kd", text:"about every 2 hours"}))));
+  w.append(h("div",{class:"seg", role:"tablist", style:"margin-top:12px"}, ...[["day","Yesterday"],["week","7 days"],["month","Month"]].map(([k,l])=>
+    h("button",{role:"tab", "aria-selected":String(avr.per===k), onclick:()=>{ avr.per=k; keepScroll(renderAvRep); }}, l))));
+  const fd=x=>new Date(x+"T12:00:00").toLocaleDateString("en-IN",{day:"numeric",month:"short"}), span= per.from===per.to? new Date(per.from+"T12:00:00").toLocaleDateString("en-IN",{weekday:"short",day:"numeric",month:"short"}) : fd(per.from)+" – "+fd(per.to);
+  w.append(h("p",{class:"tiny muted", style:"margin:10px 2px 0", text:per.label+" · "+span+" · arrows "+per.vs}));
+  // Figure cards, the same look as Kitchen Insights: tap one to open its chart.
+  const AVM=[{k:"live", l:"Menu live", u:"%", good:"up", ser:d.series}, {k:"off", l:"Items off (average)", u:"", good:"down", ser:d.seriesOff}];
+  const lastv=a=>{ for(let i=a.length-1;i>=0;i--) if(a[i]!=null) return a[i]; return null; };
+  const avHero=m=>{ const s=m.ser, c=pc[m.k], dl=mbrDelta(m,c,pp[m.k]), pv=mbrParts(m,c), ix= avr.bar[m.k]==null? 6 : avr.bar[m.k], vv=s.d.slice(-7), dd=d.days.slice(-7);
+    return h("section",{class:"hero2"}, h("div",{class:"hl", text:m.l+" · "+per.label}), h("div",{class:"hv"}, pv.n, pv.u? h("small",{text:pv.u}) : null),
+      h("div",{class:"hrow"}, h("span",{class:"chip2 "+dl.c, text:dl.t+" "+per.vs})),
+      h("div",{style:"background:#fff; color:#111418; border-radius:14px; padding:8px 8px 6px; margin-top:12px"}, h("div",{class:"tiny muted", style:"margin:0 0 2px 4px", text:"Last 7 days · tap a bar · dashed line is the average"}),
+        mbrBars(s.d, d.days, m, avr.bar[m.k], "#2F6FDE", "#CFE0FA", i=>{ avr.bar[m.k]=i; keepScroll(renderAvRep); }),
+        h("div",{class:"sd", style:"margin:2px 0 0 4px; font-size:12px; color:#5B6573", text: vv[ix]==null? mbrDayLbl(dd[ix])+" · no data" : mbrDayLbl(dd[ix])+" · "+mbrFmt(m,vv[ix])})),
+      h("div",{class:"hmeta"}, h("span",null,"7-day",h("b",{text:mbrFmt(m,lastv(s.ma7))})), h("span",null,"28-day",h("b",{text:mbrFmt(m,lastv(s.ma28))})), h("span",null,"Reports",h("b",{text:String(pc.runs)})))); };
+  w.append(h("div",{class:"kgrid"}, ...AVM.map(m=>{ const dl=mbrDelta(m,pc[m.k],pp[m.k]), pv=mbrParts(m,pc[m.k]);
+      return h("button",{class:"kpi"+(avr.open===m.k?" on":""), onclick:()=>{ avr.open= avr.open===m.k? "" : m.k; keepScroll(renderAvRep); }},
+        h("span",{class:"kl", text:m.l}), h("span",{class:"kv"}, pv.n, pv.u? h("small",{text:pv.u}) : null), h("span",{class:"kd "+dl.c, text:dl.t}), h("span",{class:"kp", text:"Before: "+mbrFmt(m,pp[m.k])})); }),
+    h("div",{class:"kpi"}, h("span",{class:"kl", text:"Off right now"}), h("span",{class:"kv "+(d.now.live>=90?"t-ok":d.now.live>=75?"t-warn":"t-bad"), text:String(d.now.off)}), h("span",{class:"kd", text:"of "+d.now.total+" items · listed below"}))));
+  { const om=AVM.find(m=>m.k===avr.open); if(om) w.append(avHero(om)); }
   w.append(h("section",{class:"card"}, h("div",{class:"card-h"}, h("h2",{text:"What stands out"})),
     ...d.insights.map(x=>h("div",{class:"insight"+(x.good?"":" bad")}, h("span",{class:"dot"}), h("span",{text:x.text})))));
-  const lm={l:"Live items", u:"%", good:"up"}, last=a=>{ for(let i=a.length-1;i>=0;i--) if(a[i]!=null) return a[i]; return null; };
-  w.append(h("section",{class:"card"}, h("div",{class:"card-h"}, h("h2",{text:"Share of the menu that is live"})),
-    h("p",{class:"tiny muted", style:"margin:-6px 0 8px", text:"Last 60 days · 7-day figure now "+avrPc(last(d.series.ma7))+" · 28-day "+avrPc(last(d.series.ma28))}),
-    h("div",{class:"mchart"}, mbrChart(lm, d.days, d.series)),
-    h("div",{class:"mleg"}, h("span",null,h("i",{style:"background:#B8C2CF;height:6px;width:6px;border-radius:50%"}),"Each day"), h("span",null,h("i",{style:"background:#2F6FDE"}),"7-day"), h("span",null,h("i",{style:"background:#0F8A6C"}),"28-day"))));
-  if(d.categories.length) w.append(h("section",{class:"card"}, h("div",{class:"card-h"}, h("h2",{text:"Categories most often off · last 14 days"})),
-    h("table",{class:"ptbl"}, h("thead",null,h("tr",null,...["Category","Avg off","Fully off","Worst at"].map(t=>h("th",{text:t})))),
-      h("tbody",null,...d.categories.map(c=>h("tr",null, h("td",{text:c.name}), h("td",{class:c.avgOff>=50?"late-txt":"", text:avrPc(c.avgOff)}), h("td",{text:avrPc(c.fullyOff)}), h("td",{text:c.worstHour==null? "—" : avrHr(c.worstHour)}))))),
-    h("p",{class:"tiny muted", style:"margin:8px 0 0", text:"Avg off = share of the category's items off, averaged over every report. Fully off = reports where every item in it was off."})));
-  if(d.brands.length) w.append(h("section",{class:"card"}, h("div",{class:"card-h"}, h("h2",{text:"Brands in this kitchen"})),
-    h("table",{class:"ptbl"}, h("thead",null,h("tr",null,...["Brand","Live now","7 days","Before"].map(t=>h("th",{text:t})))),
-      h("tbody",null,...d.brands.map(b=>h("tr",null, h("td",{text:b.name+" ("+b.total+")"}), h("td",{class:b.now<50?"late-txt":"", text:avrPc(b.now)}), h("td",{text:avrPc(b.d7)}), h("td",{text:avrPc(b.p7)})))))));
+  const pl=avr.per==="day"? "Yesterday" : avr.per==="month"? "Month" : "7 days", arrow=(c,p,goodUp)=>{ if(c==null||p==null||Math.abs(c-p)<0.5) return ""; const up=c>p; return h("span",{class:(up===goodUp?"t-ok":"t-bad"), style:"font-size:11px; margin-left:4px", text:(up?"▲ ":"▼ ")+Math.abs(c-p).toFixed(0)}); };
+  if(d.categories.length) w.append(h("section",{class:"card"}, h("div",{class:"card-h"}, h("h2",{text:"Categories Most Often Off"}), h("span",{class:"tiny muted", style:"margin-left:auto", text:per.label})),
+    h("table",{class:"ptbl"}, h("thead",null,h("tr",null,...["Category",pl,"Before","Fully off","Worst at"].map(t=>h("th",{text:t})))),
+      h("tbody",null,...d.categories.slice().sort((a,b)=>((b.per[avr.per]||{}).cur||0)-((a.per[avr.per]||{}).cur||0)).map(c=>{ const x=c.per[avr.per]||{}; return h("tr",null, h("td",{text:c.name}), h("td",{class:x.cur>=50?"late-txt":""}, avrPc(x.cur), arrow(x.cur,x.prev,false)), h("td",{text:avrPc(x.prev)}), h("td",{text:avrPc(c.fullyOff)}), h("td",{text:c.worstHour==null? "—" : avrHr(c.worstHour)})); }))),
+    h("p",{class:"tiny muted", style:"margin:8px 0 0", text:"The share of a category's items that were off, averaged over every report in the period, against the period before. Fully off and Worst at use the last 14 days."})));
+  if(d.brands.length) w.append(h("section",{class:"card"}, h("div",{class:"card-h"}, h("h2",{text:"Brands in This Kitchen"}), h("span",{class:"tiny muted", style:"margin-left:auto", text:per.label})),
+    h("table",{class:"ptbl"}, h("thead",null,h("tr",null,...["Brand","Live now",pl,"Before"].map(t=>h("th",{text:t})))),
+      h("tbody",null,...d.brands.map(b=>{ const x=(b.per&&b.per[avr.per])||{}; return h("tr",null, h("td",{text:b.name+" ("+b.total+")"}), h("td",{class:b.now<50?"late-txt":"", text:avrPc(b.now)}), h("td",null, avrPc(x.cur), arrow(x.cur,x.prev,true)), h("td",{text:avrPc(x.prev)})); })))));
   w.append(h("section",{class:"card"}, h("div",{class:"card-h"}, h("h2",{text:"When items are off · by hour"})),
     h("p",{class:"tiny muted", style:"margin:-6px 0 8px", text:"Average share of the menu off in each report, last 28 days."}),
     h("div",{class:"mchart"}, avrHours(d.hours)),
