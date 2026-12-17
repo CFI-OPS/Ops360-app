@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612171338";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612171349";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -2344,6 +2344,13 @@ function loadPocs(city){
   if(!city) return;
   call("ticketPocs", S.auth, S.brand||"", city).then(p=>{ if(rs===mine && mine.pocsCity===city){ mine.pocs=p||{}; if(page==="raise") renderRaiseKeep(); } }).catch(()=>{ if(rs===mine && mine.pocsCity===city){ mine.pocs={}; if(page==="raise") renderRaiseKeep(); } });
 }
+/** Kitchen dropdown (17 Dec 2026): grouped by city, with "all kitchens in the city" first. Every Megabite kitchen is in Bangalore today, so that is the city shown. */
+function kitchenPick(outlets, cur, onchange){
+  const city="Bangalore", ks=(outlets||[]).filter(o=>o!=="All");
+  return h("label",{class:"pick"}, h("span",{text:"Select kitchen"}),
+    h("select",{class:"field", "aria-label":"Select kitchen", onchange:e=>onchange(e.target.value)},
+      h("optgroup",{label:city}, h("option",{value:"All", selected:(cur==="All"||!cur)||null}, city+" · all kitchens ("+ks.length+")"), ...ks.map(k=>h("option",{value:k, selected:k===cur||null}, k)))));
+}
 function chips(name, values, cur, onpick){
   return h("div",{class:"chips", role:"radiogroup", "aria-label":name}, ...values.map(v=>h("button",{class:"chip", role:"radio", "aria-checked":String(v===cur), onclick:()=>onpick(v)}, v)));
 }
@@ -3455,7 +3462,7 @@ function itemsTab(w,r,d){
     r.items.length? h("p",{class:"tiny muted", style:"margin:-6px 0 8px", text:tot+" items sold across the top "+r.items.length}) : h("p",{class:"muted", text:"No item data for these days yet."}),
     ...r.items.map(x=>h("div",{class:"mini", style:"display:block"}, h("div",{class:"row", style:"justify-content:space-between"}, h("b",null, h("span",{class:"rank", text:String(r.items.indexOf(x)+1)}), x.name), h("span",{text:x.qty+" sold"})),
       h("div",{style:"height:6px;border-radius:3px;background:#E1E9E8;margin-top:6px"}, h("div",{style:"height:6px;border-radius:3px;background:#2F6FDE;width:"+Math.round(100*x.qty/max)+"%"}))))));
-  w.append(h("p",{class:"tiny muted", style:"margin:14px 4px 24px", text:"Item names come from UrbanPiper orders; newer orders may not have item details yet."}));
+  w.append(h("p",{class:"tiny muted", style:"margin:14px 4px 24px", text:"Item names come from the MIS sheet and UrbanPiper orders; today's orders may not have item details until the next refresh."}));
 }
 /** Last 7 days as bars: value above each bar, weekday letter below, dashed line = the 7-day average. Tap a bar to read its day. */
 const mbrShort=(m,x)=>{ if(x==null||!isFinite(x)) return ""; if(m.u==="₹"||x>=1000) return x>=100000? (x/100000).toFixed(1)+"L" : x>=1000? (x/1000).toFixed(1)+"k" : String(Math.round(x)); return x<10&&m.u!==""? x.toFixed(1) : String(Math.round(x)); };
@@ -3552,7 +3559,7 @@ function renderMbr(){
   const tabs=merged? MBR_TABS.filter(t=>t[0]==="overview"||t[0]==="items") : MBR_TABS.filter(t=>t[0]!=="items"), tab=tabs.some(t=>t[0]===mbr.tab)? mbr.tab : "overview", tdef=MBR_TABS.find(t=>t[0]===tab);
   const M= tdef[2]? Mall.filter(m=>tdef[2].indexOf(m.k)>=0) : Mall;
   const tstat=(m,v)=>{ const t=TG[m.k]; if(t==null||v==null||m.good!=="down") return ""; return v<=t? "t-ok" : v<=t*1.15? "t-warn" : "t-bad"; };
-  if(d.outlets.length>2 || (d.simple && d.outlets.length>1)) w.append(h("div",{style:"margin-top:12px"}, chips("Outlet", d.outlets, mbr.outlet, v=>{ mbr.outlet=v; mbr.data=null; loadMbr(true); renderMbr(); })));
+  if(d.outlets.length>2 || (d.simple && d.outlets.length>1)) w.append(h("div",{style:"margin-top:12px"}, kitchenPick(d.outlets, mbr.outlet, v=>{ mbr.outlet=v; mbr.data=null; loadMbr(true); renderMbr(); })));
   w.append(h("div",{class:"chips scroll", style:"margin-top:12px", role:"tablist"}, ...tabs.map(t=>h("button",{class:"chip", role:"tab", "aria-selected":String(tab===t[0]), "aria-checked":String(tab===t[0]), onclick:()=>{ mbr.tab=t[0]; if(t[2]&&t[2].length&&t[2].indexOf(mbr.metric)<0) mbr.metric=t[2][0]; keepScroll(renderMbr); }}, t[1]))));
   if(tab==="items"){ itemsTab(w,r,d); $("app").replaceChildren(w); return; }
   w.append(h("div",{class:"seg", role:"tablist"}, ...[["day","Yesterday"],["week","7 days"],["month","Month"]].map(([k,l])=>
@@ -3602,9 +3609,10 @@ function renderMbr(){
   const rows=(title, list, name, sub, figs)=>{ const mx=Math.max(1,...list.map(x=>x.orders));
     return h("section",{class:"card"}, h("div",{class:"card-h"}, h("h2",{text:title})), ...list.map(x=>h("div",{class:"prow"},
       h("div",{class:"pt"}, h("b",{text:name(x)}), h("span",{text:sub(x)})), h("div",{class:"pbar"}, h("i",{style:"width:"+Math.round(100*x.orders/mx)+"%"})),
-      h("div",{class:"pm"}, ...figs(x).map(f=>h("div",null, h("em",{text:f[0]}), h("b",{class:f[2]||"", text:f[1]}))))))); };
+      h("div",{class:"pm", style:figs(x).length>3? "grid-template-columns:repeat(2,1fr)" : null}, ...figs(x).map(f=>h("div",null, h("em",{text:f[0]}), h("b",{class:f[2]||"", text:f[1]}))))))); };
   if(tab==="overview" && r.outlets && r.outlets.length>1) w.append(rows("Outlets · last 7 days", r.outlets, x=>x.name, x=>plural(x.orders,"order"),
-    x=>[["Kitchen",mbrFmt(fm("kpt"),x.kpt)],["To deliver",mbrFmt(fm("o2d"),x.o2d)],["Late",mbrFmt(fm("late"),x.late), x.late>=10?"red":""]]));
+    x=>[["Kitchen",mbrFmt(fm("kpt"),x.kpt)],["Handover wait",mbrFmt(fm("foodWait"),x.foodWait)],["To deliver",mbrFmt(fm("o2d"),x.o2d)],["Late",mbrFmt(fm("late"),x.late), x.late>=10?"red":""]]));
+  if(tab==="overview" && r.outlets && r.outlets.length>1) w.append(h("p",{class:"tiny muted", style:"margin:-6px 4px 10px", text:"Late = an order that took more than "+d.lateMin+" minutes from the customer placing it to being delivered (cancelled orders not counted). Kitchen = order accepted to food ready. Handover wait = food ready to the rider picking it up."}));
   if(merged && tab==="overview") mbrTower(w,d,r,P,TG,"rest");   // busy hours and delivery partners, once, after the figures
   if(tab==="delivery" && r.partners.length && !simple) w.append(rows("Delivery partners · last 28 days", r.partners, x=>x.name, x=>plural(x.orders,"order"),
     x=>[["To deliver",mbrFmt(fm("o2d"),x.o2d)],["Late",mbrFmt(fm("late"),x.late), x.late>=10?"red":""],["Cost / order",mbrFmt(fm("cost"),x.cost)]]));
