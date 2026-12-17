@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612161919";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612171137";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -594,7 +594,7 @@ function applyQuestions(){
   const fx=(typeof S!=="undefined" && S && S.visit && S.visit.fix)? S.visit.fix.gaps.map(x=>String(x).toUpperCase()) : null;   // fixing a central audit: only its failed questions, each with a photo (16 Dec 2026)
   if(fx){ SECTIONS=(ALL_SECTIONS||[]).map(s=>Object.assign({}, s, {items:s.items.filter(i=>fx.indexOf(String(i.id).toUpperCase())>=0).map(i=>Object.assign({}, i, {photo:true}))})).filter(s=>s.items.length);
     ITEMS=SECTIONS.flatMap(s => s.items.map(i => Object.assign({sec:s.id}, i))); STEPS=SECTIONS.map(s => s.id).concat(["finish"]); return; }
-  SECTIONS=(ALL_SECTIONS||[]).map(s=>Object.assign({}, s, {items:s.items.filter(i=>(!i.brand || !b || brandIn(i.brand,b)) && (!i.for || !kind || brandIn(i.for,kind) || brandIn(i.for,"All")) && !(kind==="Central Auditor" && i.brand && !/^all\b/i.test(String(i.brand).trim())))})).filter(s=>s.items.length);
+  SECTIONS=(ALL_SECTIONS||[]).map(s=>Object.assign({}, s, {items:s.items.filter(i=>(!i.brand || !b || /^all\b/i.test(String(i.brand).trim()) || brandIn(i.brand,b)) && (!i.for || !kind || brandIn(i.for,kind) || brandIn(i.for,"All")) && !(kind==="Central Auditor" && i.brand && !/^all\b/i.test(String(i.brand).trim())))})).filter(s=>s.items.length);
   ITEMS=SECTIONS.flatMap(s => s.items.map(i => Object.assign({sec:s.id}, i))); STEPS=SECTIONS.map(s => s.id).concat(["finish"]);
 }
 const API_URL = window.OPS_API || "";   // set only on the GitHub-hosted page
