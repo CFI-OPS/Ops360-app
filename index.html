@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612171727";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612171741";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -497,7 +497,11 @@ button.ktile{cursor:pointer}
 .k-violet{background:#F3EFFC; border-color:transparent} .k-violet b,.k-violet .ktile-l{color:#5B3FB0}
 .k-live b::after{content:""; width:9px; height:9px; border-radius:50%; background:#14A085; display:inline-block; box-shadow:0 0 0 4px rgba(20,160,133,.18)}
 .kd.up{color:#16723E} .kd.down{color:#9F2A22}
-.amline{display:grid; grid-template-columns:minmax(0,1fr) auto 52px; align-items:center; gap:10px; width:100%; border:0; background:none; padding:10px 0; border-bottom:1px solid var(--line); text-align:left; font:inherit; color:var(--ink); cursor:pointer}
+.amhead{display:grid; grid-template-columns:minmax(0,1fr) auto 64px; gap:10px; padding:8px 0 4px; border-bottom:1px solid var(--line); font-size:12px; font-weight:700; color:var(--ink-3)} .amhead span:nth-child(2){text-align:center; min-width:84px} .amhead span:last-child{text-align:right}
+.amline-d{display:flex; flex-direction:column; align-items:center; gap:3px; min-width:84px} .amline-d small{font-size:12px; color:var(--ink-2)} .amline-d small.late-txt{color:var(--fail)}
+.amempty{display:flex; flex-direction:column; gap:4px; padding:12px 14px; margin-top:6px; border-radius:12px; background:var(--soft)} .amempty b{font-size:14.5px} .amempty span{font-size:13px; color:var(--ink-2)}
+.amline-ns{justify-self:end; font-size:12px; color:var(--ink-3); text-align:right}
+.amline{display:grid; grid-template-columns:minmax(0,1fr) auto 64px; align-items:center; gap:10px; width:100%; border:0; background:none; padding:10px 0; border-bottom:1px solid var(--line); text-align:left; font:inherit; color:var(--ink); cursor:pointer}
 .amline:last-child{border-bottom:0}
 .amline .pill{justify-self:end}
 .amline-n{min-width:0} .amline-n b{display:block; font-size:14px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis} .amline-n small{font-size:12px}
@@ -1948,11 +1952,15 @@ function amDots(n, target, onPace){
   if(n>t) box.append(h("em",{text:"+"+(n-t)}));
   return box;
 }
+/** One AM row (17 Dec 2026, labelled): name and last audit; dots with "2 of 7"; average score, or "No audits yet". */
+function amLast(x){ const a= x.last? Math.floor((Date.now()-x.last)/86400000) : null;
+  return h("small",{class: a==null || a>2? "late-txt" : "muted", text: a==null? "No audit yet" : a===0? "Audited today" : "Last audit "+a+" d ago"}); }
+function amHead(){ return h("div",{class:"amhead", "aria-hidden":"true"}, h("span",{text:"AM"}), h("span",{text:"Audits done"}), h("span",{text:"Avg score"})); }
 function amLine(x, d, onclick, sub){
-  return h("button",{class:"amline", onclick:()=>onclick(x.name)},
-    h("div",{class:"amline-n"}, h("b",{text:x.name}), sub||h("small",{class:"muted", text:x.audits+" of "+d.target+" done"})),
-    amDots(x.audits, d.target, x.audits>=d.expected),
-    h("span",{class:"pill "+bandPill(x.score), text:x.score==null?"—":x.score+"%"}));
+  return h("button",{class:"amline", onclick:()=>onclick(x.name), "aria-label":x.name+": "+x.audits+" of "+d.target+" audits"+(x.score==null? ", no score yet" : ", average score "+x.score+"%")},
+    h("div",{class:"amline-n"}, h("b",{text:x.name}), sub||amLast(x)),
+    h("div",{class:"amline-d"}, amDots(x.audits, d.target, x.audits>=d.expected), h("small",{class:x.audits? "" : "late-txt", text:x.audits+" of "+d.target})),
+    x.score==null? h("span",{class:"amline-ns", text:"No score"}) : h("span",{class:"pill "+bandPill(x.score), text:x.score+"%"}));
 }
 /** "How the audits work" (17 Dec 2026): the rules behind every number on the Audits screen, hidden until asked for. */
 function audHow(){
@@ -2045,7 +2053,10 @@ function renderDashboard(){
   const amc=h("section",{class:"card"}, h("div",{class:"card-h", style:"justify-content:space-between; margin-bottom:2px"}, h("h2",{text:"AMs"}), h("span",{class:"tiny muted", text:d.target+" each · "+(d.expected||0)+" due by now"})));
   const bl=d.ams.slice().sort((a,b)=>(a.audits-b.audits) || ((a.last||0)-(b.last||0)));
   if(!nA) amc.append(h("p",{class:"small muted", text:"No active AMs for this brand."}));
-  bl.slice(0,5).forEach(x=>amc.append(amLine(x, d, openAm)));
+  const started=d.ams.filter(x=>x.audits>0).length;
+  if(nA && !started) amc.append(h("div",{class:"amempty"}, h("b",{text:"No audits yet this period"}),
+    h("span",{text:"Each AM has "+d.target+" to do by "+new Date(d.to-1).toLocaleDateString("en-IN",{day:"numeric", month:"short"})+(d.expected? " · "+d.expected+" due by today." : ".")})));
+  else { if(nA) amc.append(amHead()); bl.slice(0,5).forEach(x=>amc.append(amLine(x, d, openAm))); }
   if(nA>5) amc.append(h("button",{class:"linkbtn", onclick:()=>{ dash.amSort="fewest"; go2("ams")(); }}, "See all "+nA+" AMs ›"));
   w.append(amc);
   // Sections and the last cycles side by side
@@ -2077,10 +2088,10 @@ function dashAms(w, d, openAm){
     h("button",{class:"bchip", "aria-pressed":String(sort===v), onclick:()=>{ dash.amSort=v; keepScroll(renderDashboard); }}, l))));
   const card=h("section",{class:"card", style:"padding:4px 14px"});
   if(!list.length) card.append(h("p",{class:"small muted", text:"No active AMs for this brand."}));
-  list.forEach(x=>{ const a=ago(x), late=a==null || a>2;
-    card.append(amLine(x, d, openAm, h("small",{class:late? "late-txt" : "muted", text:(a==null? "no audits yet" : a===0? "audited today" : "last audit "+a+" d ago")+" · "+x.audits+"/"+d.target}))); });
+  if(list.length) card.append(amHead());
+  list.forEach(x=>card.append(amLine(x, d, openAm)));
   w.append(card);
-  w.append(h("p",{class:"tiny muted", style:"margin:0 4px", text:"Dots: one per audit (green on pace, amber behind). Red date: no audit for more than 2 days. Tap a name to see their audits."}));
+  w.append(h("p",{class:"tiny muted", style:"margin:0 4px", text:"Dots: one per audit this period (green on pace, amber behind). Avg score: the average of the AM's audits this period. Red: no audit for more than 2 days. Tap a name to see their audits."}));
 }
 function dashAudits(w, plist){
   if(aud.err){ w.append(h("p",{class:"err", style:"margin-top:12px", text:aud.err})); return; }
@@ -4008,14 +4019,14 @@ function renderAvRep(){
     h("div",{class:"mleg"}, h("span",null,h("i",{style:"background:#2F6FDE"}),"Under 20%"), h("span",null,h("i",{style:"background:#E8A33D"}),"20%+ off"), h("span",null,h("i",{style:"background:#D93B30"}),"35%+ off")),
     h("div",{class:"chips scroll", style:"margin-top:10px"}, ...d.dow.filter(x=>x.off!=null).map(x=>h("span",{class:"chip", text:x.d+" "+Math.round(x.off)+"% off"})))));
   const itemsSec=()=>h("section",{class:"card"}, h("div",{class:"card-h"}, h("h2",{text:"Items off now"})),
-    d.tracked? h("p",{class:"tiny muted", style:"margin:-6px 0 8px", text:"Item history started "+fmtDT(d.tracked.from)+" ("+d.tracked.runs+" reports so far), so \"off since\" and \"off in\" fill in as it builds."})
+    d.tracked? h("p",{class:"tiny muted", style:"margin:-6px 0 8px", text:"\"Off since\" comes from UrbanPiper's switch log (last 10 days, via the MIS sheet). \"Off in\" uses Ops360's own history, kept since "+fmtDT(d.tracked.from)+" ("+d.tracked.runs+" reports so far) for comparing over time."})
       : h("p",{class:"tiny muted", style:"margin:-6px 0 8px", text:"Item history starts with the next report; until then only the current list shows."}),
     d.items.length && d.tracked? h("div",{class:"mleg", style:"margin:0 0 6px"}, h("span",null,h("i",{style:"background:#1F9D55"}),"Off under 3 hours"), h("span",null,h("i",{style:"background:#E8A33D"}),"3 to 12 hours"), h("span",null,h("i",{style:"background:#D93B30"}),"Over 12 hours")) : null,
     ...(d.items.length? d.items.map(i=>{
       const age= i.since? Date.now()-i.since : null, hrs= age==null? null : age/36e5, long= i.sinceStart || (hrs!=null && hrs>=12), col= age==null? "#B8C2CF" : long? "#D93B30" : hrs>=3? "#E8A33D" : "#1F9D55";
       const dur= age==null? "" : hrs<1? "under 1 hour" : hrs<24? Math.floor(hrs)+" hr" : Math.floor(hrs/24)+" d "+Math.floor(hrs%24)+" hr";
       return h("div",{class:"mini", style:"border-left:4px solid "+col+"; padding-left:10px"}, h("b",{text:i.item}),
-        h("span",{text:[i.brand, i.category, i.store].filter(Boolean).join(" · ")+(i.since? " · off "+(i.sinceStart? "for at least "+(()=>{ const hh=(Date.now()-d.tracked.from)/36e5; return hh<24? Math.floor(hh)+" hr" : Math.floor(hh/24)+" d "+Math.floor(hh%24)+" hr"; })()+" (we only started tracking on "+fmtDT(d.tracked.from)+")" : "for "+dur+", since "+fmtDT(i.since))+(i.offPct!=null? " · off in "+i.offPct+"% of reports" : "") : "")})); }) : [h("p",{class:"muted", style:"margin:0", text:"Everything is live."})]),
+        h("span",{text:[i.brand, i.category, i.store].filter(Boolean).join(" · ")+(i.since? " · off "+(i.sinceStart? "for at least "+(()=>{ const from=i.before||d.tracked.from, hh=(Date.now()-from)/36e5; return hh<24? Math.floor(hh)+" hr" : Math.floor(hh/24)+" d "+Math.floor(hh%24)+" hr"; })()+(i.before? " (UrbanPiper's log only goes back to "+fmtDT(i.before)+")" : " (we only started tracking on "+fmtDT(d.tracked.from)+")") : "for "+dur+", since "+fmtDT(i.since))+(i.offPct!=null? " · off in "+i.offPct+"% of reports" : "") : "")})); }) : [h("p",{class:"muted", style:"margin:0", text:"Everything is live."})]),
     d.backHours && d.backHours.length? h("p",{class:"tiny muted", style:"margin:10px 0 0", text:"Items came back live most around "+d.backHours.slice().sort((a,b)=>b.n-a.n).slice(0,3).map(x=>avrHr(x.h)+" ("+x.n+")").join(", ")+"."}) : null);
   if(avr.per==="off"){ while(w.lastChild!==segEl) w.removeChild(w.lastChild); w.append(itemsSec()); }   // the Items off tab shows only the live list
   w.append(h("p",{class:"tiny muted", style:"margin:14px 4px 24px", text:"Trends come from the availability sheet's own history (every report since "+since+"). Item-level history is saved by Ops360 from each new report. Tapping \"Live now\" in a check changes nothing in UrbanPiper."}));
@@ -4172,7 +4183,7 @@ function renderStaff(){
   const s=roStats(base);
   const setF=k=>()=>{ ro.filter= ro.filter===k? "all" : k; renderStaff(); };
   { const live=base.filter(r=>r.live && r.ideal!=="" && r.actual!==""), idl=live.reduce((a,r)=>a+(+r.ideal||0),0), act=live.reduce((a,r)=>a+(+r.actual||0),0), full=live.filter(r=>+r.actual>=+r.ideal).length;
-    w.append(storyLine(s.missing? [plural(s.missing,"person")+" short","bad"] : ["Every kitchen is fully staffed","good"], s.missing? " across "+plural(s.short,"kitchen")+(s.extra? ". "+s.extra+" extra elsewhere." : ".") : (s.extra? ". "+s.extra+" extra "+(s.extra===1?"person":"people")+" could move." : ".")));
+    w.append(storyLine(s.missing? [roPeople(s.missing)+" short","bad"] : ["Every kitchen is fully staffed","good"], s.missing? " across "+plural(s.short,"kitchen")+(s.extra? ". "+s.extra+" extra elsewhere." : ".") : (s.extra? ". "+s.extra+" extra "+(s.extra===1?"person":"people")+" could move." : ".")));
     if(live.length) w.append(ringRow([{pct:idl? Math.min(100,100*act/idl) : null, col: s.missing? BAND.a : BAND.g, center:act+"/"+idl, label:"people vs ideal"}, {pct:100*full/live.length, col: full<live.length? BAND.a : BAND.g, center:full+"/"+live.length, label:"kitchens full", onclick:setF("short")}])); }
   w.append(h("div",{class:"sumgrid"}, sumRow([[String(s.missing), (s.missing===1? "person" : "people")+" short, across "+plural(s.short,"kitchen"), s.missing?"red":"", setF("short"), ro.filter==="short"],
       [String(s.extra), "extra "+(s.extra===1? "person" : "people")+", across "+plural(s.extraK,"kitchen"), s.extra?"green":"", setF("extra"), ro.filter==="extra"]]),
@@ -4272,10 +4283,19 @@ function roEarn(d){
 const roZoneOk=(d,pairs)=>{ if(!ro.zone) return true; const zs=pairs.map(([c,k])=>{ const r=d.rows.find(r=>r.kitchen===k && String(r.city||"").trim().toLowerCase()===String(c||"").trim().toLowerCase()); return r? String(r.zone||"").trim() : null; }).filter(z=>z!==null);
   return !zs.length || zs.includes(ro.zone); };
 const roCityOk=c=>!ro.city || String(c||"").trim().toLowerCase()===String(ro.city).trim().toLowerCase();
+// Transfers between AMs (recorded) that match the filters on the screen
+function roMoves(d){
+  const liveOf=(city,k)=>{ const r=d.rows.find(r=>r.kitchen===k && String(r.city||"").trim().toLowerCase()===String(city||"").trim().toLowerCase()); return r? !!r.live : true; };
+  return (d.moves||[]).filter(x=>(!ro.am || x.fromAm===ro.am || x.toAm===ro.am) && (roCityOk(x.city) || roCityOk(x.toCity)) && roZoneOk(d,[[x.city,x.from],[x.toCity,x.to]])
+    && (!ro.stat || (ro.stat==="live")===(liveOf(x.city,x.from) && liveOf(x.toCity,x.to))));
+}
+/* "Act now" (17 Dec 2026): transfers waiting for this person first, then the suggested moves, the top 3 with "See all".
+   Replaces the two "Suggested transfers" columns and the separate "Confirm transfer" card. */
 function roSuggest(w, d){
+  const wait=roMoves(d).filter(x=>x.canConfirm);
   const tr=(d.transfers||[]).filter(t=>(!ro.am || t.fromAm===ro.am || t.toAm===ro.am) && roCityOk(t.city) && roZoneOk(d,[[t.city,t.from],[t.city,t.to]]) && ro.stat!=="off");   // suggestions only involve live kitchens
-  if(!tr.length) return;
-  const ins=tr.filter(t=>t.kind!=="external"), ext=tr.filter(t=>t.kind==="external");
+  if(!tr.length && !wait.length) return;
+  const ext=tr.filter(t=>t.kind==="external");
   // Seen by an AM: moves where they give (they earn) vs where another AM can send them people (they only confirm)
   const amView=!isFrontend() && d.role!=="lead", gives=t=> roMine({am:t.fromAm});
   const extSub= !ext.length? "" : amView? (ext.some(gives)? roEarn(d) : "Other AMs who can send you staff") : "The giving AM earns "+(d.xferBand||"the bonus");
@@ -4283,35 +4303,32 @@ function roSuggest(w, d){
     const canRec= t.kind==="external" && d.rows.some(r=>r.row===t.fromRow) && (isFrontend() || d.role==="lead" || roMine({am:t.fromAm})) && roAch(d,t.fromAm).ok;
     return h("div",{class:"mini", style:"padding:8px 0"},
       h("b",{class:"small", text:t.from+" → "+t.to}),
-      h("span",{class:"tiny", text: t.kind!=="external"? "Move "+roPeople(t.people)
+      h("span",{class:"tiny", text: t.kind!=="external"? "Move "+roPeople(t.people)+" · same AM, no pay change"
         : amView && !gives(t)? t.fromAm+" can send you "+roPeople(t.people)+" · ask them to record it" : "Move "+roPeople(t.people)+" · "+(amView? "to "+t.toAm : t.fromAm+" → "+t.toAm)}),
       h("span",{class:"tiny "+(t.shortDays>=2*RO_CYC?"late-txt":"muted"), text:t.from+" +"+t.fromGap+" · "+t.to+" "+t.toGap+(t.shortDays? " for "+t.shortDays+(t.shortPlus?"+":"")+"d" : "")}),
       canRec? h("button",{class:"btn small go", style:"margin-top:6px; width:100%", onclick:()=>{ ro.xf={from:String(t.fromRow), to:String(t.toRow), people:t.people, note:"", names:[]}; ro.msg=null; keepScroll(renderStaff); setTimeout(()=>{ const e=$("xfFrom"); if(e) e.scrollIntoView({block:"center"}); },50); }}, "Record") : null);
   };
-  const col=(title, sub, list, cls, key)=>h("section",{class:"card", style:"margin:0; padding:12px; min-width:0"+(cls? "; "+cls : "")},
-    h("b",{style:"display:block", text:title}), h("span",{class:"tiny muted", style:"display:block; margin:2px 0 4px", text:sub}),
-    ...(list.length? (ro[key]? list : list.slice(0,3)).map(item) : [h("p",{class:"tiny muted", style:"margin:6px 0 0", text:"Nothing to suggest"})]),
-    list.length>3? h("button",{class:"btn small ghost block", style:"margin-top:6px", onclick:()=>{ ro[key]=!ro[key]; keepScroll(renderStaff); }}, ro[key]? "Fewer" : "All "+list.length) : null);
-  w.append(h("h3",{style:"margin:16px 2px 6px", text:"Suggested transfers"}),
-    h("div",{class:"twocol"},
-      col("Within team", "Same AM, same city · no pay change", ins, "", "allTr"),
-      col(amView && ext.length && !ext.some(gives)? "From other AMs" : "Between AMs", extSub||"Nothing to suggest", ext, ext.length? "border:2px solid var(--pass)" : "", "allTrX")));
+  const who=x=> (x.names&&x.names.length)? h("span",{class:"tiny", text:"👤 "+x.names.join(", ")}) : null;
+  const conf=x=>h("div",{class:"mini", style:"padding:8px 0"},
+    h("b",{class:"small", text:"Confirm: "+x.from+" → "+x.to}),
+    h("span",{class:"tiny", text:roPeople(x.people)+" from "+x.fromAm+" · recorded "+dShort(x.recordedAt||Date.now())+" by "+x.recordedBy+(x.note? " · "+x.note : "")}), who(x),
+    h("span",{class:"tiny muted", text:"Confirm only once they have joined your kitchen. Both headcounts change."}),
+    h("div",{class:"row", style:"gap:8px; margin-top:8px"},
+      h("button",{class:"btn small go", style:"flex:1; min-height:40px", disabled:ro.saving||null, onclick:()=>roXAnswer(x,true)}, icon("check"), ro.saving===x.id+"y"? "Saving…" : "Confirm"),
+      h("button",{class:"btn small ghost", style:"min-height:40px", disabled:ro.saving||null, onclick:()=>roXAnswer(x,false)}, ro.saving===x.id+"n"? "Saving…" : "Reject")));
+  const all=[...wait.map(conf), ...tr.map(item)], n=all.length;
+  const bits=[wait.length? wait.length+" to confirm" : "", tr.length? tr.length+" suggested" : ""].filter(Boolean).join(" · ");
+  w.append(h("section",{class:"card", style:"border:2px solid var(--pass)"},
+    h("div",{class:"card-h", style:"justify-content:space-between; margin-bottom:2px"}, h("h2",{text:"Act now"}), h("span",{class:"tiny muted", text:bits})),
+    ext.length? h("p",{class:"tiny muted", style:"margin:0 0 2px", text:extSub}) : null,
+    ...(ro.allAct? all : all.slice(0,3)),
+    n>3? h("button",{class:"linkbtn", onclick:()=>{ ro.allAct=!ro.allAct; keepScroll(renderStaff); }}, ro.allAct? "Show fewer" : "See all "+n+" ›") : null));
 }
 function roTransfers(w, d){
-  const liveOf=(city,k)=>{ const r=d.rows.find(r=>r.kitchen===k && String(r.city||"").trim().toLowerCase()===String(city||"").trim().toLowerCase()); return r? !!r.live : true; };
-  const moves=(d.moves||[]).filter(x=>(!ro.am || x.fromAm===ro.am || x.toAm===ro.am) && (roCityOk(x.city) || roCityOk(x.toCity)) && roZoneOk(d,[[x.city,x.from],[x.toCity,x.to]])
-    && (!ro.stat || (ro.stat==="live")===(liveOf(x.city,x.from) && liveOf(x.toCity,x.to))));
-  const wait=moves.filter(x=>x.canConfirm), mineGive=d.rows.filter(r=>r.live && (isFrontend() || d.role==="lead" || roMine(r)));
+  const moves=roMoves(d), mineGive=d.rows.filter(r=>r.live && (isFrontend() || d.role==="lead" || roMine(r)));
   const line=x=> roPeople(x.people)+" · "+x.from+" ("+x.fromAm+") → "+x.to+" ("+x.toAm+")";
   const who=x=> (x.names&&x.names.length)? h("span",{class:"tiny", text:"👤 "+x.names.join(", ")}) : null;
-  if(wait.length) w.append(h("section",{class:"card", style:"border:2px solid #F2C46D"},
-    h("div",{class:"card-h"}, h("span",{class:"tile-ic amber", style:"width:34px;height:34px;border-radius:10px"}, icon("team")), h("h2",{text:"Confirm "+plural(wait.length,"transfer")})),
-    h("p",{class:"tiny muted", style:"margin:2px 0 4px", text:"Confirm only once the people have joined your kitchen. Both kitchens' headcounts change when you confirm."}),
-    ...wait.map(x=>h("div",{class:"mini"}, h("b",{text:line(x)}), who(x),
-      h("span",{class:"tiny muted", text:"Recorded "+dShort(x.recordedAt||Date.now())+" by "+x.recordedBy+(x.note? " · "+x.note : "")}),
-      h("div",{class:"row", style:"gap:8px; margin-top:8px"},
-        h("button",{class:"btn small go", disabled:ro.saving||null, onclick:()=>roXAnswer(x,true)}, icon("check"), ro.saving===x.id+"y"? "Saving…" : "Confirm"),
-        h("button",{class:"btn small ghost", disabled:ro.saving||null, onclick:()=>roXAnswer(x,false)}, ro.saving===x.id+"n"? "Saving…" : "Reject"))))));
+  // (The "Confirm transfer" card moved into "Act now" on 17 Dec 2026.)
   const f=ro.xf;
   if(!f){
     // (The manual "Give staff to another AM" button was removed on 7 Dec 2026: transfers are recorded from the suggestions.)
