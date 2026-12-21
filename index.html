@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612171941";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612211258";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -659,6 +659,18 @@ button,.tile,.sum,.chip,.tab{touch-action:manipulation; -webkit-tap-highlight-co
 .scchips{display:flex; flex-wrap:wrap; gap:4px; margin-top:6px}
 .scchip{font-size:11px; font-weight:600; padding:2px 8px; border-radius:999px} .scchip.bad{background:#FDE7E5; color:#9F2A22} .scchip.good{background:var(--pass-bg); color:#16723E} .scchip.none{background:var(--na-bg); color:var(--ink-2)}
 .scamt-bar{display:block; position:relative; height:6px; border-radius:3px; background:var(--na-bg); margin-top:8px} .scamt-bar i{position:absolute; top:0; bottom:0; border-radius:3px} .scamt-bar .mid{position:absolute; left:50%; top:-2px; width:1px; height:10px; background:var(--ink-2)}
+/* Email says it's fixed (21 Dec 2026): a strip above the ticket list and a confirm box on the ticket. */
+.mailstrip{display:flex; align-items:center; gap:12px; width:100%; margin:12px 0 0; padding:12px 14px; text-align:left; border:1px solid #BFE5CD; background:var(--pass-bg); border-radius:14px; color:#16723E; font:inherit; cursor:pointer}
+.mailstrip .ico{flex:none; width:22px; height:22px} .mailstrip .ico svg{width:22px; height:22px}
+.mailstrip b{display:block; font-size:15px} .mailstrip span.s{display:block; font-size:13px; opacity:.85; margin-top:1px}
+.mailstrip .go-ar{margin-left:auto; font-weight:700}
+.mailbox{border:1px solid #BFE5CD; background:linear-gradient(180deg,#F3FBF6,#fff); border-radius:16px; padding:14px 16px; margin-top:12px}
+.mailbox .mb-h{display:flex; align-items:center; gap:8px; color:#16723E; font-weight:700; font-size:15px}
+.mailbox .mb-h .ico{width:20px; height:20px} .mailbox .mb-h .ico svg{width:20px; height:20px}
+.mailbox .mb-who{margin:8px 0 0; font-size:13px; color:var(--muted,#667085)}
+.mailbox .mb-q{margin:6px 0 0; padding:10px 12px; background:#fff; border-left:3px solid var(--pass); border-radius:8px; font-size:14px; line-height:1.4; white-space:pre-wrap}
+.mailbox .mb-act{display:flex; gap:10px; margin-top:12px} .mailbox .mb-act .btn{flex:1}
+.mailbox .mb-fine{margin:10px 0 0; font-size:12px; color:var(--muted,#667085)}
 </style>
 </head>
 <body>
@@ -721,6 +733,7 @@ const ICONS = {
   camera:'<path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/>',
   video:'<rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3"/>',
   check:'<path d="m5 12.5 4.5 4.5L19 7.5"/>',
+  mail:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
   x:'<path d="M6 6l12 12M18 6 6 18"/>',
   minus:'<path d="M6 12h12"/>',
   /* Icons below follow the Lucide line style (ISC licence), refreshed 3 Dec 2026 */
@@ -2559,7 +2572,7 @@ function renderIssues(){
   const all=(iss.list||[]).filter(inScope);
   // Summary for everyone (tap to filter): open, overdue, high priority
   if(iss.list){
-    const op=all.filter(t=>t.status!=="resolved"), lt=op.filter(overdue), hi=op.filter(t=>t.priority==="High");
+    const op=all.filter(t=>t.status!=="resolved"), lt=op.filter(overdue), hi=op.filter(t=>t.priority==="High"), cf=op.filter(t=>t.mailDone);
     { const dn=all.filter(t=>t.status==="resolved").length, nomb=!(isOutletRole() || (all.length && all.every(t=>t.mb)));
       w.append(storyLine(op.length? [plural(op.length,"open ticket"), lt.length? "bad" : ""] : ["No open tickets","good"], nomb && lt.length? [", "+lt.length+" overdue","bad"] : (op.length? " and none overdue" : ""), ". "+dn+" fixed so far."));
       if(all.length){ const ring=[{pct:100*dn/all.length, col:BAND.g, center:dn+"/"+all.length, label:"tickets fixed"}];
@@ -2569,8 +2582,12 @@ function renderIssues(){
         if(by.size>1) w.append(infoCard("Open by type", "Tap a row to filter the list.", progRows([...by.entries()].sort((a,b)=>b[1]-a[1]).slice(0,6).map(([k,n])=>({label:k, v:n, text:String(n), col:BAND.b, onclick:()=>{ iss.filter="open"; iss.type=k; renderIssues(); }}))))); } }
     w.append(sumRow([[String(op.length),"Open","blue",()=>{ iss.filter="open"; iss.late=false; iss.type=""; renderIssues(); }, iss.filter==="open"&&!iss.late&&!iss.type],
       isOutletRole() || (all.length && all.every(t=>t.mb))? null : [String(lt.length),"Overdue",lt.length?"red":"",()=>{ iss.filter="open"; iss.late=!iss.late; renderIssues(); }, iss.late],
-      isOutletRole() || (all.length && all.every(t=>t.mb))? null : [String(hi.length),"High priority",hi.length?"amber":"",null]]));   // Megabite tickets have no priority
+      isOutletRole() || (all.length && all.every(t=>t.mb))? null : [String(hi.length),"High priority",hi.length?"amber":"",null],
+      cf.length? [String(cf.length),"To confirm","green",()=>{ iss.filter="confirm"; iss.late=false; iss.type=""; renderIssues(); }, iss.filter==="confirm"] : null]));   // Megabite tickets have no priority
   }
+  { const cfN=all.filter(t=>t.status!=="resolved" && t.mailDone).length;   // replies by email that say the work is done: confirm them in one tap
+    if(iss.filter==="confirm") w.append(h("button",{class:"mailstrip", onclick:()=>{ iss.filter="open"; renderIssues(); }}, icon("mail"), h("div",null, h("b",{text:"Showing "+cfN+" to confirm"}), h("span",{class:"s",text:"Tap to see all open tickets"}))));
+    else if(cfN) w.append(h("button",{class:"mailstrip", onclick:()=>{ iss.filter="confirm"; iss.late=false; iss.type=""; renderIssues(); }}, icon("mail"), h("div",null, h("b",{text:cfN+(cfN===1?" ticket looks":" tickets look")+" fixed by email"}), h("span",{class:"s",text:"Check and confirm to close them"})), h("span",{class:"go-ar",text:"Review ›"}))); }
   const counts={open:all.filter(t=>t.status!=="resolved").length, resolved:all.filter(t=>t.status==="resolved").length, all:all.length};
   w.append(h("div",{class:"seg", role:"tablist"}, ...[["open","Open"],["resolved","Resolved"],["all","All"]].map(([k,l])=>
     h("button",{role:"tab", "aria-selected":String(iss.filter===k), onclick:()=>{ iss.filter=k; renderIssues(); }}, l+(iss.list? " · "+counts[k] : "")))));
@@ -2582,14 +2599,15 @@ function renderIssues(){
   if(iss.err) w.append(h("p",{class:"err", style:"margin-top:12px", text:iss.err}));
   else if(!iss.list) w.append(h("p",{class:"empty", text:"Loading…"}));
   else {
-    const rows=all.filter(t=> iss.filter==="all" || (iss.filter==="open"? t.status!=="resolved" : t.status==="resolved"));
+    const rows=all.filter(t=> iss.filter==="all" || (iss.filter==="confirm"? (t.status!=="resolved" && t.mailDone) : iss.filter==="open"? t.status!=="resolved" : t.status==="resolved"));
     if(!rows.length) w.append(h("div",{class:"empty"}, h("p",{text: iss.filter==="open"? "No open tickets. Nice." : "Nothing here yet."}),
       canRaise()? h("button",{class:"btn ghost", onclick:()=>openRaise({back:"issues"})}, "+ Raise a ticket") : null));
     else w.append(h("div",{class:"hlist"}, ...rows.map(t=>t.mb? mbCard(t) : h("button",{class:"icard pri-"+String(t.priority||"").toLowerCase()+(overdue(t)?" late":""), onclick:()=>{ curIssue=t; rv=null; go("issue"); }},
       h("div",{class:"icard-top"}, h("b",{text:t.kitchen+(isPoc()&&t.city? " · "+t.city : "")}), h("span",{class:"pill "+stClass(t.status), text:ST_LABEL[t.status]||t.status})),
       h("p",{class:"icard-desc", text:t.description}),
       h("div",{class:"icard-meta"}, h("span",{class:"pill "+priClass(t.priority), text:t.priority}), h("span",{class:"pill", text:t.category}),
-        overdue(t)? h("span",{class:"pill red", text:"Overdue"}) : null),
+        overdue(t)? h("span",{class:"pill red", text:"Overdue"}) : null,
+        t.mailDone && t.status!=="resolved"? h("span",{class:"pill green"}, icon("mail"), "Email says fixed") : null),
       h("div",{class:"icard-foot"},
         h("span",null, icon("user"), (isPoc() || isLead())&&t.am? t.am : (t.owner||"Not assigned")),
         h("span",null, icon("history"), t.status==="resolved"? "Fixed "+fmtDay(t.resolvedAt) : t.due? (overdue(t)? "Was due "+fmtDT(t.due) : "Due "+fmtDT(t.due)) : "Raised "+fmtDay(t.createdAt)))))));
@@ -2615,6 +2633,7 @@ function renderIssue(){
           h("button",{class:"btn small ghost", onclick:()=>setDue((Math.max(t.due||0, Date.now()))+86400000)}, "+1 day"),
           h("button",{class:"btn small ghost", onclick:()=>setDue((Math.max(t.due||0, Date.now()))+3*86400000)}, "+3 days")) : null),
       h("span",{text:"Updated"}), h("b",{text:fmtDT(t.updatedAt)+(t.updatedBy? " · "+t.updatedBy : "")}))));
+  if(t.status!=="resolved" && t.mailDone) w.append(mailBox(t));
   if(t.status==="resolved") w.append(h("section",{class:"card"}, h("div",{class:"card-h"}, h("span",{class:"num ok", text:"✓"}), h("h2",{text:"Resolved "+fmtDay(t.resolvedAt)})),
     h("p",{style:"margin:0; white-space:pre-wrap", text:t.resolution||""}), t.resolutionPhotos.length? photoChips(t.resolutionPhotos) : null,
     h("button",{class:"btn small ghost", style:"margin-top:12px", onclick:()=>setIssue("open")}, "Reopen")));
@@ -2634,6 +2653,28 @@ function renderIssue(){
     t.status==="open"? h("button",{class:"btn ghost", style:"flex:1", onclick:()=>setIssue("in_progress")}, "Start working") : h("button",{class:"btn ghost", style:"flex:1", onclick:()=>setIssue("open")}, "Back to open"),
     h("button",{class:"btn go", style:"flex:1", onclick:()=>{ rv={note:"", photos:[], working:false, msg:null}; renderIssue(); }}, icon("check"), "Resolve")));
   $("app").replaceChildren(w);
+}
+/* A reply to the ticket email says the work is done. Anyone who can see the ticket (AM, lead, POC) confirms it; nothing closes by itself. */
+let mailBusy=false;
+function mailBox(t){
+  const m=t.mailDone, box=h("section",{class:"mailbox"});
+  box.append(h("div",{class:"mb-h"}, icon("mail"), "A reply by email says this is fixed"),
+    h("p",{class:"mb-who", text:m.by+" · "+fmtDT(m.at)}),
+    h("div",{class:"mb-q", text:"\u201C"+m.text+"\u201D"}),
+    h("div",{class:"mb-act"}, h("button",{class:"btn ghost", disabled:mailBusy||null, onclick:()=>mailAnswer(false)}, "Not yet"),
+      h("button",{class:"btn go", disabled:mailBusy||null, onclick:()=>mailAnswer(true)}, icon("check"), mailBusy? "Saving…" : "Confirm resolved")),
+    h("p",{class:"mb-fine", text:"Confirming closes the ticket with this reply as the note. Not yet keeps it open."}));
+  return box;
+}
+async function mailAnswer(yes){
+  const t=curIssue; if(!t||mailBusy) return;
+  mailBusy=true; renderIssue();
+  try{
+    const u=await call(yes? "confirmMailResolve" : "dismissMailResolve", S.auth, t.id);
+    curIssue=u; if(iss.list){ const i=iss.list.findIndex(x=>x.id===u.id); if(i>=0) iss.list[i]=u; cacheSet("iss", iss.list); }
+    buzz(); toast(yes? "Ticket resolved" : "Kept open");
+  }catch(e){ toast(navigator.onLine? e.message : "You're offline. Try again when you have signal.", true); }
+  mailBusy=false; if(page==="issue") renderIssue();
 }
 // Frontend POCs can push a ticket's due time out when a fix needs longer (status stays as it is).
 async function setDue(ms){
