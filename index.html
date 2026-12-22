@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612221247";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612221259";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -4059,7 +4059,7 @@ function renderMbr(){
   if(tab==="kitchen"||tab==="sales"||tab==="delivery") w.append(h("section",{class:"card"}, h("div",{class:"card-h"}, h("h2",{text:"Orders by hour"}), h("span",{class:"tiny muted", style:"margin-left:auto", text:"last 28 days"})),
     h("div",{class:"mchart"}, mbrHours(r.hours, d.lateMin)),
     h("div",{class:"mleg"}, h("span",null,h("i",{style:"background:#2F6FDE"}),"On time"), h("span",null,h("i",{style:"background:#E8A33D"}),"5%+ late"), h("span",null,h("i",{style:"background:#D93B30"}),"10%+ late"))));
-  w.append(h("p",{class:"tiny muted", style:"margin:14px 4px 24px", text:"Order data comes from the Megabite MIS Report (refreshed every morning); today's orders come live from UrbanPiper. Times are averages; P80 means 8 in 10 orders were that fast or faster. Late = more than "+d.lateMin+" minutes from order to delivery. Green, amber and red compare a figure with its target (amber = within 15%)."}));
+  w.append(h("p",{class:"tiny muted", style:"margin:14px 4px 24px", text:"Order data comes from the Megabite MIS Report; today's orders are updated there every hour. Times are averages; P80 means 8 in 10 orders were that fast or faster. Late = more than "+d.lateMin+" minutes from order to delivery. Green, amber and red compare a figure with its target (amber = within 15%)."}));
   $("app").replaceChildren(w);
 }
 /* ---------- Availability report (8 Dec 2026, Availability.gs availReport): trends and patterns from the sheet's report history ---------- */
