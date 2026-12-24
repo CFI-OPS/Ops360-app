@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612221259";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612241210";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -4138,8 +4138,8 @@ function renderAvRep(){
     d.tracked? h("p",{class:"tiny muted", style:"margin:-6px 0 8px", text:"How long each item has been off, from UrbanPiper's switch log. The log keeps 10 days, so \"9 d+\" means off since before the log starts."})
       : h("p",{class:"tiny muted", style:"margin:-6px 0 8px", text:"Item history starts with the next report; until then only the current list shows."}),
     d.items.length && d.tracked? h("div",{class:"mleg", style:"margin:0 0 6px"}, h("span",null,h("i",{style:"background:#1F9D55"}),"Off under 3 hours"), h("span",null,h("i",{style:"background:#E8A33D"}),"3 to 12 hours"), h("span",null,h("i",{style:"background:#D93B30"}),"Over 12 hours")) : null,
-    ...(d.items.length? (()=>{ const g={}; d.items.forEach(i=>(g[i.store||"Other"]=g[i.store||"Other"]||[]).push(i)); return Object.keys(g).sort(); })().flatMap(k=>{ const list=d.items.filter(i=>(i.store||"Other")===k), red=list.filter(i=>i.sinceStart || (i.since && Date.now()-i.since>=432e5)).length;   // 17 Dec 2026: one block per kitchen
-      return [h("div",{style:"display:flex; align-items:baseline; gap:8px; margin:14px 0 6px; padding-bottom:6px; border-bottom:1px solid var(--line)"}, h("b",{style:"font-size:15px", text:k}), h("span",{class:"tiny muted", text:plural(list.length,"item")+" off"+(red? " · "+red+" over 12 hours" : "")})),
+    ...(d.items.length || (d.outlets||[]).length? [...new Set([...d.items.map(i=>i.store||"Other"), ...(d.outlets||[]).map(o=>o.name)])].sort().flatMap(k=>{ const ou=(d.outlets||[]).find(o=>o.name===k), list=d.items.filter(i=>(i.store||"Other")===k), red=list.filter(i=>i.sinceStart || (i.since && Date.now()-i.since>=432e5)).length;   // 17 Dec 2026: one block per kitchen
+      return [h("div",{style:"display:flex; align-items:baseline; gap:8px; margin:14px 0 6px; padding-bottom:6px; border-bottom:1px solid var(--line)"}, h("b",{style:"font-size:15px", text:k}), h("span",{class:"tiny muted", text:(list.length || !ou || ou.off? plural(list.length,"item")+" off" : "All "+ou.total+" items live")+(red? " · "+red+" over 12 hours" : "")})),
       ...list.map(i=>{
       const age= i.since? Date.now()-i.since : null, hrs= age==null? null : age/36e5, long= i.sinceStart || (hrs!=null && hrs>=12), col= age==null? "#B8C2CF" : long? "#D93B30" : hrs>=3? "#E8A33D" : "#1F9D55";
       const short= age==null? "—" : hrs<1? "<1 hr" : hrs<24? Math.floor(hrs)+" hr" : Math.floor(hrs/24)+" d"+(i.sinceStart? "+" : " "+Math.floor(hrs%24)+" hr");   // "+" = off since before the log starts
