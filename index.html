@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612241345";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612251312";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -800,7 +800,7 @@ function call(fn, ...args){
 async function callApi(fn, args){
   let r;
   // A plain-text body keeps this a "simple" request, which browsers allow from another website without extra checks.
-  const ctl=new AbortController(), tm=setTimeout(()=>ctl.abort(), /^(uploadMedia|uploadVideo|submitVisit)/.test(fn)? 120000 : 35000);
+  const ctl=new AbortController(), tm=setTimeout(()=>ctl.abort(), /^(uploadMedia|uploadVideo|submitVisit|onboardingSubmit)/.test(fn)? 120000 : 35000);
   try{ r=await fetch(API_URL, {method:"POST", body:JSON.stringify({fn, args}), redirect:"follow", signal:ctl.signal}); }
   catch(e){ clearTimeout(tm); throw new Error(navigator.onLine? (e&&e.name==="AbortError"? "Ops360's server is slow right now. Try again." : "Couldn't reach Ops360's server. Try again.") : "You're offline."); }
   clearTimeout(tm);
@@ -1045,7 +1045,7 @@ function render(){
   if(page==="payam") return (isFrontend() && can("scorecard")) || role()==="am" || role()==="lead"? renderPayAm() : renderHome();   // 17 Dec 2026: a Lead opens a team AM here
   if(page==="topperf") return isFrontend()? renderTopPerf() : renderHome();   // full ranked list: Frontend POCs only
   if(page==="mysc") return (role()==="am"||role()==="lead")? renderMySc() : renderHome();   // AM: own scorecard + top 3 (no one else's numbers)
-  if(page==="onb") return can("onboarding")? renderOnb() : renderHome();   // Onboarding form: Frontend POCs (22 Dec 2026)
+  if(page==="onb") return can("onboarding")? renderOnb() : renderHome();   // Onboarding form: Frontend POCs, AMs, AM Leads
   if(page==="staff") return can("roster")? renderStaff() : renderHome();   // Staff roster: Olio++ AMs, AM Leads, Frontend POCs
   if(page==="history") return renderHistory();
   if(page==="profile") return renderProfile();
@@ -1068,7 +1068,7 @@ function cacheClear(){ try{ Object.keys(localStorage).filter(k=>k.indexOf("kv-c:
 // Forget every screen's data held in memory, so the next person to sign in on this phone never sees the last one's
 // (3 Dec 2026: Test AM saw a Frontend POC's Manpower after switching without closing the app).
 function resetState(){
-  wk=null; wkP=null; av=null; ro=null; curIssue=null; rv=null; rs=null; curAud=null;
+  ob=null; wk=null; wkP=null; av=null; ro=null; curIssue=null; rv=null; rs=null; curAud=null;
   dash={data:null, loading:false, err:null, period:"cycle", stack:"All stacks", at:0, tab:"overview", ntf:false, chosen:false};
   ps={data:null, loading:false, err:null, month:"", at:0, am:null, cyc:null};
   iss={list:null, filter:"open", loading:false, err:null, type:"", late:false, brand:""};
@@ -1613,6 +1613,7 @@ function renderHome(){
   if(!noSc && !scSoon() && navigator.onLine && !ps.loading && (!ps.at || Date.now()-ps.at>600000)) loadPay(true);   // 17 Dec 2026: ready before the tile is tapped
   const scTile=(S.brand && sameBrand(S.brand,"Megabite"))? null : scSoon()? soonTile() : nzTile(tile("trophy","Scorecard", scTileSub("Your cycle results and the top 3"), ()=>{ ps.am=null; ps.cyc=null; go("mysc"); }, false, "amber"), "scorecard");   // 10 Dec 2026: AMs see their own December result plus the top 3 (the server blanks other months)
   const rosTile=can("roster")? nzTile(tile("team", isLead()? "Manpower · my team" : "Manpower", rosterSummary(), ()=>go("staff"), false, "violet"), "staff") : null;
+  const onbTile=can("onboarding")? tile("team","Onboarding","Send a new joiner to HR", ()=>{ onbOpen(); }, false, "mint") : null;   // 25 Dec 2026: AMs and AM Leads too, own brand only
   const mbTiles=[null, isMbAm()? nzTile(tile("ticket","Escalations and reports", escSummary(), ()=>{ esc.tab="review"; esc.touched=true; go("rep"); }, false, "violet"), "esc") : null];   // 15 Dec 2026: a Megabite AM has the Restaurant Manager tools
   w.append(h("p",{class:"sec-t", text:"What do you want to do?"}));
   if(isLead()){   // 10 Dec 2026: AM Lead: one tile per set, like an AM; inside each, two tiles: yours and your team's
@@ -1622,7 +1623,7 @@ function renderHome(){
              : nzTile(tile("visit","Reporting and Audit","Your audits and your team's", open("audit")), "visit"),
       nzTile(tile("ticket","Tickets","Yours and your team's", open("tickets"), false, "amber"), "issues"),
       tile("scorecard","Audit dashboard","Your visits and average score", ()=>go("scorecard"), false, "mint"),
-      rosTile, ...mbTiles,
+      rosTile, onbTile, ...mbTiles,
       noSc? null : scSoon()? soonTile() : nzTile(tile("trophy","Scorecard", scMine()? "You: "+scTileSub("").replace(/^A/,"a") : "Yours and your team's", open("score"), false, "amber"), "scorecard")));
   } else {
     w.append(h("div",{class:"tiles grid2"},
@@ -1631,7 +1632,7 @@ function renderHome(){
       nzTile(tile("ticket","Tickets", iss.list? (iss.list.some(t=>t.status!=="resolved")? "Open tickets to follow" : "All clear") : "Raise and track problems at kitchens", ()=>go("issues"), false, "amber"), "issues"),
       cpAmTile(false),
       tile("scorecard","Audit dashboard","Your visits and average score", ()=>go("scorecard"), false, "mint"),
-      rosTile, ...mbTiles, scTile));
+      rosTile, onbTile, ...mbTiles, scTile));
   }
   if(role()==="am"||role()==="lead") loadMyCentral(false);
   $("app").replaceChildren(w);
@@ -2938,11 +2939,11 @@ async function submitMb(){
 
 
 /* ---------- onboarding form (Onboarding.gs, 22 Dec 2026): Frontend POCs fill it for a new joiner; it goes to the HR of the joiner's city ---------- */
-let ob=null;   // {init, d:{}, busy, msg, done, list}
-function onbOpen(){ if(!ob) ob={init:null, d:{}, busy:false, msg:null, done:null, err:null}; ob.done=null; go("onb"); onbLoad(); }
+let ob=null;   // {init, d:{}, oth:{key:true} = "Other" picked in that drop-down, docs:{slot:[{name,mime,blob}]}, docBusy, docMsg, busy, msg, done}. In memory only: never saved on the phone.
+function onbOpen(){ if(!ob) ob={init:null, d:{}, oth:{}, docs:{}, docBusy:0, docMsg:null, busy:false, msg:null, done:null, err:null}; ob.done=null; if(!ob.busy) ob.init=null; ob.err=null; go("onb"); onbLoad(); }   // the lists are read again each time it opens
 function onbLoad(){
   if(ob.init||ob.loading) return; ob.loading=true;
-  call("onboardingInit", S.auth).then(d=>{ ob.init=d; if(d.setup){ if(d.stacks.length===1) ob.d.stack=d.stacks[0]; if(!ob.d.l1) ob.d.l1=d.me; } }).catch(e=>{ ob.err=e.message||"Could not load"; }).finally(()=>{ ob.loading=false; if(page==="onb") keepScroll(renderOnb); });
+  call("onboardingInit", S.auth).then(d=>{ ob.init=d; if(d.setup){ if(d.stacks.length===1) ob.d.stack=d.stacks[0]; if(!ob.d.l1) ob.d.l1=d.me; [["tpCompany","companies"]].forEach(([k,l])=>{ if(d[l].length && !d[l].includes(ob.d[k])) ob.d[k]=""; }); } }).catch(e=>{ ob.err=e.message||"Could not load"; }).finally(()=>{ ob.loading=false; if(page==="onb") keepScroll(renderOnb); });
 }
 function onbField(label, key, o){
   o=o||{};
@@ -2950,7 +2951,71 @@ function onbField(label, key, o){
   const inp= o.area? h("textarea",{class:"field", id, rows:"2", placeholder:o.ph||"", autocomplete:"off", oninput:e=>{ ob.d[key]=e.target.value; }}, val)
     : h("input",{class:"field", id, type:o.type||"text", inputmode:o.num?"numeric":null, maxlength:o.max||null, placeholder:o.ph||"", autocomplete:"off", autocapitalize:o.caps?"characters":null, value:val,
         oninput:e=>{ let v=e.target.value; if(o.num) v=v.replace(/[^0-9]/g,"").slice(0,+o.max||20); if(o.caps) v=v.toUpperCase(); if(v!==e.target.value) e.target.value=v; ob.d[key]=v; }});
-  return h("div",null, h("label",{class:"lab", for:id, text:label+(o.opt?" (optional)":"")}), inp);
+  return h("div",{style:"margin-top:12px"}, h("label",{class:"lab", for:id, text:label+(o.opt?" (optional)":"")}), inp);
+}
+/* A drop-down; typed text while its list is empty. o.other adds "Other (type it)", which opens a text box. o.then runs after a pick. */
+function onbPick(label, key, list, o){
+  o=o||{}; if(!list||!list.length) return onbField(label, key, o);
+  const id="ob_"+key, cur=ob.d[key]||"", oth=!!o.other && (!!ob.oth[key] || (!!cur && !list.includes(cur)));
+  const opt=(v,t,on)=>h("option",Object.assign({value:v}, on? {selected:true}:{}), t);
+  const sel=h("select",{class:"field", id, onchange:e=>{
+      const v=e.target.value, was=oth; ob.oth[key]= v==="__other"; ob.d[key]= v==="__other"? "" : v; if(o.then) o.then();
+      if(o.then || was || ob.oth[key]){ keepScroll(renderOnb); if(ob.oth[key]){ const t=$(id+"_o"); if(t) t.focus({preventScroll:true}); } }
+    }}, opt("","Choose",!oth&&!cur), ...list.map(v=>opt(v,v,!oth&&v===cur)), o.other? opt("__other","Other (type it)",oth) : null);
+  return h("div",{style:"margin-top:12px"}, h("label",{class:"lab", for:id, text:label+(o.opt?" (optional)":"")}), sel,
+    oth? h("input",{class:"field", id:id+"_o", type:"text", style:"margin-top:8px", "aria-label":label+", typed", placeholder:o.ph||"Type it here", autocomplete:"off", value:cur, oninput:e=>{ ob.d[key]=e.target.value; }}) : null);
+}
+function onbAreaReset(){ if(!ob.oth.area) ob.d.area=""; }   // the areas depend on the brand and the city
+/* Documents: photos are shrunk on the phone, then go as attachments on the HR email. Nothing is uploaded before "Send to HR". */
+const onbMb=b=> b<1048576? Math.max(1,Math.round(b/1024))+" KB" : (b/1048576).toFixed(1)+" MB";
+const onbSlots=()=>ob.init.docs.filter(s=>s.need!=="onroll" || ob.d.category==="ON ROLL");   // Form 11 and Form 2: ON ROLL only
+const onbAllDocs=()=>onbSlots().reduce((a,s)=>a.concat((ob.docs[s.key]||[]).map(f=>Object.assign({key:s.key},f))),[]);
+function onbDocsDraw(){ const el=$("onbDocs"); if(el && ob && ob.init) el.replaceWith(onbDocsCard()); }   // only this card, so typing elsewhere is not interrupted
+const onbNeeds=s=> s.need===1 || s.need==="onroll" || (s.need==="rm" && ob.d.aboveRm==="Yes");
+const onbTypes=s=> s.types.map(t=>t.toUpperCase()).join(" or ");
+async function onbJpg(file){   // any photo the phone can open becomes a JPG of up to 1800 px; null if it can't be opened
+  try{
+    const img=await createImageBitmap(file,{imageOrientation:"from-image"}), sc=Math.min(1,1800/Math.max(img.width,img.height));
+    const cv=document.createElement("canvas"); cv.width=Math.round(img.width*sc); cv.height=Math.round(img.height*sc);
+    const x=cv.getContext("2d"); x.fillStyle="#fff"; x.fillRect(0,0,cv.width,cv.height); x.drawImage(img,0,0,cv.width,cv.height);
+    const b=await new Promise(r=>cv.toBlob(r,"image/jpeg",.82)), jpg=/^image\/jpe?g$/.test(invMime(file));
+    return b && !(jpg && file.size<=b.size)? b : jpg? file : null;
+  }catch(e){ return null; }
+}
+async function onbAddDocs(s, files){
+  const me=ob, L=ob.init.docLimits, bad=[];
+  me.docMsg=null; me.docBusy++; onbDocsDraw();
+  for(const file of files){
+    let mime=invMime(file), blob=file; const kind= mime==="application/pdf"? "pdf" : /^image\//.test(mime)? "jpg" : "";
+    if(!s.types.includes(kind)){ bad.push(s.label+" must be a "+onbTypes(s)+"."); continue; }
+    if(kind==="jpg"){ blob=await onbJpg(file); mime="image/jpeg"; if(!blob){ bad.push((file.name||"That photo")+" could not be opened. Add it as a JPG."); continue; } }
+    const all=me===ob? onbAllDocs() : [];
+    if(me!==ob) return;   // signed out meanwhile
+    if(all.length>=L.files){ bad.push("You can add up to "+L.files+" files."); break; }
+    if(blob.size>L.each){ bad.push((file.name||"That file")+" is over "+onbMb(L.each).replace(".0","")+". Pick a smaller one."); continue; }
+    if(all.reduce((n,f)=>n+f.blob.size,0)+blob.size>L.total){ bad.push("The files are over "+onbMb(L.total).replace(".0","")+" together. Remove one or pick a smaller one."); continue; }
+    (me.docs[s.key]=me.docs[s.key]||[]).push({name:file.name||"Photo", mime, blob});
+  }
+  me.docBusy--; me.docMsg=[...new Set(bad)].join(" ")||null; onbDocsDraw();
+}
+function onbDocsCard(){
+  const I=ob.init, L=I.docLimits, all=onbAllDocs(), size=all.reduce((n,f)=>n+f.blob.size,0), off=ob.docBusy||ob.busy;
+  const c=h("section",{class:"card", id:"onbDocs"}, h("div",{class:"card-h"}, h("span",{class:"num", text:"6"}), h("h2",{text:"Documents"})),
+    h("p",{class:"small muted", style:"margin:0 0 4px", text:"They go with the email to HR. The app does not keep them. Add each document as its own file."}));
+  onbSlots().forEach(s=>{
+    const list=ob.docs[s.key]||[];
+    c.append(h("p",{class:"lab", style:"margin-top:16px", text:s.label+(onbNeeds(s)?"":" (optional)")}), h("p",{class:"small muted", style:"margin:-2px 0 8px", text:s.note}));
+    list.forEach(f=>c.append(h("div",{style:"display:flex; align-items:center; gap:10px; margin:0 0 8px"},
+      h("div",{style:"flex:1; min-width:0"}, h("div",{class:"small", style:"overflow:hidden; text-overflow:ellipsis; white-space:nowrap", text:f.name}), h("div",{class:"small muted", text:onbMb(f.blob.size)})),
+      h("button",{class:"btn small ghost", "aria-label":"Remove "+f.name, disabled:off||null, onclick:()=>{ ob.docs[s.key]=ob.docs[s.key].filter(x=>x!==f); ob.docMsg=null; onbDocsDraw(); }}, "Remove"))));
+    if(list.length && !s.many) return;   // one file for this document; Remove to change it
+    const inp=h("input",{type:"file", accept:s.types.map(t=>t==="pdf"? "application/pdf" : "image/*").join(","), multiple:s.many||null, style:"display:none", "aria-label":"Add "+s.label, disabled:off||null});
+    inp.addEventListener("change",()=>{ const fs=[...inp.files]; inp.value=""; if(fs.length) onbAddDocs(s, fs); });
+    c.append(h("label",{class:"btn small ghost block", style:"cursor:pointer; min-height:44px"+(off?"; opacity:.45":"")}, (list.length? "Add another " : "Add ")+onbTypes(s), inp));
+  });
+  c.append(h("p",{class:"small muted", role:"status", style:"margin:14px 0 0", text: ob.docBusy? "Preparing the files…" : all.length+" of "+L.files+" files · "+(size? onbMb(size) : "0 MB")+" of "+onbMb(L.total).replace(".0","")}));
+  if(ob.docMsg) c.append(h("p",{class:"err", style:"margin:8px 0 0", text:ob.docMsg}));
+  return c;
 }
 function onbHrFor(city){
   if(!city||!ob.init) return null;
@@ -2965,48 +3030,61 @@ function renderOnb(){
   if(ob.done){
     const x=ob.done;
     w.append(h("section",{class:"card"}, h("h3",{text:"Sent to HR"}), h("p",{style:"margin:6px 0"}, h("b",{text:x.name}), h("span",{class:"muted", text:" · "+x.city})),
-      h("p",{class:"small", style:"margin:0 0 8px", text:"Emailed to "+x.hr+", with you and the team copied. The app keeps nothing; the email is the record."})));
-    w.append(h("button",{class:"btn go block", onclick:()=>{ const stack=ob.d.stack, l1=ob.d.l1; ob.d={stack, l1}; ob.done=null; renderOnb(); window.scrollTo(0,0); }}, "Add another joiner"));
+      h("p",{class:"small", style:"margin:0 0 8px", text:"Emailed to "+x.hr+(x.docs? " with "+plural(x.docs,"document") : "")+(x.copied? ", with a copy to you" : "")+". The app keeps nothing; the email is the record."})));
+    w.append(h("button",{class:"btn go block", onclick:()=>{ ob.done=null; renderOnb(); window.scrollTo(0,0); }}, "Add another joiner"));
     $("app").replaceChildren(w); return;
   }
   const I=ob.init, d=ob.d, rerender=()=>keepScroll(renderOnb);
   const c1=h("section",{class:"card"}, h("div",{class:"card-h"}, h("span",{class:"num", text:"1"}), h("h2",{text:"Role and place"})));
-  if(I.stacks.length>1){ c1.append(h("p",{class:"lab", text:"Brand / stack"}), chips("Brand", I.stacks, d.stack, v=>{ d.stack=v; rerender(); })); }
+  if(I.stacks.length>1) c1.append(onbPick("Brand / stack","stack",I.stacks,{then:onbAreaReset}));
   else c1.append(h("p",{style:"margin:0 0 4px"}, h("b",{text:d.stack||I.stacks[0]||""})));
   c1.append(h("p",{class:"lab", text:"Category"}), chips("Category", I.categories, d.category, v=>{ d.category=v; rerender(); }),
-    onbField("Designation","designation",{ph:"e.g. Restaurant manager"}), onbField("Salary per month (₹)","salary",{num:1,max:7,ph:"Numbers only"}),
-    onbField("L1 manager","l1"), onbField("Date of joining","doj",{type:"date"}));
-  const sel=h("select",{class:"field", id:"ob_city", "aria-label":"City", onchange:e=>{ d.city=e.target.value; rerender(); }}, h("option",{value:""},"Choose the city"), ...I.cities.map(c=>h("option",Object.assign({value:c}, c===d.city? {selected:true}:{}), c)));
-  c1.append(h("label",{class:"lab", for:"ob_city", text:"City"}), sel, onbField("Location / area","area",{opt:1,ph:"e.g. Sarjapur"}));
+    ...(d.category==="Third party"? [onbPick("Third party company","tpCompany",I.companies,{ph:"Company name"}),
+      h("p",{class:"lab", text:"NAPS, DVoc or BVoc"}), chips("NAPS, DVoc or BVoc", I.programmes, d.tpType, v=>{ d.tpType=v; rerender(); })] : []),
+    onbPick("Designation","designation",I.designations,{other:1,ph:"Designation"}),
+    h("p",{class:"lab", text:"Is this role above Restaurant Manager?"}), chips("Above Restaurant Manager", ["No","Yes"], d.aboveRm, v=>{ d.aboveRm=v; rerender(); }), onbField("Salary per month (₹)","salary",{num:1,max:7,ph:"Numbers only"}),
+    onbPick("L1 manager","l1",I.managers,{other:1,ph:"Name"}), onbField("Date of joining","doj",{type:"date"}));
+  const sel=h("select",{class:"field", id:"ob_city", "aria-label":"City", onchange:e=>{ d.city=e.target.value; onbAreaReset(); rerender(); }}, h("option",{value:""},"Choose the city"), ...I.cities.map(c=>h("option",Object.assign({value:c}, c===d.city? {selected:true}:{}), c)));
+  c1.append(h("label",{class:"lab", for:"ob_city", text:"City"}), sel, onbPick("Location / area","area",((I.areas||{})[d.stack]||{})[d.city]||[],{opt:1,other:1,ph:"e.g. Sarjapur"}));
   if(d.city){ const ok=onbHrFor(d.city); c1.append(h("p",{class:"small "+(ok?"muted":"late-txt"), style:"margin:8px 0 0", text: ok? "This goes to the HR set for "+d.city+"." : "No HR is set for "+d.city+" yet, so it cannot be sent."})); }
   w.append(c1);
   const c2=h("section",{class:"card"}, h("div",{class:"card-h"}, h("span",{class:"num", text:"2"}), h("h2",{text:"The joiner"})),
     onbField("Name as on Aadhaar","name"), onbField("Email","email",{type:"email"}), onbField("Mobile","mobile",{num:1,max:10,ph:"10 digits"}), onbField("Emergency number","emerg",{num:1,max:10,ph:"10 digits"}),
-    onbField("Date of birth","dob",{type:"date"}), h("p",{class:"lab", text:"Blood group (optional)"}), chips("Blood group", ["A+","A-","B+","B-","AB+","AB-","O+","O-"], d.blood, v=>{ d.blood= d.blood===v? "" : v; rerender(); }));
+    onbField("Date of birth","dob",{type:"date"}), onbPick("Blood group","blood",I.blood,{opt:1}),
+    h("p",{class:"lab", text:"Joining CFI for the first time?"}), chips("Joining CFI for the first time", I.joining, d.joining, v=>{ d.joining=v; rerender(); }),
+    h("p",{class:"lab", text:"Reference"}), chips("Reference", I.reference, d.ref, v=>{ d.ref=v; rerender(); }));
+  if(d.ref===I.reference[1]) c2.append(onbField("Referrer's name","refName"), onbField("Referrer's employee code","refCode",{max:15,caps:1}));
   w.append(c2);
   w.append(h("section",{class:"card"}, h("div",{class:"card-h"}, h("span",{class:"num", text:"3"}), h("h2",{text:"ID and bank"})),
     onbField("Aadhaar number","aadhaar",{num:1,max:12,ph:"12 digits"}), onbField("PAN","pan",{max:10,caps:1,ph:"ABCDE1234F"}),
     onbField("UAN","uan",{opt:1,num:1,max:12}), onbField("ESIC number","esic",{opt:1,num:1,max:17}),
-    onbField("Bank name","bank"), onbField("Bank account number","acct",{num:1,max:18}), onbField("IFSC code","ifsc",{max:11,caps:1,ph:"e.g. SBIN0001234"}),
-    onbField("Nominee name","nominee"), onbField("Nominee relation","nomRel",{ph:"e.g. Mother"})));
+    onbPick("Bank name","bank",I.banks,{other:1,ph:"Bank name"}), onbField("Bank account number","acct",{num:1,max:18}), onbField("IFSC code","ifsc",{max:11,caps:1,ph:"e.g. SBIN0001234"}),
+    onbField("Nominee name","nominee"), onbPick("Nominee relation","nomRel",I.relations,{other:1,ph:"Relation"})));
   w.append(h("section",{class:"card"}, h("div",{class:"card-h"}, h("span",{class:"num", text:"4"}), h("h2",{text:"Address"})),
     onbField("Current address with pincode","curAddr",{area:1}), onbField("Permanent address","perAddr",{area:1}), onbField("Permanent pincode","perPin",{num:1,max:6,ph:"6 digits"})));
   const fam=h("section",{class:"card"}, h("div",{class:"card-h"}, h("span",{class:"num", text:"5"}), h("h2",{text:"Family"})),
     h("p",{class:"lab", text:"Marital status"}), chips("Marital status", ["Single","Married"], d.marital, v=>{ d.marital=v; rerender(); }),
     onbField("Father name","fatherName",{opt:1}), onbField("Father date of birth","fatherDob",{opt:1,type:"date"}), onbField("Mother name","motherName",{opt:1}), onbField("Mother date of birth","motherDob",{opt:1,type:"date"}));
   if(d.marital==="Married") fam.append(onbField("Spouse name","spouseName",{opt:1}), onbField("Spouse date of birth","spouseDob",{opt:1,type:"date"}), onbField("Child 1 name","c1Name",{opt:1}), onbField("Child 1 date of birth","c1Dob",{opt:1,type:"date"}), onbField("Child 2 name","c2Name",{opt:1}), onbField("Child 2 date of birth","c2Dob",{opt:1,type:"date"}));
-  w.append(fam);
+  w.append(fam, onbDocsCard());
   if(ob.msg) w.append(h("p",{class:"err", text:ob.msg}));
   w.append(h("button",{class:"btn go block", style:"margin-top:4px", disabled:ob.busy||null, onclick:onbSubmit}, ob.busy? "Sending…" : "Send to HR"));
   $("app").replaceChildren(w);
 }
 async function onbSubmit(){
-  const d=ob.d, need=[["stack","the brand"],["category","the category"],["designation","the designation"],["salary","the salary"],["l1","the L1 manager"],["doj","the joining date"],["city","the city"],["name","the name"],["email","the email"],["mobile","the mobile"],["emerg","the emergency number"],["dob","the date of birth"],["aadhaar","the Aadhaar number"],["pan","the PAN"],["bank","the bank name"],["acct","the account number"],["ifsc","the IFSC"],["nominee","the nominee"],["nomRel","the nominee relation"],["curAddr","the current address"],["perAddr","the permanent address"],["perPin","the pincode"],["marital","the marital status"]];
+  const d=ob.d, need=[["stack","the brand"],["category","the category"],...(d.category==="Third party"? [["tpCompany","the third party company"],["tpType","NAPS, DVoc or BVoc"]] : []),["designation","the designation"],["aboveRm","whether the role is above Restaurant Manager"],["salary","the salary"],["l1","the L1 manager"],["doj","the joining date"],["city","the city"],["name","the name"],["email","the email"],["mobile","the mobile"],["emerg","the emergency number"],["dob","the date of birth"],["joining","first time or rejoining"],["ref","the reference"],...(d.ref===ob.init.reference[1]? [["refName","the referrer's name"],["refCode","the referrer's employee code"]] : []),["aadhaar","the Aadhaar number"],["pan","the PAN"],["bank","the bank name"],["acct","the account number"],["ifsc","the IFSC"],["nominee","the nominee"],["nomRel","the nominee relation"],["curAddr","the current address"],["perAddr","the permanent address"],["perPin","the pincode"],["marital","the marital status"]];
   const miss=need.filter(([k])=>!String(d[k]||"").trim()).map(x=>x[1]);
   if(miss.length){ ob.msg="Add "+miss.slice(0,4).join(", ")+(miss.length>4? " and "+(miss.length-4)+" more" : "")+"."; return keepScroll(renderOnb); }
+  const lack=onbSlots().filter(s=>onbNeeds(s) && !(ob.docs[s.key]||[]).length).map(s=>s.label);
+  if(lack.length){ ob.msg="Add these documents: "+lack.join(", ")+"."; return keepScroll(renderOnb); }
+  if(ob.docBusy){ ob.msg="Wait a moment, a file is still being prepared."; return keepScroll(renderOnb); }
   ob.busy=true; ob.msg=null; keepScroll(renderOnb);
-  try{ const r=await call("onboardingSubmit", S.auth, d); ob.busy=false; ob.done={hr:r.hr, name:d.name, city:d.city}; buzz(); toast("Sent to HR"); renderOnb(); window.scrollTo(0,0); }
-  catch(e){ ob.busy=false; ob.msg=navigator.onLine? e.message : "You're offline. Your details are kept here; send again when you have signal."; keepScroll(renderOnb); }
+  try{
+    const docs=[]; for(const f of onbAllDocs()) docs.push({key:f.key, mime:f.mime, b64:await toB64(f.blob)});
+    const r=await call("onboardingSubmit", S.auth, Object.assign({}, d, {docs})); if(!ob) return;
+    ob.busy=false; ob.done={hr:r.hr, name:d.name, city:d.city, docs:docs.length, copied:r.copied}; ob.d={stack:d.stack, l1:d.l1}; ob.oth={}; ob.docs={}; ob.docMsg=null;   // nothing of this joiner stays on the phone
+    if(page!=="onb") return toast("Sent to HR"); buzz(); toast("Sent to HR"); renderOnb(); window.scrollTo(0,0); }
+  catch(e){ if(!ob) return; ob.busy=false; ob.msg=navigator.onLine? e.message : "You're offline. Your details are kept here; send again when you have signal."; if(page==="onb") keepScroll(renderOnb); else toast("Onboarding was not sent. Open it to see why.", true); }
 }
 
 /* ---------- live scorecard (content to come) ---------- */
