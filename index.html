@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612251431";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612251525";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -1077,7 +1077,9 @@ function render(){
   if(page==="esc") return can("mbReports")? renderEsc() : (page="home", renderHome());   // Megabite Escalations
   if(page==="manbrands") return isFrontend() && manBrands().length>1? renderManBrands() : (page="home", renderHome());   // Manpower brand tiles (15 Dec 2026)
   if(page==="mm") return can("mbReports")? renderMm() : (page="home", renderHome());   // Megabite Manpower (15 Dec 2026)
-  if(page==="mbrep") return can("mbReports")? renderMbr() : (page="home", renderHome());   // Megabite Reports
+  if(page==="mbrep") return can("mbReports") && isFrontend()? renderMbr() : (page="home", renderHome());   // Megabite Reports
+  if(page==="rp") return can("mbReports")? renderRp() : (page="home", renderHome());   // Megabite rider pool (25 Dec 2026)
+  if(page==="rpform") return can("mbReports")? renderRpForm() : (page="home", renderHome());
   if(isOutletRole()){ if(page==="avail"||page==="avrep") return renderAvRep(); if(page==="profile") return renderProfile(); if(page==="issues") return renderIssues(); if(page==="issue") return renderIssue(); if(page==="raise") return renderMbRaise(); page="home"; return renderHome(); }   // Availability and Megabite tickets
   if(page==="raise" && isMbAm()) return renderMbRaise();
   if(page==="avrep"||page==="avail") return (isFrontend() && can("availability")) || isMbAm()? renderAvRep() : (page="home", renderHome());   // 17 Dec 2026: Availability is the report only (no check form, no emails), for Frontend POCs, Restaurant Managers and Megabite AMs
@@ -1670,7 +1672,8 @@ function repList(){
   if(can("mbReports")){
     const d=esc.data, live=d&&(d.live||[]).length;
     add("ticket","amber","Escalations", !d? nhWait(esc) : live? ["Orders running late now","bad"] : d.items.length? ["Some to review","bad"] : ["Nothing to review","good"], ["esc"], ()=>{ esc.tab=rm? "review" : "tickets"; esc.touched=rm; go("esc"); });
-    add("scorecard","violet","Kitchen insights", ["Orders and times",""], ["mbrep"], ()=>go("mbrep"));
+    if(isFrontend()) add("scorecard","violet","Kitchen insights", ["Orders and times",""], ["mbrep"], ()=>go("mbrep"));
+    add("team","mint","Rider pool", rpSay(), [], ()=>go("rp"));
   }
   if(can("availability")){ const d=avr.data; add("store","mint","Availability", !d? nhWait(avr) : d.empty||!d.now? ["No report yet",""] : d.now.off? ["Some items are off","warn"] : ["Everything is live","good"], ["avail"], ()=>go("avrep")); }
   add("check","mint","Cleaning", clnSay(), [], ()=>go("clean"));
@@ -1687,16 +1690,8 @@ function nhCentral(){
   if(t.length) return ["Team audit to fix, "+cpLeft(t[0].dueAt),"bad"];
   return !cpm.data? nhWait(cpm) : cpmRows().length? ["No fixes waiting","good"] : ["None yet",""];
 }
-/** The one line on the Reports card: the most urgent thing inside. */
-function repSay(){
-  const al=role()==="am"||role()==="lead", mb=can("mbReports"), c=clnState();
-  if(al && (nhFix(true).length || nhFix(false).length)) return ["Central audit to fix","bad"];
-  if(mb && esc.data && (esc.data.items.length || (esc.data.live||[]).length)) return ["Escalations to review","bad"];
-  if(c.missed) return ["Cleaning missed","warn"];
-  if((mb && !esc.data) || (al && !cpm.data) || !cln.data) return nhWait(mb && !esc.data? esc : al && !cpm.data? cpm : cln);
-  if(mb || al) return !mb && c.done? ["Cleaning all done","good"] : ["All clear","good"];
-  return c.done? ["Cleaning all done","good"] : cln.data.rows.length && !cln.data.started? ["Cleaning starts "+clnDay(cln.data.from),""] : cln.data.rows.length? clnSay() : ["Nothing yet",""];
-}
+/** The line on the Reports card: always the same (user, 25 Dec 2026); each report shows its own status inside. */
+function repSay(){ return ["All your reports",""]; }
 function nhDots(keys){ return (keys||[]).some(k=>nzUnread(k).length); }
 const nhLine=s=> s && s[0]? h("span",{class:"nh-s "+(s[1]||""), text:s[0]}) : null;
 function nhCard(c){
@@ -1748,7 +1743,7 @@ function renderHome(){
 /** Reports: every report this person has, in one place. */
 function renderRep(){
   document.body.classList.add("nhr");
-  nhLoad(); if(can("availability")) loadAvr(false);
+  nhLoad(); if(can("availability")) loadAvr(false); if(can("mbReports")) loadRp(false);
   const w=h("div",{class:"wrap nh slide"}), L=repList();
   w.append(pageHead("Reports", isMbMgr()? "Everything to check for Megabite, in one place." : isFrontend()? "Every report, in one place." : "Cleaning, central audits and your audit numbers."));
   if(can("mbReports")) nzBell(w,"mbrep",renderRep);
@@ -1813,6 +1808,7 @@ function clnCard(d, r, many){
 }
 /** "How cleaning works": the rules, hidden until asked for, like Audits and the Scorecard. */
 function clnHow(){
+  if(!isFrontend()) return [];   // rule cards: Frontend POCs only (user, 25 Dec 2026)
   const btn=h("button",{class:"btn small ghost", style:"display:block; margin:6px auto 0; text-align:center; min-height:44px", "aria-expanded":String(!!cln.how), onclick:()=>{ cln.how=!cln.how; keepScroll(renderClean); }}, cln.how? "Hide the rules" : "How cleaning works");
   if(!cln.how) return [btn];
   const sec=(t, list)=>[h("h3",{style:"margin:14px 0 6px; font-size:15px", text:t}), h("ul",{class:"small", style:"margin:0; padding-left:18px; line-height:1.55"}, ...list.map(x=>h("li",{style:"margin-bottom:5px", text:x})))];
@@ -2188,6 +2184,7 @@ function amLine(x, d, onclick, sub){
 }
 /** "How the audits work" (17 Dec 2026): the rules behind every number on the Audits screen, hidden until asked for. */
 function audHow(){
+  if(!isFrontend()) return [];   // rule cards: Frontend POCs only (user, 25 Dec 2026)
   const btn=h("button",{class:"btn small ghost", style:"display:block; margin:14px auto 0", "aria-expanded":String(!!dash.how), onclick:()=>{ dash.how=!dash.how; keepScroll(renderDashboard); }}, dash.how? "Hide the rules" : "How the audits work");
   if(!dash.how) return [btn];
   const sec=(t, list)=>[h("h3",{style:"margin:14px 0 6px; font-size:15px", text:t}), h("ul",{class:"small", style:"margin:0; padding-left:18px; line-height:1.55"}, ...list.map(x=>h("li",{style:"margin-bottom:5px", text:x})))];
@@ -2493,6 +2490,7 @@ function scFactorText(d){
 /** This AM's own factor (latest cycle that has one), e.g. "1.2x for 8 outlets". */
 function scMyFactor(a){ let f=null; (a.cycles||[]).forEach(c=>{ if(c.factor!=null && !c.assumed) f=c; }); return f? f.factor+"x for "+plural(f.outletsOwn,"outlet") : ""; }
 function scHow(d, a){
+  if(!isFrontend()) return [];   // rule cards: Frontend POCs only (user, 25 Dec 2026)
   const btn=h("button",{class:"btn small ghost", style:"display:block; margin:14px auto 0", "aria-expanded":String(!!ps.how), onclick:()=>{ ps.how=!ps.how; keepScroll(render); }}, ps.how? "Hide the explanation" : "How is this worked out?");
   if(!ps.how) return [btn];
   const ks=scKpis(d).map(k=>SC_KPI_NAME[k.id]+" "+Math.round(d.weights[k.id]*100)+"%").join(", ");
@@ -4331,6 +4329,120 @@ function renderMbr(){
   w.append(h("p",{class:"tiny muted", style:"margin:14px 4px 24px", text:"Order data comes from the Megabite MIS Report; today's orders are updated there every hour. Times are averages; P80 means 8 in 10 orders were that fast or faster. Late = more than "+d.lateMin+" minutes from order to delivery. Green, amber and red compare a figure with its target (amber = within 15%)."}));
   $("app").replaceChildren(w);
 }
+/* ---------- Megabite rider pool (25 Dec 2026, RiderPool.gs): one-day riders each kitchen calls in on peak days, when uEngage delivery fees go up. Kept simple on purpose (user): list + Call, add, remove with a reason. Nothing is emailed. ---------- */
+let rp={data:null, loading:false, err:null, at:0, errAt:0, kitchen:"", open:null, form:null, saving:false, msg:null, busy:null, ph:{}, rm:null};   // rm = the remove box {id, reason, other}
+function loadRp(force){
+  if(!rp.data){ const c=cacheGet("rp"); if(c){ rp.data=c; rp.at=0; } }
+  if(rp.loading || !navigator.onLine) return;
+  if(!force && rp.data && Date.now()-rp.at<60000) return;
+  if(!force && rp.err && Date.now()-rp.errAt<120000) return;
+  rp.loading=true; rp.err=null;
+  call("riderPool", S.auth).then(d=>{ rp.data=d; rp.at=Date.now(); cacheSet("rp", d); }).catch(e=>{ rp.errAt=Date.now(); rp.err=e.message; })
+    .finally(()=>{ rp.loading=false; if(page==="rp") keepScroll(renderRp); else if(page==="rep") homeSoon(); });
+}
+const rpTerms=s=> s.hours+" hours · ₹"+s.perOrder+" an order, at least ₹"+s.mg.toLocaleString("en-IN")+" a day";
+const rpKit=()=>{ const ks=rp.data.kitchens; return ks.length===1? ks[0] : rp.kitchen; };   // "" = every kitchen
+const rpRows=()=>{ const k=rpKit(); return rp.data.rows.filter(r=>!k||r.kitchen===k).sort((a,b)=>a.name.localeCompare(b.name)); };
+function rpSay(){ const d=rp.data; return !d? ["Riders for peak days",""] : d.rows.length? [plural(d.rows.length,"rider"),""] : ["No riders yet",""]; }
+function renderRp(){
+  loadRp(false);
+  const d=rp.data, w=h("div",{class:"wrap slide"});
+  w.append(pageHead("Rider pool", "One-day riders for peak days.", d? h("button",{class:"btn small go", onclick:()=>rpOpenForm()}, icon("plus"), "Add") : null, "rep"));
+  if(!d){ w.append(rp.err? h("p",{class:"err", text:rp.err}) : h("p",{class:"muted", style:"margin-top:16px", text:"Loading the pool…"})); return $("app").replaceChildren(w); }
+  if(rp.err) w.append(h("p",{class:"err", text:rp.err}));
+  const ks=d.kitchens, k=rpKit(), rows=rpRows();
+  if(ks.length>1) w.append(h("div",{style:"margin-top:12px"}, pick("Kitchen", rp.kitchen, [["","All kitchens"]].concat(ks.map(x=>[x,x])), v=>{ rp.kitchen=v; rp.open=null; rp.rm=null; keepScroll(renderRp); })));
+  const list=h("section",{class:"card", style:"margin-top:12px"}, h("p",{class:"small muted", style:"margin:0 0 4px", text:(k||"All kitchens")+" · "+plural(rows.length,"rider")}));
+  if(!rows.length) list.append(h("p",{class:"small muted", style:"margin:8px 0 0", text:"No riders yet. Tap Add to put the first one in."}));
+  rows.forEach(r=>list.append(rpRow(r, !k)));
+  w.append(list);
+  $("app").replaceChildren(w);
+}
+function rpRow(r, showKit){
+  const open=rp.open===r.id;
+  const row=h("div",{style:"border-top:1px solid var(--line); padding:8px 0"},
+    h("div",{style:"display:flex; align-items:center; gap:10px"},
+      h("button",{style:"flex:1; min-width:0; min-height:44px; background:none; border:0; padding:0; text-align:left; color:inherit", "aria-expanded":String(open), onclick:()=>{ rp.open=open? null : r.id; rp.rm=null; rp.msg=null; keepScroll(renderRp); }},
+        h("b",{text:r.name}), showKit? h("div",{class:"tiny muted", text:r.kitchen}) : null),
+      h("a",{class:"btn small ghost", style:"min-width:60px; min-height:44px", href:"tel:"+r.phone, "aria-label":"Call "+r.name}, "Call")));
+  if(!open) return row;
+  const ph=rp.ph[r.id];
+  row.append(h("p",{class:"small", style:"margin:6px 0 0", text:r.phone+" · "+r.vehicle}), h("p",{class:"small", style:"margin:2px 0 0", text:r.upi}));
+  if(ph&&ph.src) row.append(h("div",{style:"display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-top:8px"}, ...ph.src.map(s=>h("img",{src:s.src, alt:s.l+" photo of "+r.name, style:"width:100%; aspect-ratio:1; object-fit:cover; border-radius:8px; border:1px solid var(--line)"}))));
+  else row.append(h("button",{class:"btn small ghost", style:"margin-top:8px; min-height:44px", disabled:(ph&&ph.loading)||null, onclick:()=>rpPhotos(r)}, ph&&ph.loading? "Opening…" : "See photos"));
+  if(rp.msg) row.append(h("p",{class:"err", text:rp.msg}));
+  const m=rp.rm&&rp.rm.id===r.id? rp.rm : null, busy=rp.busy===r.id;
+  if(!m) row.append(h("button",{class:"btn small danger block", style:"margin-top:10px; min-height:44px", onclick:()=>{ rp.rm={id:r.id, reason:"", other:""}; rp.msg=null; keepScroll(renderRp); }}, "Remove"));
+  else row.append(h("div",{style:"margin-top:10px"},
+    h("p",{class:"lab", style:"margin-top:0", text:"Why remove "+r.name+"?"}),
+    h("div",{class:"chips", role:"radiogroup", "aria-label":"Reason", style:"flex-wrap:wrap"}, ...(rp.data.reasons||[]).concat(["Other"]).map(v=>h("button",{class:"chip", role:"radio", style:"min-height:40px", "aria-checked":String(m.reason===v), onclick:()=>{ m.reason=v; keepScroll(renderRp); }}, v))),
+    m.reason==="Other"? h("input",{class:"field", style:"margin-top:8px", "aria-label":"Reason, typed", placeholder:"Type the reason", maxlength:"200", value:m.other, oninput:e=>{ m.other=e.target.value; }}) : null,
+    h("div",{style:"display:flex; gap:8px; margin-top:10px"},
+      h("button",{class:"btn small go", style:"flex:1; min-height:44px; background:var(--fail); border-color:var(--fail)", disabled:busy||null, onclick:()=>{ const why= m.reason==="Other"? m.other.trim() : m.reason; if(!why){ rp.msg= m.reason==="Other"? "Type the reason." : "Pick a reason."; return keepScroll(renderRp); } rpRemove(r, why); }}, busy? "Removing…" : "Remove"),
+      h("button",{class:"btn small ghost", style:"flex:1; min-height:44px", onclick:()=>{ rp.rm=null; rp.msg=null; keepScroll(renderRp); }}, "Cancel"))));
+  return row;
+}
+async function rpPhotos(r){
+  rp.ph[r.id]={loading:true}; keepScroll(renderRp);
+  try{
+    const L=[["idPhoto","ID"],["licPhoto","Licence"],["riderPhoto","Rider"]].filter(p=>r.photos[p[0]]), out=[];
+    for(const [k,l] of L){ const p=await call("riderPoolPhoto", S.auth, r.id, k); out.push({l, src:"data:"+p.mime+";base64,"+p.b64}); }
+    rp.ph[r.id]={src:out};
+  }catch(e){ rp.ph[r.id]=null; toast(navigator.onLine? e.message : "You're offline. Try again when you have signal.", true); }
+  keepScroll(renderRp);
+}
+async function rpRemove(r, why){
+  if(rp.busy) return;
+  rp.busy=r.id; rp.msg=null; keepScroll(renderRp);
+  try{ const d=await call("riderPoolMark", S.auth, r.id, "Removed", why); rp.data=d; rp.at=Date.now(); cacheSet("rp", d); rp.rm=null; rp.open=null; buzz(); toast(r.name+" removed"); }
+  catch(e){ rp.msg=navigator.onLine? e.message : "You're offline. Try again when you have signal."; }
+  rp.busy=null; keepScroll(renderRp);
+}
+function rpOpenForm(){ rp.form={name:"", phone:"", kitchen:rpKit()||"", vehicle:"", upi:"", ph:{}}; rp.msg=null; go("rpform"); }
+function rpInput(label, key, o){
+  o=o||{}; const f=rp.form, id="rp_"+key;
+  return h("div",{style:"margin-top:12px"}, h("label",{class:"lab", for:id, text:label}),
+    h("input",{class:"field", id, type:o.type||"text", inputmode:o.num? "numeric" : null, maxlength:o.max||null, placeholder:o.ph||"", autocomplete:"off", autocapitalize:o.caps? "characters" : null, value:f[key]||"",
+      oninput:e=>{ let v=e.target.value; if(o.num) v=v.replace(/[^0-9]/g,"").slice(0,o.max||20); if(o.caps) v=v.toUpperCase(); if(v!==e.target.value) e.target.value=v; f[key]=v; }}));
+}
+function rpPhotoSlot(key, label){
+  const f=rp.form, p=f.ph[key];
+  const inp=h("input",{type:"file", accept:"image/*", style:"display:none", "aria-label":"Add "+label+" photo"});
+  inp.addEventListener("change", async ()=>{ const file=inp.files[0]; inp.value=""; if(!file) return;
+    const b=await onbJpg(file); if(!b){ toast("That photo could not be opened. Take it again.", true); return; }
+    if(b.size>5*1048576){ toast("That photo is too large. Take it again.", true); return; }
+    f.ph[key]={blob:b, url:URL.createObjectURL(b)}; keepScroll(renderRpForm); });
+  return h("label",{class:"btn small ghost", style:"flex:1; min-width:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; min-height:88px; padding:6px; cursor:pointer; border-style:dashed"},
+    p? h("img",{src:p.url, alt:"", style:"width:100%; height:56px; object-fit:cover; border-radius:8px"}) : icon("camera"), h("span",{class:"tiny", text:label}), inp);
+}
+function renderRpForm(){
+  const f=rp.form; if(!f || !rp.data){ page="rp"; return renderRp(); }
+  const d=rp.data, w=h("div",{class:"wrap slide"});
+  w.append(pageHead("Add rider", f.kitchen && d.kitchens.length>1? f.kitchen : "", null, ()=>{ rp.form=null; go("rp"); }));
+  const card=h("section",{class:"card", style:"margin-top:12px"});
+  card.append(rpInput("Name","name",{ph:"As on their ID"}), rpInput("Phone","phone",{type:"tel", num:true, max:10, ph:"10 digits"}));
+  if(!f.kitchen) card.append(h("div",{style:"margin-top:12px"}, pick("Kitchen", f.kitchen, [["","Choose"]].concat(d.kitchens.map(k=>[k,k])), v=>{ f.kitchen=v; })));
+  card.append(rpInput("Vehicle number","vehicle",{caps:true, max:15, ph:"KA 01 AB 1234"}), rpInput("UPI ID","upi",{ph:"name@okaxis"}));
+  card.append(h("p",{class:"lab", text:"Photos"}), h("div",{style:"display:flex; gap:8px"}, rpPhotoSlot("idPhoto","ID"), rpPhotoSlot("licPhoto","Licence"), rpPhotoSlot("riderPhoto","Rider")));
+  card.append(h("p",{class:"small muted", style:"margin:14px 0 0", text:"Pay: "+rpTerms(d.shifts[0])+"."}));
+  if(rp.msg) card.append(h("p",{class:"err", text:rp.msg}));
+  card.append(h("button",{class:"btn go block", style:"margin-top:16px; min-height:52px", disabled:rp.saving||null, onclick:rpSave}, rp.saving? "Saving…" : "Add"));
+  w.append(card);
+  $("app").replaceChildren(w);
+}
+async function rpSave(){
+  const f=rp.form; if(rp.saving||!f) return;
+  const miss= !f.name.trim()? "Add the name." : f.phone.length!==10? "Phone must be 10 digits." : !f.kitchen? "Pick the kitchen." : f.vehicle.replace(/[^A-Z0-9]/g,"").length<6? "Add the vehicle number."
+    : !/^[\w.\-]{2,}@[A-Za-z][A-Za-z0-9]{1,}$/.test(f.upi.trim())? "UPI ID looks wrong (like name@okaxis)." : !(f.ph.idPhoto&&f.ph.licPhoto&&f.ph.riderPhoto)? "Add all 3 photos." : "";
+  if(miss){ rp.msg=miss; return keepScroll(renderRpForm); }
+  rp.saving=true; rp.msg=null; keepScroll(renderRpForm);
+  try{
+    const photos={}; for(const k of Object.keys(f.ph)) photos[k]={b64:await toB64(f.ph[k].blob)};
+    const d=await call("riderPoolSave", S.auth, {name:f.name, phone:f.phone, kitchen:f.kitchen, vehicle:f.vehicle, upi:f.upi, photos});
+    rp.data=d; rp.at=Date.now(); cacheSet("rp", d); buzz(); toast(f.name.trim()+" added");
+    rp.saving=false; rp.form=null; go("rp");
+  }catch(e){ rp.saving=false; rp.msg=navigator.onLine? e.message : "You're offline. Save when you have signal."; keepScroll(renderRpForm); }
+}
 /* ---------- Availability report (8 Dec 2026, Availability.gs availReport): trends and patterns from the sheet's report history ---------- */
 let avr={data:null, loading:false, err:null, at:0, errAt:0, per:"off", open:"", bar:{}};
 function loadAvr(force){
@@ -4729,7 +4841,7 @@ function roTransfers(w, d){
     const gapTxt=g=> g===""? "" : g<0? " · "+(-g)+" short" : g>0? " · "+g+" extra" : " · full";
     const card=h("section",{class:"card"}, h("div",{class:"card-h"}, h("span",{class:"tile-ic mint", style:"width:34px;height:34px;border-radius:10px"}, icon("team")), h("h2",{text:"Give staff to another AM"})),
       h("p",{class:"tiny muted", style:"margin:2px 0 6px", text:"The receiving AM confirms; then both headcounts change. It counts on the day it's confirmed: "+roEarn(d)+"."}),
-      h("p",{class:"tiny", style:"margin:0 0 8px; padding:8px; border-radius:8px; background:var(--soft,#F4F6F8)", text:"Rules: give staff only at 95%+ staffing last cycle and this cycle. If a person comes back to the giver within 30 days, the bonus is lost and Manpower drops to "+(d.xferPenalty||"the worst band")+". No bonus for swaps between two AMs, or for the same person twice in 30 days."}),
+      !isFrontend()? null : h("p",{class:"tiny", style:"margin:0 0 8px; padding:8px; border-radius:8px; background:var(--soft,#F4F6F8)", text:"Rules: give staff only at 95%+ staffing last cycle and this cycle. If a person comes back to the giver within 30 days, the bonus is lost and Manpower drops to "+(d.xferPenalty||"the worst band")+". No bonus for swaps between two AMs, or for the same person twice in 30 days."}),
       h("label",{class:"lab", for:"xfFrom", text:"From my kitchen"}),
       h("select",{class:"field", id:"xfFrom", onchange:e=>{ f.from=e.target.value; f.to=""; keepScroll(renderStaff); }},
         h("option",{value:""}, "Choose a kitchen"), ...mineGive.map(r=>h("option",{value:r.row, selected:String(f.from)===String(r.row)||null}, r.kitchen+" · "+r.city+" · "+(r.actual===""?"—":r.actual)+" staff"+gapTxt(r.gap)))),
