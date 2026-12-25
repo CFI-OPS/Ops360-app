@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612251525";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612251621";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -19,9 +19,9 @@ if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.s
   /* Light theme: white, near-black and a subtle blue */
   /* Fresh mint and blue: a whisper of mint behind everything, blue for actions, teal for "done" */
   --mint:#E2F4F1; --teal:#0F8A6C; --teal-deep:#0F766E; --teal-line:#BFE6DD;
-  --bg:#F2F8F7; --panel:#FFFFFF; --soft:#F6F9F9; --line:#E1E9E8; --ink:#111418; --ink-2:#5B6573; --ink-3:#8A94A3;
+  --bg:#F3F6F9; --panel:#FFFFFF; --soft:#F6F9F9; --line:#E1E9E8; --ink:#111418; --ink-2:#5B6573; --ink-3:#8A94A3;
   --pass:#1F9D55; --pass-bg:#E5F5EC; --fail:#D93B30; --fail-bg:#FDECEA; --na:#6B7686; --na-bg:#EEF1F5;
-  --blue:#2F6FDE; --blue-soft:#EAF1FD; --blue-deep:#1B4FA8;
+  --blue:#0F766E; --blue-soft:#E2F4F1; --blue-deep:#0B5F58;   /* 25 Dec 2026: actions are green like Reports and the picks; blue left for the header and icons */
   --r:16px; --shadow:0 1px 2px rgba(16,24,40,.05), 0 4px 14px rgba(16,24,40,.06);
   /* The phone's own font: nothing extra to download */
   --body:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
@@ -76,7 +76,7 @@ textarea.field{min-height:84px; resize:vertical}
 .lab{display:block; font-size:13px; font-weight:650; color:var(--ink-2); margin:12px 0 6px}
 .lab:first-child{margin-top:0}
 .btn{display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:52px; padding:12px 20px; border-radius:14px; border:0; background:var(--ink); color:#fff; font-weight:700; font-size:16px; text-decoration:none}
-.btn.go{background:var(--blue); box-shadow:0 6px 16px rgba(47,111,222,.28)}
+.btn.go{background:var(--blue); box-shadow:0 4px 12px rgba(15,118,110,.22)}
 .btn.ghost{background:var(--panel); color:var(--ink); box-shadow:inset 0 0 0 1.5px var(--line)}
 .btn.small{min-height:40px; padding:8px 14px; font-size:14px; border-radius:12px}
 .btn.danger{background:var(--panel); color:var(--fail); box-shadow:inset 0 0 0 1.5px #F4C7C3}
@@ -91,7 +91,7 @@ textarea.field{min-height:84px; resize:vertical}
 .info li{margin:2px 0}
 .empty{padding:28px 14px; text-align:center; color:var(--ink-2)}
 .pill{display:inline-flex; align-items:center; gap:4px; font-size:12px; font-weight:650; padding:3px 9px; border-radius:999px; background:var(--na-bg); color:var(--ink-2); white-space:nowrap}
-.pill.blue{background:var(--blue-soft); color:var(--blue-deep)}
+.pill.blue{background:#EAF1FD; color:#1B4FA8}
 .bchips{display:flex; flex-wrap:wrap; gap:6px; margin-top:10px}
 .bchip{border:1.5px solid var(--line,#d6dde0); background:#fff; color:var(--ink-2); border-radius:999px; padding:6px 12px; font-size:13px; font-weight:650}
 .bchip[aria-pressed="true"]{background:var(--mint); border-color:var(--teal-deep); color:var(--teal-deep)}
@@ -120,7 +120,7 @@ textarea.field{min-height:84px; resize:vertical}
 
 /* Audit */
 .vhead{display:flex; align-items:center; gap:14px}
-.ring{--p:0; width:58px; height:58px; border-radius:50%; flex:none; display:grid; place-items:center; background:conic-gradient(var(--blue) calc(var(--p)*1%), var(--na-bg) 0)}
+.ring{--p:0; width:58px; height:58px; border-radius:50%; flex:none; display:grid; place-items:center; background:conic-gradient(var(--rc,var(--blue)) calc(var(--p)*1%), var(--na-bg) 0)}
 .ring span{width:46px; height:46px; border-radius:50%; background:var(--panel); display:grid; place-items:center; font-size:13px; font-weight:750}
 .ring.big{width:132px; height:132px}
 .ring.big span{width:110px; height:110px; font-size:30px}
@@ -147,7 +147,7 @@ textarea.field{min-height:84px; resize:vertical}
 .qtext{font-size:17px; font-weight:650; line-height:1.35; margin:0 0 12px}
 .qguide{font-size:13px; line-height:1.4; color:#475467; background:#f2f6fc; border-left:3px solid var(--blue-deep,#1d5fd0); border-radius:6px; padding:8px 10px; margin:-4px 0 12px}
 .qguide b{display:block; font-size:11px; letter-spacing:.04em; text-transform:uppercase; color:var(--blue-deep,#1d5fd0); margin-bottom:2px}
-.verdict{display:grid; grid-template-columns:repeat(3,1fr); gap:8px}
+.verdict{display:grid; grid-template-columns:repeat(2,1fr); gap:8px}
 .verdict.yn{grid-template-columns:repeat(2,1fr)}
 .vbtn{display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; min-height:62px; border-radius:14px; border:1.5px solid var(--line); background:var(--soft); font-weight:700; font-size:14px; color:var(--ink-2)}
 .vbtn .ico{width:22px; height:22px}
@@ -193,7 +193,7 @@ textarea.field{min-height:84px; resize:vertical}
 .role-card{display:flex; flex-direction:column; align-items:center; gap:8px; padding:12px 6px; border-radius:14px; border:1.5px solid var(--line); background:var(--soft); color:var(--ink); font-size:13px; text-align:center; line-height:1.2}
 .role-card .tile-ic{width:40px; height:40px; border-radius:12px}
 .role-card .tile-ic .ico{width:22px; height:22px}
-.role-card[aria-checked="true"]{border-color:var(--blue); background:var(--blue-soft); box-shadow:0 0 0 3px rgba(47,111,222,.12)}
+.role-card[aria-checked="true"]{border-color:var(--blue); background:var(--blue-soft); box-shadow:0 0 0 3px rgba(15,118,110,.14)}
 .role-card[aria-checked="true"] b{color:var(--blue-deep)}
 /* POC home and audits */
 .mini{display:flex; flex-direction:column; gap:1px; width:100%; text-align:left; border:0; border-top:1px solid var(--line); background:none; padding:10px 2px; color:var(--ink)}
@@ -231,14 +231,14 @@ textarea.field{min-height:84px; resize:vertical}
 .tiles{display:flex; flex-direction:column; gap:12px; margin-top:16px}
 .tile{display:flex; align-items:center; gap:14px; width:100%; text-align:left; background:var(--panel); border:0; border-radius:var(--r); box-shadow:var(--shadow); padding:18px 16px; color:var(--ink)}
 .tile:active{transform:scale(.99)}
-.tile-ic{width:52px; height:52px; border-radius:14px; background:var(--blue-soft); color:var(--blue); display:grid; place-items:center; flex:none}
+.tile-ic{width:52px; height:52px; border-radius:14px; background:#EAF1FD; color:#2F6FDE; display:grid; place-items:center; flex:none}
 .tile-ic .ico{width:28px; height:28px}
 .tile-txt{flex:1; min-width:0; display:flex; flex-direction:column; gap:2px}
 .tile-txt b{font-size:17px}
 .tile-txt span{font-size:13px; color:var(--ink-2)}
 .tile > .ico{color:var(--ink-3)}
 /* Redesign 3 Dec 2026: home hero, 2-column tiles, login */
-body{background:linear-gradient(180deg,#E8F4F2 0,var(--bg) 280px) no-repeat, var(--bg)}
+
 .card{border:1px solid rgba(225,233,232,.7)}
 .tile{border:1px solid rgba(225,233,232,.7); transition:transform .12s ease, box-shadow .12s ease}
 @media (hover:hover){ .tile:hover{transform:translateY(-1px); box-shadow:0 2px 4px rgba(16,24,40,.06), 0 10px 24px rgba(16,24,40,.08)} }
@@ -250,7 +250,7 @@ body{background:linear-gradient(180deg,#E8F4F2 0,var(--bg) 280px) no-repeat, var
 .tile-ic.red{background:linear-gradient(145deg,#FDEFEE,#FAD9D6); color:#C0392B}
 .tile.accent .tile-ic{background:rgba(255,255,255,.18)}
 .hero{position:relative; overflow:hidden; border-radius:22px; padding:18px 18px 20px; margin-top:4px; color:#fff;
-  background:radial-gradient(120% 140% at 100% 0%, rgba(255,255,255,.18) 0, transparent 55%), linear-gradient(135deg,#1B4FA8 0%,#2F6FDE 45%,#0F8A6C 100%);
+  background:#173F87;
   box-shadow:0 10px 28px rgba(27,79,168,.25)}
 .hero::after{content:""; position:absolute; right:-40px; bottom:-60px; width:180px; height:180px; border-radius:50%; background:rgba(255,255,255,.08)}
 .hero-top{display:flex; align-items:center; justify-content:space-between; gap:10px}
@@ -258,7 +258,7 @@ body{background:linear-gradient(180deg,#E8F4F2 0,var(--bg) 280px) no-repeat, var
 .hero h1{margin:8px 0 12px; font-size:28px; color:#fff}
 .hero-av{width:40px; height:40px; border-radius:50%; border:2px solid rgba(255,255,255,.55); background:rgba(255,255,255,.16); color:#fff; font-weight:750; font-size:14px; display:grid; place-items:center; flex:none; position:relative; z-index:1}
 .hero-pills{display:flex; flex-wrap:wrap; gap:8px; position:relative; z-index:1}
-.hp{display:inline-flex; align-items:center; font-size:13px; font-weight:650; padding:5px 12px; border-radius:999px; background:#fff; color:var(--blue-deep); border:0}
+.hp{display:inline-flex; align-items:center; font-size:13px; font-weight:650; padding:5px 12px; border-radius:999px; background:#fff; color:#173F87; border:0}
 .hp.soft{background:rgba(255,255,255,.18); color:#fff; box-shadow:inset 0 0 0 1px rgba(255,255,255,.35)}
 .hero .wk-stats{position:relative; z-index:1}
 .hero .wk-stats div{background:rgba(255,255,255,.16); box-shadow:inset 0 0 0 1px rgba(255,255,255,.25)}
@@ -296,12 +296,12 @@ body{background:linear-gradient(180deg,#E8F4F2 0,var(--bg) 280px) no-repeat, var
 .sum{background:var(--panel); border:1px solid rgba(225,233,232,.8); border-radius:16px; box-shadow:var(--shadow); padding:12px 12px 10px; text-align:left; color:var(--ink); font:inherit; min-width:0}
 .sum b{display:block; font-size:26px; font-weight:780; line-height:1.1; font-variant-numeric:tabular-nums}
 .sum span{display:block; font-size:12.5px; font-weight:600; color:var(--ink-2); margin-top:3px; line-height:1.3; overflow-wrap:anywhere}
-.sum.blue b{color:var(--blue-deep)} .sum.red b{color:var(--fail)} .sum.amber b{color:#B7791F} .sum.green b{color:var(--pass)} .sum.violet b{color:#6941C6}
-.sum.on{border-color:var(--blue); box-shadow:0 0 0 3px rgba(47,111,222,.12)}
+.sum.blue b{color:#173F87} .sum.red b{color:var(--fail)} .sum.amber b{color:#B7791F} .sum.green b{color:var(--pass)} .sum.violet b{color:#6941C6}
+.sum.on{border-color:var(--blue); box-shadow:0 0 0 3px rgba(15,118,110,.14)}
 /* Megabite Reports (8 Dec 2026) */
 .kgrid{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin-top:12px}
 .kpi{background:var(--panel); border:1px solid rgba(225,233,232,.8); border-radius:16px; box-shadow:var(--shadow); padding:11px 12px 9px; text-align:left; font:inherit; color:var(--ink); min-width:0; display:flex; flex-direction:column; gap:2px}
-.kpi.on{border-color:var(--blue); box-shadow:0 0 0 3px rgba(47,111,222,.12)}
+.kpi.on{border-color:var(--blue); box-shadow:0 0 0 3px rgba(15,118,110,.14)}
 .kpi .kl{font-size:12.5px; font-weight:650; color:var(--ink-2); line-height:1.25; min-height:31px}
 .kpi .kv{font-size:23px; font-weight:780; line-height:1.1; font-variant-numeric:tabular-nums}
 .kpi .kd{font-size:12px; font-weight:650; color:var(--ink-3)}
@@ -350,7 +350,7 @@ body{background:linear-gradient(180deg,#E8F4F2 0,var(--bg) 280px) no-repeat, var
 .prow .pt{display:flex; justify-content:space-between; align-items:baseline; gap:8px}
 .prow .pt b{font-size:15px} .prow .pt span{font-size:12.5px; color:var(--ink-2)}
 .prow .pbar{height:6px; border-radius:3px; background:var(--na-bg); margin:7px 0 8px; overflow:hidden}
-.prow .pbar i{display:block; height:100%; border-radius:3px; background:linear-gradient(90deg,#2F6FDE,#14A085)}
+.prow .pbar i{display:block; height:100%; border-radius:3px; background:var(--teal)}
 .prow .pm{display:grid; grid-template-columns:repeat(3,1fr); gap:6px}
 .prow .pm div{background:var(--soft); border-radius:10px; padding:6px 8px}
 .prow .pm em{display:block; font-style:normal; font-size:11px; color:var(--ink-3); font-weight:650}
@@ -534,7 +534,7 @@ button.ktile{cursor:pointer}
 @media (max-width:360px){ .pace-n{font-size:30px} .ktile{padding:10px 12px} .ktile b{font-size:21px} .duo{grid-template-columns:1fr} .adots i{width:7px; height:7px} .amline{gap:8px} }
 .seg-ic button{display:flex; flex-direction:column; align-items:center; gap:3px; font-size:12.5px; padding:8px 2px}
 .seg-ic button .ico svg{width:19px; height:19px}
-.seg.seg4{grid-template-columns:repeat(4,minmax(0,1fr))}   /* Audits dashboard with the Central tab (16 Dec 2026): four tabs on one row, labels may wrap on small phones */
+.seg40 button{min-height:40px} .seg.seg4{grid-template-columns:repeat(4,minmax(0,1fr))}   /* Audits dashboard with the Central tab (16 Dec 2026): four tabs on one row, labels may wrap on small phones */
 .seg.seg4 button{min-width:0; font-size:12px; padding:8px 1px; line-height:1.15; text-align:center; overflow-wrap:anywhere}
 @media (max-width:360px){ .seg.seg4 button{font-size:11px} .seg.seg4 button .ico svg{width:17px; height:17px} }
 .ntf{border:1.5px solid var(--mint)}
@@ -693,7 +693,7 @@ body.nhb,body.nhr{background:#F3F6F9} body.nhb .appbar{display:none}
 .mf{position:relative; display:block; width:78px; height:40px; margin-bottom:8px} .rc .nh-dot{box-shadow:0 0 0 2px #0F6B60; z-index:3; top:-6px}
 .mp{position:absolute; top:0; width:32px; height:41px; border-radius:5px; background:#fff; box-shadow:0 1px 4px rgba(16,50,60,.28); padding:5px; display:flex; flex-direction:column; gap:3px} .mp i{height:3px; border-radius:2px; background:#D3DDE2} .mp i:last-child{width:60%}
 .mp.m0{left:2px; transform:rotate(-10deg); top:2px} .mp.m1{left:23px; z-index:2; top:-2px} .mp.m2{left:44px; transform:rotate(10deg); top:2px}
-.pg-i{display:grid; justify-content:start; color:var(--blue)} .pg-i.mint{color:var(--teal)} .pg-i.violet{color:#6941C6} .pg-i.amber{color:#B7791F} .pg-i .ico{width:15px; height:15px} .pg-i svg{stroke-width:2.6}
+.pg-i{display:grid; justify-content:start; color:#2F6FDE} .pg-i.mint{color:var(--teal)} .pg-i.violet{color:#6941C6} .pg-i.amber{color:#B7791F} .pg-i .ico{width:15px; height:15px} .pg-i svg{stroke-width:2.6}
 .nh-lt{margin:10px 2px -2px; font-size:15px} .nh-list{background:#fff; border-radius:18px; overflow:hidden; box-shadow:var(--shadow)}
 .nh .nh-r{display:flex; align-items:center; gap:10px; width:100%; min-height:48px; padding:13px 14px; background:none; border-bottom:1px solid var(--line)} .nh .nh-r:last-child{border-bottom:0} .nh-r>.ico{color:var(--ink-3); width:18px; height:18px; flex:none}
 .nh-at{flex:1; min-width:0; display:flex; flex-direction:column; gap:2px} .nh-at b{font-size:15px; line-height:1.25; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; overflow-wrap:anywhere} .nh-at>span{font-size:13.5px; line-height:1.35; color:var(--ink-2)} .nh-r .nh-s{flex:none; max-width:42%; text-align:right} .nh-all b{color:var(--blue-deep)}
@@ -716,6 +716,15 @@ body.nhb,body.nhr{background:#F3F6F9} body.nhb .appbar{display:none}
 .cl-fl{display:flex; gap:6px; margin:0 0 12px} .nh .cl-p{position:relative; display:flex; align-items:center; min-width:0; min-height:42px; width:auto; margin:0; padding:0 14px; border:1px solid #CBD5E1; border-radius:21px; background:#fff; font-size:13.5px; font-weight:600; color:var(--ink); white-space:nowrap} .cl-p>span{overflow:hidden; text-overflow:ellipsis} .cl-p select{position:absolute; inset:0; width:100%; height:100%; opacity:0; font-size:16px; margin:0} .nh .cl-p.on{background:#173F87; border-color:#173F87; color:#fff} .cl-p.on .cl-v{border-color:#fff} .nh .cl-p .n{margin:0 0 0 7px; min-width:20px; padding:1px 6px; border-radius:10px; background:#FAD9D6; color:#A3211A; font-size:12px; text-align:center} .nh .cl-p .n.zero{background:#DDF3E6; color:#14713F} .cl-p:focus-within{outline:2px solid #173F87; outline-offset:2px}
 .cl-ws{display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin-top:8px} .nh .cl-wk{border-radius:10px; min-height:42px; padding:3px 1px; text-align:center; line-height:1.3; background:#DDF3E6; color:#14713F} .nh .cl-wk b{display:block; margin:0; font-size:12.5px; white-space:nowrap} .cl-wk span{display:block; font-size:11px; letter-spacing:-.1px; white-space:nowrap; color:#4B5563} .nh .cl-wk.warn{background:#FDEBC6; color:#7A4A00} .nh .cl-wk.bad{background:#FAD9D6; color:#A3211A} .cl-wk[aria-pressed=true]{box-shadow:0 0 0 2px #173F87}
 @media (max-width:340px){ .cl-ws{gap:4px} .cl-wk span{font-size:10.5px; letter-spacing:-.4px} .cl-s>*,.nh .cl-s .cl-fb{padding:4px 6px} .cl-s span{font-size:11px; letter-spacing:-.2px} .nh .cl-p{padding:0 11px; font-size:13px} }
+/* 25 Dec 2026 style check: one background, no old hero shapes, small titles in normal letters */
+body{background:#F3F6F9} .hero{box-shadow:none} .hero::before,.hero::after{display:none}
+.sec-t,.kpi .kl,.scard .sl,.qguide b{text-transform:none; letter-spacing:0} .sec-t{font-size:14px; color:var(--ink-2)}
+.ki-r{display:flex; align-items:center; gap:10px; width:100%; min-height:54px; padding:9px 0; border:0; border-top:1px solid var(--line); background:none; font:inherit; color:var(--ink); text-align:left} .card-h+.ki-r{border-top:0}
+.ki-l{flex:1; min-width:0; display:flex; flex-direction:column; gap:1px} .ki-l b{font-size:14.5px; font-weight:650; line-height:1.25} .ki-l span{font-size:12.5px; color:var(--ink-2); line-height:1.3}
+.ki-v{flex:none; display:flex; flex-direction:column; align-items:flex-end; gap:2px} .ki-v b{font-size:18px; font-weight:800; font-variant-numeric:tabular-nums; white-space:nowrap} .ki-v.t-warn b{color:#8A5A00} .ki-v.t-bad b{color:#B42318} .ki-v.t-ok b{color:#16723E}
+.ki-d{font-size:12.5px; font-weight:650; color:var(--ink-2); white-space:nowrap} .ki-d.good{color:#16723E} .ki-d.bad{color:#B42318}
+.card .ki-t{display:table; width:100%} .kgrid.k3>:last-child{grid-column:1/-1}
+.ki-c{padding:4px 0 12px} .ki-t{font-size:13px} .ki-t th,.ki-t td{padding-left:3px; padding-right:3px} .ki-t td:first-child{overflow-wrap:anywhere; font-weight:650}
 </style>
 </head>
 <body>
@@ -874,7 +883,7 @@ function toast(text, bad){
   box.append(t); setTimeout(()=>{ t.classList.add("out"); setTimeout(()=>t.remove(),300); }, bad?6000:2500);
 }
 const qText=id=>(ITEMS.find(i=>i.id===id)||{q:id}).q;
-function ring(pct, big){ const r=h("div",{class:"ring"+(big?" big":""), style:"--p:"+(pct||0)}, h("span",{text:pct==null?"—":pct+"%"})); return r; }
+function ring(pct, big, score){ const r=h("div",{class:"ring"+(big?" big":""), style:"--p:"+(pct||0)+(score&&pct!=null? "; --rc:"+bandCol(pct) : "")}, h("span",{text:pct==null?"—":pct+"%"})); return r; }
 
 /* ---------- state (kept on the phone until check-out) ---------- */
 let S = load();
@@ -1089,7 +1098,8 @@ function render(){
   if(page==="dashboard") return isFrontend() || isLead()? renderDashboard() : renderHome();   // AM Lead: their team only
   if(scSoon() && ["payscore","payam","mysc","topperf"].includes(page)) page="home";   // Scorecard hidden for now
   if(page==="hub") return isLead()? renderHub() : renderHome();
-  if(page==="central") return (role()==="am"||role()==="lead")? renderMyCentral() : renderHome();   // central audits of the AM's kitchens (16 Dec 2026)   // AM Lead: Home tile -> yours and your team's
+  if(page==="central" && !CENTRAL_ON) page="home";
+  if(page==="central") return (role()==="am"||role()==="lead")? renderMyCentral() : isFrontend()&&can("centralPay")? renderPocCentral() : renderHome();   // central audits of the AM's kitchens (16 Dec 2026)   // AM Lead: Home tile -> yours and your team's
   if(page==="payscore") return isFrontend() && can("scorecard")? renderPayScore() : renderHome();   // Scorecard: Olio++ Frontend POCs only
   if(page==="payam") return (isFrontend() && can("scorecard")) || role()==="am" || role()==="lead"? renderPayAm() : renderHome();   // 17 Dec 2026: a Lead opens a team AM here
   if(page==="topperf") return isFrontend()? renderTopPerf() : renderHome();   // full ranked list: Frontend POCs only
@@ -1125,7 +1135,7 @@ function resetState(){
   esc={data:null, loading:false, err:null, at:0, tab:"review", skip:null, open:""}; mm={data:null, loading:false, err:null, at:0, kitchen:"", open:null, form:null, saving:null, msg:null}; cln={data:null, loading:false, err:null, at:0, open:{}, fail:{}, kit:"", brand:"", fix:false, how:false}; avr.data=null; avr.at=0; avr.err=null;
   cp={data:null, loading:false, err:"", open:{}, edit:"", sel:null, why:"", busy:false, msg:""}; cpm={data:null, loading:false, err:"", tab:"mine", open:{}};
 }
-function logout(){ if(S.visit && !confirm("You have a visit open. Sign out anyway? You can sign back in and continue.")) return; cacheClear(); resetState(); const keep=S.remember, open=S.visit, parked=S.parked; S={remember:keep, visit:open, parked:parked}; /* the open visit stays on the phone until the same AM signs back in */ st=null; lg=null; save(); page="home"; render(); }
+function logout(){ if(S.visit && !confirm("You have an audit open. Sign out anyway? You can sign back in and continue.")) return; cacheClear(); resetState(); const keep=S.remember, open=S.visit, parked=S.parked; S={remember:keep, visit:open, parked:parked}; /* the open visit stays on the phone until the same AM signs back in */ st=null; lg=null; save(); page="home"; render(); }
 const EXPIRE_MS=4*3600000;   // the server closes audits open longer than 4 hours; the phone follows the same rule
 const onSiteNow=v=> v.status==="in_progress" && v.checkInAt && Date.now()-v.checkInAt<=EXPIRE_MS;   // older ones are being auto-closed
 function expireLocalVisit(){
@@ -1215,7 +1225,7 @@ function brandSelect(id, value, onchange){
 /* ---------- login: Brand, then Designation, then Name, then PIN ---------- */
 const ROLE_HINT = {
   am: "Run Check-in and Audit at your kitchens and raise tickets.",
-  rm: "Your outlet: check which items are not live, twice a day.",
+  rm: "Your kitchen: escalations, riders, items that are off, cleaning and manpower.",
   frontend: "Ops heads for this brand: audits, scores, tickets and availability.",
   backend: "Maintenance, pest control and vendors: see and resolve this brand's tickets.",
   lead: "Your own Check-in and Audit, plus your team's audits, tickets and dashboard."
@@ -1318,7 +1328,7 @@ function renderMaster(){
   };
   w.append(h("section",{class:"card"}, h("h2",{text:"Use the app as…"}),
     h("p",{class:"small muted", style:"margin:4px 0 10px", text:"Pick anyone from the Logins tab. You see and do exactly what they can until you tap Exit at the top."}),
-    h("input",{class:"field", type:"search", placeholder:"Search name, brand, outlet or city", "aria-label":"Search people", value:mst.q, oninput:e=>{ mst.q=e.target.value; paint(); }}), box));
+    h("input",{class:"field", type:"search", placeholder:"Search name, brand, kitchen or city", "aria-label":"Search people", value:mst.q, oninput:e=>{ mst.q=e.target.value; paint(); }}), box));
   paint();
   $("app").replaceChildren(w);
 }
@@ -1524,7 +1534,7 @@ const SC_SOON=false;   // 9 Dec 2026: shown again (Frontend POCs only, as before
 const TILE_STATE={
   "Tickets":()=>tkState(), "Team tickets":()=>tkState(),
   "Availability":()=>avState(), "Availability check":()=>avState(),
-  "Scorecard":()=>{ const a=scMine(); return a? (soFar(a)>=0? "green" : "amber") : ""; }, "My scorecard":()=>{ const a=scMine(); return a? (soFar(a)>=0? "green" : "amber") : ""; },
+  "Scorecard":()=>{ const a=scMine(); return a? (soFar(a)>=0? "green" : "amber") : ""; }, "My scorecard":()=>{ const a=scMine(); return a? (soFar(a)>=0 && !/below/.test(scTileSub(""))? "green" : "amber") : ""; },
   "Manpower":()=>roState(), "Manpower · my team":()=>roState(),
   "Reports":()=>esc.data? ((esc.data.items.length||(esc.data.live||[]).length)? "red" : "green") : "",
   "Audits":()=>{ const al=aud.list? audAlerts() : null; return al && al.news.length? "amber" : ""; }, "Team audits":()=>{ const al=aud.list? audAlerts() : null; return al && al.news.length? "amber" : ""; }};
@@ -1547,7 +1557,7 @@ function loadWeek(){
     const done=rows.filter(r=>r.status==="submitted" && r.checkInAt>=since);
     const scored=done.filter(r=>r.score!=="" && r.score!=null);
     wk={at:Date.now(), since:since, visits:done.length, avg: scored.length? Math.round(scored.reduce((s,r)=>s+(+r.score),0)/scored.length) : null,
-      flagged: done.filter(r=>r.flags || (r.score!==""&&r.score!=null&&+r.score<80)).length,
+      flagged: done.filter(r=>r.flags || (r.score!==""&&r.score!=null&&+r.score<70)).length,
       recent: rows.filter(r=>r.status==="submitted").sort((a,b)=>b.checkInAt-a.checkInAt).slice(0,6)};   // for the Audit dashboard
     cacheSet("wk", wk);
     return wk;
@@ -1648,7 +1658,7 @@ function nhScoreCard(){
   if(nhMb() || isOutletRole() || isBackend()) return null;
   const c={ic:"trophy", tint:"amber", t:"Scorecard", nz:["scorecard"]};
   if(scSoon() || (isFrontend() && !can("scorecard"))) return Object.assign(c, {say:["Coming soon","soon"], nz:[], go:()=>toast("Scorecard is coming soon. You'll see your scores here.")});
-  if(isFrontend()) return Object.assign(c, {say:["Results and top 3",""], go:()=>go("payscore")});
+  if(isFrontend()) return Object.assign(c, {say:["Every AM's result",""], go:()=>go("payscore")});
   const a=scMine(), txt=scTileSub("");
   return Object.assign(c, {say: a? [txt, /below/.test(txt)? "warn" : "good"] : ps.data? ["Your results and the top 3",""] : nhWait(ps),
     go: isLead()? ()=>{ hub.kind="score"; go("hub"); } : ()=>{ ps.am=null; ps.cyc=null; go("mysc"); }});
@@ -1671,24 +1681,22 @@ function repList(){
   const L=[], add=(ic,tint,t,say,nz,fn)=>L.push({ic,tint,t,say,nz,go:fn}), rm=isMbMgr();
   if(can("mbReports")){
     const d=esc.data, live=d&&(d.live||[]).length;
-    add("ticket","amber","Escalations", !d? nhWait(esc) : live? ["Orders running late now","bad"] : d.items.length? ["Some to review","bad"] : ["Nothing to review","good"], ["esc"], ()=>{ esc.tab=rm? "review" : "tickets"; esc.touched=rm; go("esc"); });
+    add("ticket","amber","Escalations", !d? nhWait(esc) : live? ["Orders running late now","bad"] : d.items.length? ["Some to review","bad"] : ["Nothing to review","good"], ["esc"], ()=>{ esc.tab="review"; go("esc"); });
     if(isFrontend()) add("scorecard","violet","Kitchen insights", ["Orders and times",""], ["mbrep"], ()=>go("mbrep"));
     add("team","mint","Rider pool", rpSay(), [], ()=>go("rp"));
   }
   if(can("availability")){ const d=avr.data; add("store","mint","Availability", !d? nhWait(avr) : d.empty||!d.now? ["No report yet",""] : d.now.off? ["Some items are off","warn"] : ["Everything is live","good"], ["avail"], ()=>go("avrep")); }
   add("check","mint","Cleaning", clnSay(), [], ()=>go("clean"));
-  if(role()==="am"||role()==="lead"){
-    add("trophy","violet","Central audits", nhCentral(), ["central"], ()=>{ cpm.tab= isLead() && !nhFix(true).length && nhFix(false).length? "team" : "mine"; go("central"); });
-    add("scorecard","","Audit dashboard", ["Visits and score",""], [], ()=>go("scorecard"));
+  if(CENTRAL_ON && isFrontend() && can("centralPay")) add("trophy","violet","Central audits", ["Scores by kitchen",""], [], ()=>go("central"));
+  if((role()==="am"||role()==="lead") && !sameBrand(S.brand||"","Megabite")){   // 25 Dec 2026 (user): Megabite AMs do not get Central audits or the Audit dashboard in Reports
+    if(CENTRAL_ON) add("trophy","violet","Central audits", nhCentral(), ["central"], ()=>{ cpm.tab="mine"; go("central"); });
+    add("scorecard","","Audit dashboard", ["Audits and score",""], [], ()=>go("scorecard"));
   }
   return L;
 }
-const nhFix=mine=> cpmRows().filter(r=>!!r.mine===mine && r.state==="fix" && r.dueAt>Date.now()).sort((a,b)=>a.dueAt-b.dueAt);
 function nhCentral(){
-  const f=nhFix(true), t=nhFix(false);
-  if(f.length) return ["To fix, "+cpLeft(f[0].dueAt),"bad"];
-  if(t.length) return ["Team audit to fix, "+cpLeft(t[0].dueAt),"bad"];
-  return !cpm.data? nhWait(cpm) : cpmRows().length? ["No fixes waiting","good"] : ["None yet",""];
+  const l=cpmRows().filter(r=>r.mine).sort((a,b)=>b.checkInAt-a.checkInAt)[0];
+  return !cpm.data? nhWait(cpm) : l? ["Latest "+l.pct+"%", l.pct>=85? "good" : l.pct>=70? "warn" : "bad"] : ["None yet",""];
 }
 /** The line on the Reports card: always the same (user, 25 Dec 2026); each report shows its own status inside. */
 function repSay(){ return ["All your reports",""]; }
@@ -1745,7 +1753,7 @@ function renderRep(){
   document.body.classList.add("nhr");
   nhLoad(); if(can("availability")) loadAvr(false); if(can("mbReports")) loadRp(false);
   const w=h("div",{class:"wrap nh slide"}), L=repList();
-  w.append(pageHead("Reports", isMbMgr()? "Everything to check for Megabite, in one place." : isFrontend()? "Every report, in one place." : "Cleaning, central audits and your audit numbers."));
+  w.append(pageHead("Reports", isMbMgr()? "Everything to check for Megabite, in one place." : isFrontend()? "Every report, in one place." : "Cleaning and your audit numbers."));
   if(can("mbReports")) nzBell(w,"mbrep",renderRep);
   w.append(h("div",{class:"nh-g n"+L.length}, ...L.map(nhCard)));
   $("app").replaceChildren(w);
@@ -2053,74 +2061,46 @@ let cp={data:null, loading:false, err:"", open:{}, edit:"", sel:null, why:"", bu
 function loadCentral(force){
   if(cp.loading || (cp.data && !force) || !navigator.onLine) return;
   cp.loading=true; cp.err="";
-  call("centralPay", S.auth).then(d=>{ cp.data=d; }).catch(e=>{ cp.err=(e&&e.message)||"Could not load"; }).finally(()=>{ cp.loading=false; if(page==="dashboard" && dash.tab==="central") keepScroll(renderDashboard); });
+  call("centralPay", S.auth).then(d=>{ cp.data=d; }).catch(e=>{ cp.err=(e&&e.message)||"Could not load"; }).finally(()=>{ cp.loading=false; if(page==="central") keepScroll(renderPocCentral); });
 }
-const cpMoney=a=> (a>0? "+" : a<0? "-" : "")+"\u20B9"+Math.abs(a);
-function cpSave(r, amount){
-  if(cp.busy) return;
-  if(amount!==null && cp.why.trim().length<5){ cp.msg="Please write the reason for the change."; keepScroll(renderDashboard); return; }
-  cp.busy=true; cp.msg=""; keepScroll(renderDashboard);
-  call("centralPayOverride", S.auth, r.id, r.brand, amount, cp.why).then(()=>{ cp.edit=""; cp.sel=null; cp.why=""; cp.busy=false; loadCentral(true); })
-    .catch(e=>{ cp.busy=false; cp.msg=(e&&e.message)||"Could not save"; keepScroll(renderDashboard); });
-}
-function cpEditor(r){
-  const box=h("div",{style:"margin-top:8px; padding:10px; border-radius:12px; background:#F6F4FD"},
-    h("p",{class:"small", style:"margin:0 0 6px"}, h("b",{text:"Set the amount"}), " (calculated "+cpMoney(r.calc!=null? r.calc : r.amount)+")"),
-    h("div",{class:"bchips", style:"margin-top:0"}, ...[-200,-100,-50,0].map(a=>h("button",{class:"bchip", "aria-pressed":String(cp.sel===a), onclick:()=>{ cp.sel=a; keepScroll(renderDashboard); }}, cpMoney(a)))),
-    h("input",{class:"field", style:"margin-top:8px; width:100%", placeholder:"Reason (required)", value:cp.why, oninput:e=>{ cp.why=e.target.value; }}),
-    cp.msg? h("p",{class:"err", style:"margin:6px 0 0", text:cp.msg}) : null,
-    h("div",{style:"display:flex; gap:8px; flex-wrap:wrap; margin-top:8px"},
-      h("button",{class:"btn small", disabled:cp.busy||cp.sel===null||null, onclick:()=>cpSave(r, cp.sel)}, cp.busy? "Saving…" : "Save"),
-      r.override? h("button",{class:"btn small ghost", disabled:cp.busy||null, onclick:()=>cpSave(r, null)}, "Back to calculated") : null,
-      h("button",{class:"btn small ghost", onclick:()=>{ cp.edit=""; cp.sel=null; cp.why=""; cp.msg=""; keepScroll(renderDashboard); }}, "Cancel")));
-  return box;
-}
-function dashCentral(w, inPer){
+const CENTRAL_ON=false;   // central audits paused: no card in Reports, no "Audit as" choice at check-in
+const cpTone=p=> p>=85? "green" : p>=70? "amber" : "red", cpPri=p=> p>=85? "ok" : p>=70? "medium" : "high";
+const cpGaps=l=> h("div",{style:"margin-top:6px"}, ...l.map(g=>h("div",{style:"margin:6px 0; padding:8px 10px; background:var(--bg,#F3F6F9); border-radius:10px"},
+  h("p",{class:"small", style:"margin:0", text:g.q}), g.note? h("p",{class:"small muted", style:"margin:4px 0 0", text:"Note: "+g.note}) : null,
+  (g.photos||[]).length? h("p",{class:"small", style:"margin:4px 0 0"}, ...g.photos.map((u,i)=>h("a",{href:u, target:"_blank", rel:"noopener", style:"display:inline-block; padding:10px 14px 10px 0"}, "Photo "+(i+1)))) : null)));
+/** Reports > Central audits for Frontend POCs: scores only, latest first (user, 25 Dec 2026: no money, not tied to the pay cycle). */
+function renderPocCentral(){
   loadCentral(false);
-  w.append(h("p",{class:"small muted", style:"margin:12px 4px 4px", text:"Preview for Frontend POCs. AMs do not see this yet and nothing is paid from it."}));
-  if(cp.err){ w.append(h("p",{class:"err", text:cp.err})); return; }
-  if(!cp.data){ w.append(h("p",{class:"empty", text:"Loading…"})); return; }
-  if(!cp.data.weights){ w.append(h("p",{class:"empty", text:"No question has a weight yet (column Weight on the Audit Questions tab)."})); return; }
-  const rows=cp.data.rows.filter(inPer);
-  if(!rows.length){ w.append(h("p",{class:"empty", text:"No central audits in this period."})); return; }
-  const byAm={}; rows.forEach(r=>{ const k=r.am||"(no AM listed)"; const o=byAm[k]||(byAm[k]={n:0, net:0, open:0}); o.n++; if(r.open) o.open+=r.amount; else o.net+=r.amount; });
-  const tot=rows.reduce((s,r)=>s+(r.open? 0 : r.amount),0), pend=rows.filter(r=>r.open).reduce((s,r)=>s+r.amount,0);
-  const nVis=new Set(rows.map(r=>r.id)).size, avgC=Math.round(rows.reduce((s,r)=>s+(+r.pct||0),0)/rows.length), openF=rows.filter(r=>r.open&&!r.fixed&&r.amount<0).sort((a,b)=>a.dueAt-b.dueAt);
-  w.append(h("div",{class:"kgrid"},
-    ktile("Central audits", String(nVis), ""),
-    ktile("Average central score", avgC+"%", avgC>=85? "green" : avgC>=70? "amber" : "red"),
-    ktile("Fixes open", String(openF.length), openF.length? "violet" : "green", null, openF.length? h("small",{class:"kd", text:cpLeft(openF[0].dueAt)}) : null),
-    ktile("Settled", cpMoney(tot), tot<0? "red" : "green")));
-  w.append(h("section",{class:"card"}, h("div",{class:"card-h"}, h("h2",{text:"By AM · "+plural(rows.length,"brand result")})),
-    h("p",{class:"small", style:"margin:0 0 8px"}, "Settled "+cpMoney(tot)+(pend? " · penalties still open "+cpMoney(pend) : "")),
-    ...Object.keys(byAm).sort((a,b)=>byAm[a].net-byAm[b].net).map(k=>h("div",{class:"mini", style:"cursor:default"}, h("b",{text:k}), h("span",{text:plural(byAm[k].n,"result")+" · "+cpMoney(byAm[k].net)+(byAm[k].open? " (+ "+cpMoney(byAm[k].open)+" open)" : "")})))));
-  const cpRank=r=> r.open&&!r.fixed&&r.amount<0? 0 : r.amount<0&&!r.fixed? 1 : r.fixed? 2 : 3;
-  rows.slice().sort((a,b)=>cpRank(a)-cpRank(b) || (cpRank(a)===0? a.dueAt-b.dueAt : a.amount-b.amount) || b.checkInAt-a.checkInAt).forEach(r=>{
-    const key=r.id+"|"+r.brand, band=r.amount<=-100? "high" : r.amount<0? "medium" : "ok", pc=r.amount<=-100? "red" : r.amount<0? "amber" : "green";   // no + amounts (slabs of 16 Dec 2026): 0 is the best
-    w.append(h("div",{class:"icard pri-"+band},
-      h("div",{class:"icard-top"}, h("b",{text:r.kitchen+" · "+r.city}), h("span",{class:"pill "+pc, text:cpMoney(r.amount)})),
-      h("div",{class:"icard-meta", style:"margin-top:8px"}, h("span",{class:"pill violet", title:r.brands||"", text:r.brand}), h("span",{class:"pill", text:r.pct+"% · "+r.band}),
-        r.fixed? h("span",{class:"pill green", text:"Fixed "+fmtDT(r.fixed.at)}) : r.amount<0? h("span",{class:"pill "+(r.open? "amber" : "red"), text:r.open? "Fix by "+fmtDT(r.dueAt) : "Window closed"}) : null,
-        r.fixTried && !r.fixed? h("span",{class:"pill amber", text:"Fix incomplete"}) : null),
-      (r.fixed||r.fixTried)? h("button",{class:"btn small ghost", style:"margin-top:8px", onclick:()=>openAudit({id:(r.fixed||r.fixTried).id, kitchen:r.kitchen, city:r.city, am:r.am, stack:r.brand, status:"submitted", checkInAt:(r.fixed||r.fixTried).at, score:"", fails:0, flags:"", minutes:""},"dashboard")}, "Open the AM's fix") : null,
+  const w=h("div",{class:"wrap slide"}), done=()=>$("app").replaceChildren(w);
+  w.append(pageHead("Central audits", "Scores of the central auditors, by kitchen and brand.", h("button",{class:"btn small ghost", "aria-label":"Refresh", disabled:cp.loading||null, onclick:()=>{ loadCentral(true); renderPocCentral(); }}, icon("refresh")), "rep"));
+  if(cp.err){ w.append(h("p",{class:"err", text:cp.err})); return done(); }
+  if(!cp.data){ w.append(h("p",{class:"empty", text:"Loading…"})); return done(); }
+  const rows=cp.data.rows.slice().sort((a,b)=>b.checkInAt-a.checkInAt);
+  if(!rows.length){ w.append(h("p",{class:"empty", text:"No central audits yet."})); return done(); }
+  const avg=l=>Math.round(l.reduce((s,r)=>s+(+r.pct||0),0)/l.length), all=avg(rows), byAm={};
+  rows.forEach(r=>{ const k=r.am||"(no AM listed)"; (byAm[k]=byAm[k]||[]).push(r); });
+  w.append(h("div",{class:"kgrid"}, ktile("Central audits", String(new Set(rows.map(r=>r.id)).size), ""), ktile("Average central score", all+"%", cpTone(all))));
+  w.append(h("section",{class:"card"}, h("div",{class:"card-h"}, h("h2",{text:"By AM"}), h("span",{class:"tiny muted", style:"margin-left:auto", text:"lowest first"})),
+    ...Object.keys(byAm).sort((a,b)=>avg(byAm[a])-avg(byAm[b])).map(k=>{ const p=avg(byAm[k]); return h("div",{class:"ki-r", style:"min-height:48px"}, h("span",{class:"ki-l"}, h("b",{text:k}), h("span",{text:plural(byAm[k].length,"audit")})), h("span",{class:"pill "+cpTone(p), text:p+"%"})); })));
+  rows.forEach(r=>{ const key=r.id+"|"+r.brand;
+    w.append(h("div",{class:"icard pri-"+cpPri(r.pct), style:"margin-top:10px"},
+      h("div",{class:"icard-top"}, h("b",{text:r.kitchen+" · "+r.city}), h("span",{class:"pill "+cpTone(r.pct), text:r.pct+"%"})),
+      h("div",{class:"icard-meta", style:"margin-top:8px"}, h("span",{class:"pill violet", title:r.brands||"", text:r.brand})),
       h("div",{class:"icard-foot"}, h("span",null, icon("user"), r.am? r.am+(r.lead? " (lead "+r.lead+")" : "") : "no AM listed"), h("span",null, icon("history"), fmtDT(r.checkInAt))),
-      r.gaps.length? h("button",{class:"btn small ghost", style:"margin-top:8px", onclick:()=>{ cp.open[key]=!cp.open[key]; keepScroll(renderDashboard); }}, plural(r.gaps.length,"gap")+(cp.open[key]? " (hide)" : " (show)")) : null,
-      cp.open[key]? h("div",{style:"margin-top:6px"}, ...r.gaps.map(g=>h("p",{class:"small", style:"margin:3px 0", text:g.id+" · "+g.q+" (weight "+g.w+")"}))) : null,
-      r.override? h("p",{class:"small", style:"margin:8px 0 0; color:#5B3FB0"}, h("b",{text:"Changed by "+r.override.by}), " from "+cpMoney(r.calc)+(r.override.reason? ": "+r.override.reason : "")) : null,
-      cp.edit===key? cpEditor(r) : h("button",{class:"btn small ghost", style:"margin-top:8px; margin-left:6px", onclick:()=>{ cp.edit=key; cp.sel=null; cp.why=""; cp.msg=""; keepScroll(renderDashboard); }}, r.amount<0? "Remove or change penalty" : "Apply a penalty")));   // amounts: -200, -100, -50, 0
-  });
+      r.gaps.length? h("button",{class:"btn small ghost", style:"margin-top:8px", onclick:()=>{ cp.open[key]=!cp.open[key]; keepScroll(renderPocCentral); }}, plural(r.gaps.length,"failed question")+(cp.open[key]? " (hide)" : " (show)")) : null,
+      cp.open[key]? cpGaps(r.gaps) : null)); });
+  done();
 }
 
 // AMs and AM Leads (16 Dec 2026): central audits of their kitchens. Score and rating only: no money yet, no auditor name.
 let cpm={data:null, loading:false, err:"", tab:"mine", open:{}};
 function loadMyCentral(force){
-  if(cpm.loading || (cpm.data && !force && Date.now()-cpm.at<120000) || !navigator.onLine || !S.auth) return;
+  if(!CENTRAL_ON || cpm.loading || (cpm.data && !force && Date.now()-cpm.at<120000) || !navigator.onLine || !S.auth) return;
   cpm.loading=true; cpm.err="";
   call("myCentral", S.auth).then(d=>{ cpm.data=d; cpm.at=Date.now(); }).catch(e=>{ cpm.err=(e&&e.message)||"Could not load"; cpm.errAt=Date.now(); })
     .finally(()=>{ cpm.loading=false; if(page==="central") keepScroll(renderMyCentral); else if(page==="hub") keepScroll(render); else if(page==="home"||page==="rep") homeSoon(); });
 }
 const cpmRows=()=> (cpm.data&&cpm.data.rows)||[];
-function cpLeft(ms){ const m=Math.max(0, Math.round((ms-Date.now())/60000)); return m>=60? Math.floor(m/60)+" h "+(m%60)+" min left" : m+" min left"; }
 function renderMyCentral(){
   loadMyCentral(false);
   const lead=isLead(), w=h("div",{class:"wrap slide"});
@@ -2133,31 +2113,16 @@ function renderMyCentral(){
   if(!cpm.data){ if(!cpm.err) w.append(h("p",{class:"empty", text:"Loading…"})); $("app").replaceChildren(w); return; }
   const rows=cpmRows().filter(r=> !lead || (cpm.tab==="team"? !r.mine : r.mine));
   if(!rows.length){ w.append(h("p",{class:"empty", text: cpm.tab==="team"&&lead? "No central audits of your team's kitchens yet." : "No central audits of your kitchens yet."})); $("app").replaceChildren(w); return; }
-  const order={fix:0, missed:1, closed:2, fixed:3, ok:4};
-  rows.slice().sort((a,b)=>order[a.state]-order[b.state] || b.checkInAt-a.checkInAt).forEach(r=>{
-    const key=r.id+"|"+r.stack, rc=r.pct>=85? "green" : r.pct>=70? "amber" : "red";
-    const stTxt={fix:"Fix by "+fmtDT(r.dueAt)+" · "+cpLeft(r.dueAt), fixed:"Fixed "+fmtDT(r.fixedAt), missed:"Not fixed in time", closed:"Closed by the ops team", ok:"No fix needed"}[r.state];
-    const stCls={fix:"amber", fixed:"green", missed:"red", closed:"", ok:"green"}[r.state];
-    w.append(h("div",{class:"icard pri-"+(r.state==="fix"||r.state==="missed"? "high" : r.state==="ok"||r.state==="fixed"? "ok" : "medium")},
-      h("div",{class:"icard-top"}, h("b",{text:r.kitchen+" · "+r.city}), h("span",{class:"pill "+rc, text:r.pct+"% · "+r.rating})),
-      h("div",{class:"icard-meta", style:"margin-top:8px"}, h("span",{class:"pill violet", text:r.stack}), h("span",{class:"pill "+stCls, text:stTxt}),
-        r.tried && r.state!=="fixed"? h("span",{class:"pill amber", text:"Last fix was incomplete"}) : null),
+  rows.slice().sort((a,b)=>b.checkInAt-a.checkInAt).forEach(r=>{
+    const key=r.id+"|"+r.stack;
+    w.append(h("div",{class:"icard pri-"+cpPri(r.pct), style:"margin-top:10px"},
+      h("div",{class:"icard-top"}, h("b",{text:r.kitchen+" · "+r.city}), h("span",{class:"pill "+cpTone(r.pct), text:r.pct+"% · "+r.rating})),
+      h("div",{class:"icard-meta", style:"margin-top:8px"}, h("span",{class:"pill violet", text:r.stack})),
       h("div",{class:"icard-foot"}, h("span",null, icon("user"), r.mine? "Central auditor" : r.am+" · central auditor"), h("span",null, icon("history"), fmtDT(r.checkInAt))),
       r.gaps.length? h("button",{class:"btn small ghost", style:"margin-top:8px", onclick:()=>{ cpm.open[key]=!cpm.open[key]; keepScroll(renderMyCentral); }}, plural(r.gaps.length,"failed question")+(cpm.open[key]? " (hide)" : " (show)")) : null,
-      cpm.open[key]? h("div",{style:"margin-top:6px"}, ...r.gaps.map(g=>h("div",{style:"margin:6px 0; padding:8px 10px; background:#FBFAFE; border-radius:10px"},
-        h("p",{class:"small", style:"margin:0"}, h("b",{text:g.id+" · "}), g.q),
-        g.note? h("p",{class:"small muted", style:"margin:4px 0 0", text:"Note: "+g.note}) : null,
-        g.photos.length? h("p",{class:"small", style:"margin:4px 0 0"}, ...g.photos.map((u,i)=>h("a",{href:u, target:"_blank", rel:"noopener", style:"margin-right:10px"}, "Photo "+(i+1)))) : null))) : null,
-      r.mine && r.state==="fix"? h("button",{class:"btn go block", style:"margin-top:10px", disabled:!!S.visit||null, onclick:()=>cpStartFix(r)}, S.visit? "Finish your open audit first" : "Start fixing", S.visit? null : icon("chev")) : null));
+      cpm.open[key]? cpGaps(r.gaps) : null));
   });
   $("app").replaceChildren(w);
-}
-function cpStartFix(r){
-  if(S.visit) return toast("Finish or cancel your open audit first.", true);
-  const ix=KITCHENS.findIndex(k=>k.c===r.kitchen && k.city===r.city);
-  if(ix<0) return toast("This kitchen is not in your kitchen list. Refresh the app.", true);
-  st=freshSt(); st.city=r.city; st.ki=String(ix); st.fix={id:r.id, stack:r.stack, kitchen:r.kitchen, city:r.city, gaps:r.gaps.map(g=>g.id), dueAt:r.dueAt};
-  page="visit"; render(); window.scrollTo(0,0);
 }
 // Audits section redesign (17 Dec 2026): one meaning of "flagged" everywhere (flagged by the AM, or under 70%).
 const audLook=v=> v.status==="submitted" && (!!v.flags || (v.score!==""&&v.score!=null&&+v.score<70));
@@ -2200,19 +2165,10 @@ function audHow(){
       "Questions with Brand \u201CAll\u201D are asked at every brand; other questions only at their own brand.",
       "Colours: green 85% and above, amber 70 to 84%, red under 70%. The arrow on Average score compares with the period before."]),
     ...sec("Flagged audits", [
-      "An audit is flagged when it scores under 70%, or when the app flagged the visit: no location, checked in or out more than 300 m from the kitchen, less than 20 minutes on site, or the phone clock off by 30 minutes or more.",
+      "An audit is flagged when it scores under 70%, or when the app flagged it: no location, checked in or out more than 300 m from the kitchen, less than 20 minutes on site, or the phone clock off by 30 minutes or more.",
       "An audit left open for more than 4 hours closes by itself as Expired and does not count."]),
     ...sec("What counts", [
-      "Only submitted audits count towards the target and the scores.",
-      "Audits by central auditors do not count in the AM numbers. They show in the Audits list with a Central tag"+(can("centralPay")? " and in the Central tab." : "."),
-      "A fix of a central audit is not a new audit."]));
-  if(can("centralPay")) card.append(...sec("Central audits (Frontend POCs only)", [
-    "Central audits use only the all-brand questions. Each question has a weight: critical x5, major x2, normal x1.",
-    "The score is worked out for each brand at the kitchen: weight passed divided by total weight.",
-    "Amount per audit, per brand: under 60% \u2212\u20B9200, 60 to 69% \u2212\u20B9100, 70 to 84% \u2212\u20B950, 85% and above \u20B90. There is no plus amount.",
-    "The amount goes to the AM of that brand at the kitchen (AM Leads with their own outlets too).",
-    "The AM has 36 hours to fix every failed question at the kitchen, with a photo for each. A full fix in time removes the penalty; the photo review checks it later.",
-    "A Frontend POC can change or remove an amount with a reason; the latest change wins. AMs see the score and rating only, not the money or the auditor's name."]));
+      "Only submitted audits count towards the target and the scores."]));
   return [btn, card];
 }
 function renderDashboard(){
@@ -2238,10 +2194,9 @@ function renderDashboard(){
   // Layers
   const [p0,p1]=periodRange(dash.period), inPer=v=>{ const t=v.checkInAt||0; return t>=p0 && t<p1; };
   const plist=audScope().filter(inPer);
-  w.append(h("div",{class:"seg seg-ic"+(can("centralPay")? " seg4" : ""), role:"tablist"}, ...[["overview","Overview","scorecard"],["ams","AMs","team"],["audits","Audits","visit"]].concat(can("centralPay")? [["central","Central","trophy"]] : []).map(([k,l,ic])=>
+  w.append(h("div",{class:"seg seg-ic", role:"tablist"}, ...[["overview","Overview","scorecard"],["ams","AMs","team"],["audits","Audits","visit"]].map(([k,l,ic])=>
     h("button",{role:"tab", "aria-selected":String(dash.tab===k), onclick:()=>{ dashTab(k); renderDashboard(); window.scrollTo(0,0); }}, icon(ic), h("span",{text:l+(k==="audits"&&aud.list? " · "+plist.filter(v=>v.status==="submitted").length : "")})))));
   if(dash.tab==="audits"){ dashAudits(w, plist); w.append(...audHow()); $("app").replaceChildren(w); return; }
-  if(dash.tab==="central" && can("centralPay")){ dashCentral(w, inPer); w.append(...audHow()); $("app").replaceChildren(w); return; }
   if(dash.err){ w.append(h("p",{class:"err", style:"margin-top:12px", text:dash.err})); $("app").replaceChildren(w); return; }
   if(!d){ w.append(h("p",{class:"empty", text:"Loading…"})); $("app").replaceChildren(w); return; }
   const openAm=name=>{ aud.am=name; aud.filter="all"; aud.q=""; dashTab("audits"); renderDashboard(); window.scrollTo(0,0); };
@@ -2261,9 +2216,7 @@ function renderDashboard(){
   const fl= aud.list? plist.filter(audLook).length : k.flagged, live= aud.list? al.live.length : k.onSite;
   const dl= k.avg!=null&&k.prevAvg!=null? k.avg-k.prevAvg : 0;
   let t4;
-  if(can("centralPay")){ loadCentral(false); const of= cp.data&&cp.data.rows? cp.data.rows.filter(inPer).filter(r=>r.open&&!r.fixed&&r.amount<0) : null;
-    t4=ktile("Central fixes open", of? String(of.length) : "…", of&&of.length? "violet" : "", go2("central")); }
-  else { const bh=d.ams.filter(x=>x.audits<d.expected).length; t4=ktile("AMs behind", String(bh), bh? "amber" : "green", go2("ams")); }
+  { const bh=d.ams.filter(x=>x.audits<d.expected).length; t4=ktile("AMs behind", String(bh), bh? "amber" : "green", go2("ams")); }
   w.append(h("div",{class:"kgrid"},
     ktile("Average score", k.avg==null? "—" : k.avg+"%", k.avg==null? "" : k.avg>=85? "green" : k.avg>=70? "amber" : "red", ()=>{ dash.amSort="score"; go2("ams")(); },
       dl? h("small",{class:"kd "+(dl>0? "up" : "down"), title:"Against the period before", text:(dl>0? "▲ " : "▼ ")+Math.abs(dl)}) : null),
@@ -2323,7 +2276,7 @@ function dashAudits(w, plist){
   const ams=[...new Set(plist.map(v=>v.am))].sort(), cities=[...new Set(plist.map(v=>v.city).filter(Boolean))].sort();
   w.append(h("input",{class:"field", type:"search", style:"margin-top:12px", value:aud.q, placeholder:"Search kitchen, AM or city", oninput:e=>{ aud.q=e.target.value; clearTimeout(window.audQT); window.audQT=setTimeout(()=>{ keepScroll(renderDashboard); const f=document.querySelector('input[type=search]'); if(f){ f.focus(); f.setSelectionRange(f.value.length,f.value.length); } }, 250); }}));
   const base=plist.filter(v=>(!aud.am || v.am===aud.am) && (!aud.city || v.city===aud.city) && (!q || (v.am+" "+v.kitchen+" "+v.city+" "+(v.stack||"")).toLowerCase().includes(q)));
-  const chips=[["all","All"],["submitted","Done"],["flagged","Flagged"],["low","Under 70%"],["live","On site"],["central","Central"]].map(([k,l])=>[k,l,base.filter(groups[k]).length]).filter(([k,,n])=>n || k==="all" || k===aud.filter);
+  const chips=[["all","All"],["submitted","Done"],["flagged","Flagged"],["low","Under 70%"],["live","On site"]].map(([k,l])=>[k,l,base.filter(groups[k]).length]).filter(([k,,n])=>n || k==="all" || k===aud.filter);
   w.append(h("div",{class:"pchips", role:"group", "aria-label":"Show"}, ...chips.map(([k,l,n])=>h("button",{class:"bchip", "aria-pressed":String(aud.filter===k), onclick:()=>{ aud.filter=k; keepScroll(renderDashboard); }}, l, h("span",{class:"cnt", text:String(n)})))));
   w.append(h("div",{class:"fbar"},
     pick("AM", aud.am||"", [["","Everyone"]].concat(ams.map(n=>[n,n])), v=>{ aud.am=v; keepScroll(renderDashboard); }),
@@ -2477,18 +2430,18 @@ function scWeak(d, list){
   const worst=new Map();
   if(best.k.id!=="aud") list.forEach(a=>{ scSoFar(d,a).outlets.forEach(o=>{ const x=o.cycles[0], v=x&&x.impact[best.k.id]; if(v!==""&&v!=null&&v<0 && (!worst.has(o.kid) || v<worst.get(o.kid))) worst.set(o.kid, v); }); });
   const w=[...worst.entries()].sort((x,y)=>x[1]-y[1]).slice(0,3).map(x=>x[0]);
-  return h("div",{class:"lever"}, h("b",{text:(isFrontend()? "Weak spot: " : "Team's weak spot: ")+SC_KPI_NAME[best.k.id]}), best.n+" of "+list.length+" AMs below target so far this month."+(w.length? " Worst outlets: "+w.join(", ")+"." : ""));
+  return h("div",{class:"lever"}, h("b",{text:(isFrontend()? "Weak spot: " : "Team's weak spot: ")+SC_KPI_NAME[best.k.id]}), best.n+" of "+list.length+" AMs below target so far this month."+(w.length? " Worst kitchens: "+w.join(", ")+"." : ""));
 }
 /** "How is this worked out?": one short explanation, hidden until asked for. */
 /** The outlet factor: a positive cycle is multiplied by it (more outlets = more, up to 1.5x). Table from the Slabs tab when the server sends it. */
 function scFactorText(d){
   const t=d.outletFactor;
   if(t && t.length){ const lo=t[0][1], hi=t[t.length-1][1];
-    return "Outlet factor: a positive cycle is multiplied by a factor set by how many outlets you run ("+t.map(r=>r[0]+(r===t[t.length-1]? "+" : "")+(r[0]===1? " outlet " : " outlets ")+r[1]+"x").join(", ")+"), from "+lo+"x up to "+hi+"x. A negative cycle is never changed."; }
-  return "Outlet factor: a positive cycle is multiplied by a factor set by how many outlets you run. 6 outlets is 1.0x; each outlet above 6 adds 0.1x, up to 1.5x (10 or more outlets); each outlet below 6 takes 0.1x off, down to 0.5x. A negative cycle is never changed.";
+    return "Kitchen factor: a positive cycle is multiplied by a factor set by how many kitchens you run ("+t.map(r=>r[0]+(r===t[t.length-1]? "+" : "")+(r[0]===1? " kitchen " : " kitchens ")+r[1]+"x").join(", ")+"), from "+lo+"x up to "+hi+"x. A negative cycle is never changed."; }
+  return "Kitchen factor: a positive cycle is multiplied by a factor set by how many kitchens you run. 6 kitchens is 1.0x; each kitchen above 6 adds 0.1x, up to 1.5x (10 or more kitchens); each kitchen below 6 takes 0.1x off, down to 0.5x. A negative cycle is never changed.";
 }
 /** This AM's own factor (latest cycle that has one), e.g. "1.2x for 8 outlets". */
-function scMyFactor(a){ let f=null; (a.cycles||[]).forEach(c=>{ if(c.factor!=null && !c.assumed) f=c; }); return f? f.factor+"x for "+plural(f.outletsOwn,"outlet") : ""; }
+function scMyFactor(a){ let f=null; (a.cycles||[]).forEach(c=>{ if(c.factor!=null && !c.assumed) f=c; }); return f? f.factor+"x for "+plural(f.outletsOwn,"kitchen") : ""; }
 function scHow(d, a){
   if(!isFrontend()) return [];   // rule cards: Frontend POCs only (user, 25 Dec 2026)
   const btn=h("button",{class:"btn small ghost", style:"display:block; margin:14px auto 0", "aria-expanded":String(!!ps.how), onclick:()=>{ ps.how=!ps.how; keepScroll(render); }}, ps.how? "Hide the explanation" : "How is this worked out?");
@@ -2496,7 +2449,7 @@ function scHow(d, a){
   const ks=scKpis(d).map(k=>SC_KPI_NAME[k.id]+" "+Math.round(d.weights[k.id]*100)+"%").join(", ");
   return [btn, h("section",{class:"card"}, h("h3",{text:"How the Scorecard works"}),
     ...["The month runs from the 26th to the 25th in three 10-day cycles: 26th to 5th, 6th to 15th and 16th to 25th. Each cycle is a third of the month.",
-      "In each cycle your outlets' numbers are compared with their targets. The KPIs and their weights: "+ks+".",
+      "In each cycle your kitchens' numbers are compared with their targets. The KPIs and their weights: "+ks+".",
       "Above target adds to your pay and below target takes away. The ₹ figure is your Ops360 variable: the amount above or below your in-hand pay.",
       scFactorText(d)+(a && scMyFactor(a)? " Yours: "+scMyFactor(a)+"." : ""),
       "Ratings use the average of the last 30 days. For KPT, lower is better.",
@@ -2557,7 +2510,7 @@ function renderPayScore(){
   const gapText=c=>Object.keys(c.gaps||{}).map(m=>m+" from "+dShort(new Date(c.gaps[m][0]+"T00:00:00").getTime())).join(", ");
   const notes=d.cycles.filter(c=>c.status!=="final"&&c.status!=="next"&&(gapText(c)||c.closedDays));
   if(notes.length && !d.sample) w.append(h("div",{class:"scdata", role:"note"}, icon("alert"), h("div",null, h("b",{text:"Data status. "}),
-    notes.map(c=>"C"+c.n+": "+[gapText(c)? "waiting for "+gapText(c)+(c.status==="waiting"?" (locks once it arrives)":"") : "", c.closedDays? c.closedDays+" closed outlet-day"+(c.closedDays===1?"":"s")+" skipped" : ""].filter(Boolean).join(", ")).join(" · "))));
+    notes.map(c=>"C"+c.n+": "+[gapText(c)? "waiting for "+gapText(c)+(c.status==="waiting"?" (locks once it arrives)":"") : "", c.closedDays? c.closedDays+" closed kitchen-day"+(c.closedDays===1?"":"s")+" skipped" : ""].filter(Boolean).join(", ")).join(" · "))));
   if(d.ams.length) w.append(scWeak(d, d.ams));
   const list=d.ams.slice().sort((x,y)=>(y.projected-y.ctc)-(x.projected-x.ctc));   // by the ₹ shown, + first
   w.append(h("section",{class:"card"}, h("div",{class:"card-h", style:"margin-bottom:2px; justify-content:space-between"}, h("h2",{text:"AMs"}), h("span",{class:"tiny muted", text:"highest first"})),
@@ -2625,7 +2578,7 @@ function renderMySc(){
   nzBell(w,"scorecard",renderMySc);
   if(ps.err) w.append(h("p",{class:"err", style:"margin-top:12px", text:ps.err}));
   if(!d){ if(!ps.err) scSkel(w, "Loading your scorecard…"); }
-  else { w.append(h("div",{class:"info", style:"margin-top:12px"}, h("b",{text:"Your pay isn't on the Scorecard yet"}), h("p",{class:"small", style:"margin:4px 0 0", text:"You are not set up in the pay sheet (in-hand pay and outlets), so there are no numbers for you. Ask your Frontend POC."}))); const t=top3Card(d); if(t) w.append(t); }
+  else { w.append(h("div",{class:"info", style:"margin-top:12px"}, h("b",{text:"Your pay isn't on the Scorecard yet"}), h("p",{class:"small", style:"margin:4px 0 0", text:"You are not set up in the pay sheet (in-hand pay and kitchens), so there are no numbers for you. Ask your Frontend POC."}))); const t=top3Card(d); if(t) w.append(t); }
   $("app").replaceChildren(w);
 }
 function renderPayAm(){
@@ -2649,7 +2602,7 @@ function renderPayAm(){
     h("div",{class:"tiny muted", text:"Ops360 variable"+(allFinal? "" : fe? ", projected for the month" : " so far")}),
     h("div",{class:"schero-amt "+(headAmt>=0?"sc-g":"sc-r"), text:dInr(headAmt)}),
     scStrip(d, a, ps.cyc, i=>{ ps.cyc=i; keepScroll(renderPayAm); }),
-    scMyFactor(a)? h("p",{class:"tiny muted", style:"margin:8px 2px 0", text:"Outlet factor "+scMyFactor(a)+": a positive cycle is multiplied by it (up to "+((d.outletFactor&&d.outletFactor.length)? d.outletFactor[d.outletFactor.length-1][1] : 1.5)+"x)."}) : null));
+    scMyFactor(a)? h("p",{class:"tiny muted", style:"margin:8px 2px 0", text:"Kitchen factor "+scMyFactor(a)+": a positive cycle is multiplied by it (up to "+((d.outletFactor&&d.outletFactor.length)? d.outletFactor[d.outletFactor.length-1][1] : 1.5)+"x)."}) : null));
   if(c.assumed) w.append(h("section",{class:"card"}, h("p",{class:"small muted", style:"margin:0", text: tag+": no data yet."+(fe&&!sf? " The projection counts it at the latest cycle's result." : "")})));
   else {
     // 2. What to fix
@@ -2664,7 +2617,7 @@ function renderPayAm(){
     // 4. Outlets, worst first: a dot and the KPIs that are below
     const ok=d.kpis.filter(k=>(d.weights[k.id]||0)>0);
     const outs=va.outlets.filter(o=>o.cycles[ci]).sort((x,y)=>x.cycles[ci].total-y.cycles[ci].total);
-    const oc=h("section",{class:"card"}, h("div",{class:"card-h", style:"justify-content:space-between; margin-bottom:2px"}, h("h2",{text:"Outlets · "+tag}), h("span",{class:"tiny muted", text:"worst first · tap for numbers"})));
+    const oc=h("section",{class:"card"}, h("div",{class:"card-h", style:"justify-content:space-between; margin-bottom:2px"}, h("h2",{text:"Kitchens · "+tag}), h("span",{class:"tiny muted", text:"worst first · tap for numbers"})));
     outs.forEach(o=>{
       const x=o.cycles[ci], bad=ok.filter(k=>{ const v=x.impact[k.id]; return v!==""&&v!=null&&v<0; }), dot= x.total<0? "r" : bad.length? "a" : "g";
       const det=h("div",{hidden:true, style:"padding:0 2px 10px"},
@@ -2676,7 +2629,7 @@ function renderPayAm(){
         h("div",{class:"scorow"}, h("i",{class:"scdot s-"+dot}), h("div",null, h("b",{text:o.kid}), h("small",{text:o.city}))),
         h("div",{class:"amt"}, h("small",{class:bad.length? "sc-r" : "sc-g", text:bad.length? bad.map(k=>SC_KPI_SHORT[k.id]).join(", ")+" below" : "all on target"}))), det);
     });
-    if(!outs.length) oc.append(h("p",{class:"small muted", text:"No outlet data yet."}));
+    if(!outs.length) oc.append(h("p",{class:"small muted", text:"No kitchen data yet."}));
     w.append(oc);
   }
   const ms=(a.closed||[]).filter(m=>sf || m.cycle==="C"+cd.n);
@@ -2934,7 +2887,7 @@ function renderRaise(){
   w.append(pageHead("Raise a ticket", "Pick the kitchen, add a photo, say what's wrong, who fixes it and by when.", null, rs.back));
   // 1. Kitchen
   const kc=h("section",{class:"card"}, h("div",{class:"card-h"}, h("span",{class:"num"+(rs.kitchen?" ok":""), text:"1"}), h("h2",{text:"Kitchen"})));
-  if(rs.kitchen && rs.visitId) kc.append(h("p",{style:"margin:0"}, h("b",{text:rs.kitchen.c}), h("span",{class:"muted", text:" · "+rs.kitchen.city+" · from your visit"})));
+  if(rs.kitchen && rs.visitId) kc.append(h("p",{style:"margin:0"}, h("b",{text:rs.kitchen.c}), h("span",{class:"muted", text:" · "+rs.kitchen.city+" · from your audit"})));
   else {
     const cities=[...new Set(KITCHENS.map(k=>k.city))].sort();
     kc.append(h("label",{class:"lab", for:"rsCity"},"City"), h("select",{class:"field", id:"rsCity", onchange:e=>{ rs.city=e.target.value; rs.kitchen=null; rs.owner=""; loadPocs(rs.city); renderRaise(); }},
@@ -3103,8 +3056,8 @@ function renderMbRaise(){
   const w=h("div",{class:"wrap slide"});
   w.append(pageHead("Do RCA", "Add the order, pick the issue and write the root cause.", null, mbs.back));
   w.append(h("section",{class:"card"}, h("div",{class:"card-h"}, h("span",{class:"num"+(mbs.orderId.trim()&&mbs.date?" ok":""), text:"1"}), h("h2",{text:"Order"})),
-    (S.outlets||[]).length>1? h("div",null, h("p",{class:"lab"},"Outlet"), chips("Outlet", S.outlets, mbs.outlet, v=>{ mbs.outlet=v; keepScroll(renderMbRaise); }))
-      : h("p",{style:"margin:0 0 4px"}, h("b",{text:S.outlet||"Your outlet"}), h("span",{class:"muted", text:" · "+(S.brand||"Megabite")})),
+    (S.outlets||[]).length>1? h("div",null, h("p",{class:"lab"},"Kitchen"), chips("Outlet", S.outlets, mbs.outlet, v=>{ mbs.outlet=v; keepScroll(renderMbRaise); }))
+      : h("p",{style:"margin:0 0 4px"}, h("b",{text:S.outlet||"Your kitchen"}), h("span",{class:"muted", text:" · "+(S.brand||"Megabite")})),
     h("label",{class:"lab", for:"mbOid"},"Order ID"),
     h("input",{class:"field", id:"mbOid", value:mbs.orderId, placeholder:"Order number", autocomplete:"off", oninput:e=>{ mbs.orderId=e.target.value; }}),
     h("label",{class:"lab", for:"mbOd"},"Order date"),
@@ -3124,7 +3077,7 @@ function renderMbRaise(){
   $("app").replaceChildren(w);
 }
 async function submitMb(){
-  const miss=[]; if((S.outlets||[]).length>1 && !mbs.outlet) miss.push("the outlet"); if(!mbs.orderId.trim()) miss.push("the order ID"); if(!mbs.date) miss.push("the order date"); if(!mbs.type) miss.push("the issue type");
+  const miss=[]; if((S.outlets||[]).length>1 && !mbs.outlet) miss.push("the kitchen"); if(!mbs.orderId.trim()) miss.push("the order ID"); if(!mbs.date) miss.push("the order date"); if(!mbs.type) miss.push("the issue type");
   if(mbs.type===MB_SELF&&!mbs.delTime) miss.push("the delivery time"); if(!mbs.desc.trim()) miss.push("the details");
   if(miss.length){ mbs.msg="Add "+miss.join(", ").replace(/, ([^,]*)$/," and $1")+"."; return keepScroll(renderMbRaise); }
   mbs.working=true; mbs.msg=null; keepScroll(renderMbRaise);
@@ -3315,14 +3268,14 @@ function renderScorecard(){
   const n=x=> wk? x : "…", av=wk&&wk.avg;
   w.append(sumRow([[n(String(wk&&wk.visits)+" / 7"), "audits this cycle", wk&&wk.visits>=7? "green" : "blue"],
     [n(av!=null? av+"%" : "—"), "average score", av==null? "" : av>=85? "green" : av>=70? "amber" : "red"],
-    [n(String(wk&&wk.flagged||0)), "below 80% or flagged", wk&&wk.flagged? "red" : ""]]));
+    [n(String(wk&&wk.flagged||0)), "under 70% or flagged", wk&&wk.flagged? "red" : ""]]));
   const rec=(wk&&wk.recent)||[];
   const card=h("section",{class:"card"}, h("h3",{text:"Recent audits"}));
   if(!wk) card.append(h("p",{class:"small muted", text:"Loading…"}));
   else if(!rec.length) card.append(h("p",{class:"small muted", style:"margin:6px 0 0", text:"No audits yet. Start one from Home → Check-in and Audit."}));
   rec.forEach(r=>{ const sc=r.score===""||r.score==null? "" : +r.score;
     card.append(h("button",{class:"mini", onclick:()=>openAudit(Object.assign({am:S.me}, r), "scorecard")},
-      h("b",null, r.kitchen+" ", h("span",{class:"pill "+(sc===""?"":sc<70?"red":sc>=90?"green":"blue"), text: sc===""?"—":sc+"%"})),
+      h("b",null, r.kitchen+" ", h("span",{class:"pill "+scoreClass(sc), text: sc===""?"—":sc+"%"})),
       h("span",{class:r.flags?"late-txt":"", text:fmtDT(r.checkInAt)+(r.flags? " · flagged: "+r.flags : "")}))); });
   w.append(card, h("button",{class:"btn ghost block", style:"margin-top:4px", onclick:()=>go("history")}, icon("history"), "See every audit"));
   $("app").replaceChildren(w);
@@ -3344,7 +3297,7 @@ function renderStart(){
   if(st.fix) w.append(h("section",{class:"card", style:"border-left:4px solid #6941C6"}, h("div",{class:"card-h"}, h("span",{class:"tile-ic violet", style:"width:34px;height:34px;border-radius:10px"}, icon("trophy")), h("h2",{text:st.fix.kitchen+" · "+st.fix.stack})),
     h("p",{class:"small", style:"margin:6px 0 0", text:plural(st.fix.gaps.length,"question")+" to fix, each with a new photo. Fix by "+fmtDT(st.fix.dueAt)+"."}),
     h("button",{class:"btn small ghost", style:"margin-top:8px", onclick:()=>{ st=null; go("central"); }}, "Cancel")));
-  if(can("centralChoice") && !st.fix) w.append(h("section",{class:"card"}, h("div",{class:"card-h"}, h("h2",{text:"Audit as"})),
+  if(CENTRAL_ON && can("centralChoice") && !st.fix) w.append(h("section",{class:"card"}, h("div",{class:"card-h"}, h("h2",{text:"Audit as"})),
     h("div",{class:"seg", role:"tablist", style:"grid-template-columns:1fr 1fr"}, ...[["", isLead()? "AM Lead" : "AM"],["Central Auditor","Central Auditor"]].map(([v,l])=>h("button",{role:"tab", "aria-selected":String((st.auditAs||"")===v), onclick:()=>{ st.auditAs=v; renderStart(); }}, l))),
     h("p",{class:"small muted", style:"margin:8px 0 0", text:"A central audit is tagged in the Audits list, skips the questions not meant for Central Auditors, and is not counted in your AM numbers."})));
 
@@ -3380,8 +3333,8 @@ function renderStart(){
     if(k.a==null && !k.aLoading){ k.aLoading=true; call("kitchenAddress", k.c, k.city).then(a=>{ k.a=a||""; if(st && KITCHENS[+st.ki]===k && !S.visit) renderStart(); }).catch(()=>{ k.aLoading=false; }); }
     const d=st.pos? distM(st.pos,k):null;
     where.append(h("p",{class:"small muted", style:"margin:12px 0 8px"}, k.a==null? "Loading address…" : k.a),
-      !st.pos? h("p",{class:"err", text: st.locating? "Finding your location…" : (st.locErr||"Location not found.")+" You can still start, but the visit will be flagged."})
-      : d>FAR_M? h("p",{class:"err", text:"You are "+fmtDist(d)+" from this kitchen. The visit will be flagged if you start here."})
+      !st.pos? h("p",{class:"err", text: st.locating? "Finding your location…" : (st.locErr||"Location not found.")+" You can still start, but the audit will be flagged."})
+      : d>FAR_M? h("p",{class:"err", text:"You are "+fmtDist(d)+" from this kitchen. The audit will be flagged if you start here."})
       : h("p",{class:"ok", text:"You are "+fmtDist(d)+" away. Location confirmed."}));
     if(!st.pos && !st.locating) where.append(h("button",{class:"btn small ghost", style:"margin-top:10px", onclick:()=>{ locate(); renderStart(); }},"Try location again"));
   }
@@ -3420,7 +3373,7 @@ async function startVisit(){
     page="visit"; render(); window.scrollTo(0,0);
   }catch(e){
     if(SIGNED_OUT.test(e.message)){ S.auth=null; save(); cacheClear(); resetState(); render(); toast("Please sign in again.", true); return; }
-    st.working=false; st.msg=navigator.onLine? (e.message||"Couldn't start the visit. Try again.") : "You're offline. Start the audit when you have signal."; renderStart();
+    st.working=false; st.msg=navigator.onLine? (e.message||"Couldn't start the audit. Try again.") : "You're offline. Start the audit when you have signal."; renderStart();
   }
 }
 
@@ -3606,7 +3559,7 @@ function renderAudit(animate){
     h("div",{style:"min-width:0"}, h("h2",{text:v.kitchen.c}),
       h("p",{class:"small muted", style:"margin:2px 0 0", text:v.kitchen.city+" · in at "+fmtT(v.checkInAt)+(v.dist!=null?" · "+fmtDist(v.dist)+" from address":"")}),
       h("p",{class:"tiny muted", style:"margin:2px 0 0", text:done+" of "+ITEMS.length+" checks complete"}))));
-  if(v.recovered) w.append(h("p",{class:"err", text:"This visit was started on another phone or the page was reset, so earlier answers aren't here. Fill the checks again before checking out."}));
+  if(v.recovered) w.append(h("p",{class:"err", text:"This audit was started on another phone or the page was reset, so earlier answers aren't here. Fill the checks again before checking out."}));
   if(v.flags&&v.flags.length) w.append(h("p",{class:"err", text:"Flagged for review: "+v.flags.join(", ")}));
   w.append(h("nav",{class:"steps", "aria-label":"Audit sections"}, h("div",{class:"steps-in"}, ...STEPS.map((id,ix)=>{
     const s=SECTIONS.find(x=>x.id===id);
@@ -3640,7 +3593,7 @@ function renderAudit(animate){
       miss.length>10? h("li",{class:"muted small", style:"padding:10px 2px", text:"and "+(miss.length-10)+" more"}):null));
     fin.append(h("p",{class:"small", id:"upWait", style:"color:var(--blue-deep); margin:10px 0 0"}),
       h("button",{class:"btn go block", id:"coBtn", style:"margin-top:12px", onclick:checkOut},"Submit and check out"),
-      h("div",{class:"row", style:"margin-top:10px"}, h("button",{class:"btn small ghost", onclick:()=>goStep(cur-1)}, icon("back"), "Back"), h("button",{class:"btn small danger", style:"margin-left:auto", onclick:cancel},"Cancel visit")));
+      h("div",{class:"row", style:"margin-top:10px"}, h("button",{class:"btn small ghost", onclick:()=>goStep(cur-1)}, icon("back"), "Back"), h("button",{class:"btn small danger", style:"margin-left:auto", onclick:cancel},"Cancel audit")));
     body.append(fin);
   }
   w.append(body);
@@ -3723,14 +3676,14 @@ async function checkOut(){
     S.last=Object.assign({kitchen:v.kitchen.c}, r); S.visit=null; save(); buzz(); page="done"; render(); window.scrollTo(0,0);
   }catch(e){
     // Already submitted with its answers saved (e.g. from another phone): close it here instead of getting stuck.
-    if(/already (submitted|cancelled|expired)/.test(e.message||"")){ queued().forEach(([,m])=>forget(m)); S.visit=null; save(); toast(/expired/.test(e.message)? "This audit was closed automatically after 4 hours. Please start a new one." : "This visit was already "+(/cancelled/.test(e.message)?"cancelled":"submitted")+"."); go("home"); return; }
+    if(/already (submitted|cancelled|expired)/.test(e.message||"")){ queued().forEach(([,m])=>forget(m)); S.visit=null; save(); toast(/expired/.test(e.message)? "This audit was closed automatically after 4 hours. Please start a new one." : "This audit was already "+(/cancelled/.test(e.message)?"cancelled":"submitted")+"."); go("home"); return; }
     toast(navigator.onLine? (e.message||"Check-out didn't save. Try again.") : "You're offline. Your answers are safe on this phone; check out when you have signal.", true);
     delete b.dataset.busy; updateStatus();
   }
 }
 async function cancel(){
-  if(!confirm("Cancel this visit? It stays in the sheet marked cancelled, with the photos taken so far.")) return;
-  try{ await call("cancelVisit", S.auth, S.visit.id); queued().forEach(([,m])=>forget(m)); S.visit=null; save(); go("home"); toast("Visit cancelled"); }catch(e){ toast(e.message, true); }
+  if(!confirm("Cancel this audit? It stays in the sheet marked cancelled, with the photos taken so far.")) return;
+  try{ await call("cancelVisit", S.auth, S.visit.id); queued().forEach(([,m])=>forget(m)); S.visit=null; save(); go("home"); toast("Audit cancelled"); }catch(e){ toast(e.message, true); }
 }
 
 /* ---------- done, history, profile ---------- */
@@ -3738,29 +3691,29 @@ function renderDone(){
   const r=S.last; if(!r){ page="visit"; return render(); }
   const c=x=>x===""||x==null?"—":x+"%";
   $("app").replaceChildren(h("div",{class:"wrap slide"},
-    h("div",{class:"done-hero"}, h("div",{class:"done-check"}, icon("check")), h("h1",{text:"Visit submitted"}),
+    h("div",{class:"done-hero"}, h("div",{class:"done-check"}, icon("check")), h("h1",{text:"Audit submitted"}),
       h("p",{class:"muted", text:r.kitchen+" · "+fmtT(r.checkInAt)+" to "+fmtT(r.checkOutAt)+" · "+r.minutes+" min"})),
-    h("section",{class:"card", style:"text-align:center"}, h("div",{style:"display:flex; justify-content:center"}, ring(r.score.all===""?null:r.score.all, true)),
+    h("section",{class:"card", style:"text-align:center"}, h("div",{style:"display:flex; justify-content:center"}, ring(r.score.all===""?null:r.score.all, true, true)),
       h("p",{class:"small muted", style:"margin:10px 0 0", text:"Overall score"}),
       h("div",{class:"stats"}, ...[["Hygiene",r.score.H],["Product",r.score.P],["People",r.score.O]].map(([l,x])=>h("div",{class:"stat"}, h("b",{text:c(x)}), h("span",{text:l}))))),
     r.flags.length? h("p",{class:"err", text:"Flagged for review: "+r.flags.join(", ")}) : null,
     h("button",{class:"btn go block", style:"margin-top:8px", onclick:()=>go("home")},"Back to home"),
-    h("button",{class:"btn ghost block", style:"margin-top:10px", onclick:()=>go("history")},"See my visits")));
+    h("button",{class:"btn ghost block", style:"margin-top:10px", onclick:()=>go("history")},"See my audits")));
 }
 async function renderHistory(){
-  const w=h("div",{class:"wrap slide"}, pageHead("My visits", "Your last 30 visits with their audit score. Tap one to see the report."), h("p",{class:"empty", text:"Loading…"}));
+  const w=h("div",{class:"wrap slide"}, pageHead("My audits", "Your last 30 audits with their score. Tap one to see the report."), h("p",{class:"empty", text:"Loading…"}));
   $("app").replaceChildren(w);
   try{
     const rows=await call("myVisits", S.auth);
     if(page!=="history") return;
-    if(!rows.length){ w.lastChild.textContent="No visits yet. They appear here after you check out."; return; }
+    if(!rows.length){ w.lastChild.textContent="No audits yet. They appear here after you check out."; return; }
     w.replaceChild(h("div",{class:"hlist"}, ...rows.map(r=>{
       const sub=r.status==="submitted", sc=r.score;
-      const pill= sub? h("span",{class:"pill "+(sc===""?"":sc<70?"red":sc>=90?"green":"blue"), text: sc===""?"—":sc+"%"}) : h("span",{class:"pill", text:r.status.replace("_"," ")});
+      const pill= sub? h("span",{class:"pill "+scoreClass(sc), text: sc===""?"—":sc+"%"}) : h("span",{class:"pill", text:r.status.replace("_"," ")});
       return h("button",{class:"hcard", onclick:()=>openAudit(Object.assign({am:S.me}, r), "history")}, h("b",{text:r.kitchen}), pill,
         h("span",{class:"sub", text:fmtDT(r.checkInAt)+(r.minutes!==""?" · "+r.minutes+" min":"")+(r.flags?" · flagged: "+r.flags:"")}));
     })), w.lastChild);
-  }catch(e){ w.lastChild.textContent= navigator.onLine? e.message : "You're offline. Your visit history shows when you have signal."; }
+  }catch(e){ w.lastChild.textContent= navigator.onLine? e.message : "You're offline. Your audits show when you have signal."; }
 }
 /* ---------- Check-in and Audit for Frontend POCs: every AM's audits, and any audit in full ---------- */
 let aud = {list:null, loading:false, err:null, filter:"all", q:"", am:"", city:""};
@@ -3771,11 +3724,11 @@ function loadAudits(force){
   if(!aud.list) aud.list=cacheGet("aud");
   aud.loading=true; aud.err=null;
   const before=aud.list? new Set(aud.list.filter(v=>v.status==="submitted").map(v=>v.id)) : null;
-  call("allVisits", S.auth).then(l=>{ aud.list=l; cacheSet("aud", l);
+  call("allVisits", S.auth).then(l=>{ l=(l||[]).filter(v=>!v.central); aud.list=l; cacheSet("aud", l);
     if(before){ const n=l.filter(v=>v.status==="submitted" && !before.has(v.id)).length; if(n) toast(plural(n,"new audit")+" just came in. See the bell on Audits."); } }).catch(e=>{ aud.errAt=Date.now(); aud.err= navigator.onLine? e.message : "You're offline. Audits show when you have signal."; })
     .finally(()=>{ aud.loading=false; if(page==="dashboard") keepScroll(renderDashboard); else if(page==="home" && (isFrontend()||isLead())) homeSoon(); nav(); });
 }
-const scoreClass=s=> s===""||s==null? "" : +s<70? "red" : +s>=90? "green" : "blue";
+const scoreClass=s=> s===""||s==null? "" : +s<70? "red" : +s>=85? "green" : "amber";   // same as bandPill
 function renderAudits(){ page="dashboard"; dashTab("audits"); return renderDashboard(); }   // the audits list is the Audits layer of the dashboard (3 Dec 2026)
 function openAudit(v, back){ curAud={summary:v, detail:null, err:null}; audBack=back||(isFrontend()||isLead()?"dashboard":"history"); go("auditv");
   call("visitDetail", S.auth, v.id).then(d=>{ if(curAud && curAud.summary.id===v.id){ curAud.detail=d; if(page==="auditv") renderAuditView(); } })
@@ -3787,7 +3740,7 @@ function renderAuditView(){
   const w=h("div",{class:"wrap slide"});
   w.append(pageHead("Audit report", s.status==="submitted"? "Scores, answers and photos from this audit." : "This audit is still in progress.", null, audBack));
   const done=s.status==="submitted";
-  w.append(h("section",{class:"card"}, h("div",{class:"vhead"}, ring(done&&s.score!==""? +s.score : null),
+  w.append(h("section",{class:"card"}, h("div",{class:"vhead"}, ring(done&&s.score!==""? +s.score : null, false, true),
       h("div",{style:"min-width:0"}, h("h2",{text:s.kitchen}), h("p",{class:"small muted", style:"margin:2px 0 0", text:s.city+(s.stack? " · "+s.stack : "")}),
         h("p",{class:"small", style:"margin:2px 0 0"}, h("b",{text:s.am||""}), (s.central||(d&&d.central))? h("span",{class:"pill violet", style:"margin-left:6px", text:"Central Auditor"}) : null, " · "+fmtDT(s.checkInAt)+(s.checkOutAt? " to "+fmtT(s.checkOutAt) : "")+(s.minutes!==""&&s.minutes!=null? " · "+s.minutes+" min" : "")))),
     done? h("div",{class:"stats"}, ...[["Hygiene",s.H],["Product",s.P],["People",s.O]].map(([l,x])=>h("div",{class:"stat"}, h("b",{text:x===""||x==null?"—":x+"%"}), h("span",{text:l})))) : h("p",{class:"pill blue", style:"margin-top:10px", text:"On site now"}),
@@ -3804,7 +3757,7 @@ function renderAuditView(){
       const pc=x=>x===""||x==null? "—" : x+"%";
       w.append(h("section",{class:"card"}, h("div",{class:"card-h"}, h("h2",{text:"AI photo check"})),
         h("div",{class:"stats"}, ...[["AM score",ai.amScore],["After photo check",ai.aiScore],["Photo quality",ai.quality]].map(([l,x])=>h("div",{class:"stat"}, h("b",{text:pc(x)}), h("span",{text:l})))),
-        ai.contradicted||ai.weak? h("p",{class:"small", style:"margin:8px 0 0"}, plural(+ai.contradicted||0,"photo")+" contradict the answer · "+plural(+ai.weak||0,"photo")+" wrong or unclear") : null,
+        ai.contradicted||ai.weak? h("p",{class:"small", style:"margin:8px 0 0"}, plural(+ai.contradicted||0,"photo")+(+ai.contradicted===1? " contradicts" : " contradict")+" the answer · "+plural(+ai.weak||0,"photo")+" wrong or unclear") : null,
         ai.summary? h("p",{class:"small muted", style:"margin:8px 0 0; white-space:pre-wrap", text:ai.summary}) : null,
         h("p",{class:"small muted", style:"margin:6px 0 0", text:"Rated by AI from the photos. Check the photos before acting on it."}))); }
     const EV={"3":["Photo verified","green"],"2":["Photo partial","amber"],"1":["Photo wrong or unclear","amber"],"0":["Photo contradicts","red"]};
@@ -3896,7 +3849,7 @@ function mmReminder(){
 function renderMm(){
   loadMm(false);
   const d=mm.data, w=h("div",{class:"wrap slide"});
-  w.append(pageHead("Manpower","Ideal and actual staff for each brand at each kitchen. It is the same as the Megabite sheet: change it here or there.",
+  w.append(pageHead("Manpower","Ideal and actual staff for each brand.",
     h("button",{class:"btn small ghost", "aria-label":"Refresh", disabled:mm.loading||null, onclick:()=>{ loadMm(true); renderMm(); }}, icon("refresh")), isFrontend()? manBack() : undefined));
   if(!d){ w.append(mm.err? h("p",{class:"err", text:mm.err}) : h("p",{class:"muted", text:"Loading manpower…"})); return $("app").replaceChildren(w); }
   if(mm.err) w.append(h("p",{class:"err", text:mm.err}));
@@ -3908,7 +3861,7 @@ function renderMm(){
   w.append(storyLine(short.length? [plural(miss,"person")+" short","bad"] : counted.length? ["Everyone is fully staffed","good"] : ["No counts entered yet","amber"],
     (short.length? " across "+plural(short.length,"brand") : "")+(blank? (short.length||counted.length? ". " : " ")+plural(blank,"brand")+" without a count." : ".")));
   { const mr=mmReminder(); if(mr) w.append(mr); }   // the 2-day reminder shows only here, inside Manpower (not on Home)
-  if(d.sheetUrl) w.append(h("p",{class:"tiny", style:"margin:8px 2px 0"}, h("a",{href:d.sheetUrl, target:"_blank", rel:"noopener", text:"Open the sheet"})));
+  if(d.sheetUrl) w.append(h("a",{class:"btn small ghost", style:"margin-top:10px; text-decoration:none", href:d.sheetUrl, target:"_blank", rel:"noopener", text:"Open the sheet"}));
   if(mm.msg && !mm.open) w.append(h("p",{class:"err", text:mm.msg}));
   let last=null;
   rows.sort((a,b)=> kits.indexOf(a.kitchen)-kits.indexOf(b.kitchen) || ((mmGap(a)==null?1:mmGap(a)<0?0:2)-(mmGap(b)==null?1:mmGap(b)<0?0:2)) || a.brand.localeCompare(b.brand));
@@ -3920,7 +3873,7 @@ function renderMm(){
   $("app").replaceChildren(w);
 }
 function mmCard(r){
-  const g=mmGap(r), gp= g==null? ["No count","amber"] : g<0? [g+" short","red"] : g>0? ["+"+g+" extra","green"] : ["Full","green"];
+  const g=mmGap(r), gp= g==null? ["No count","amber"] : g<0? [(-g)+" short","red"] : g>0? ["+"+g+" extra","green"] : ["Full","green"];
   const open=mm.open===r.row, frame= g!=null && g<0? "border:2px solid #F2C46D" : g>0? "border:2px solid var(--pass)" : null;
   const card=h("section",{class:"card", style:frame},
     h("button",{class:"icard-top", style:"width:100%; background:none; border:0; padding:0; text-align:left; color:inherit", "aria-expanded":String(open), onclick:()=>{ mm.open=open? null : r.row; mm.form={ideal:r.ideal, actual:r.actual}; mm.msg=null; keepScroll(renderMm); }},
@@ -4007,12 +3960,11 @@ function renderEsc(){
   const d=esc.data, w=h("div",{class:"wrap slide"});
   w.append(pageHead("Escalations", "Late orders, live.",
     h("div",{class:"row", style:"gap:6px"},
-      h("button",{class:"btn small ghost", "aria-label":"Refresh", disabled:esc.loading||null, onclick:()=>{ loadEsc(true); renderEsc(); }}, icon("refresh")),
-      isMbMgr()? h("button",{class:"btn small go", onclick:()=>openMbRaise({back:"esc"})}, icon("plus"), "Do RCA") : null), "rep"));   // any other issue: self delivery, modifications, etc.
+      h("button",{class:"btn small ghost", "aria-label":"Refresh", disabled:esc.loading||null, onclick:()=>{ loadEsc(true); renderEsc(); }}, icon("refresh"))), "rep"));   // any other issue: self delivery, modifications, etc.
   nzBell(w,"esc",renderEsc);
   const tk=(iss.list||[]).filter(t=>t.mb), openTk=tk.filter(t=>t.status!=="resolved");
-  if(!isMbMgr() && esc.tab==="review" && !esc.touched) esc.tab="tickets";   // POCs mostly come to update tickets
-  w.append(h("div",{class:"seg", role:"tablist"}, ...[["review","To review"+(d? " · "+d.items.length : "")],["tickets","Resolved"+(iss.list? " · "+tk.length : "")]].map(([k,l])=>
+  if(!esc.touched && !esc.tab) esc.tab="review";
+  w.append(h("div",{class:"seg", role:"tablist", style:"grid-template-columns:1fr 1fr"}, ...[["review","To review"+(d? " · "+d.items.length : "")],["tickets","Resolved"+(iss.list? " · "+tk.length : "")]].map(([k,l])=>
     h("button",{role:"tab", "aria-selected":String(esc.tab===k), onclick:()=>{ esc.tab=k; esc.touched=true; keepScroll(renderEsc); }}, l))));
   if(isMbMgr()) w.append(h("button",{class:"btn go block", style:"margin-top:12px", onclick:()=>openMbRaise({back:"esc"})}, icon("plus"), "Do RCA for another issue (self delivery, modification, other)"));
   if(esc.tab==="tickets"){   // 15 Dec 2026: an order that has been reviewed (RCA raised) is resolved; no separate open/closed
@@ -4031,7 +3983,7 @@ function renderEsc(){
     w.append(d.items.length? storyLine([plural(d.items.length,"order")+" to review","bad"], ". "+(lt? lt+" delivered late" : "")+(lt&&cx? ", " : "")+(cx? cx+" cancelled" : "")+".") : storyLine(["Nothing to review","good"], ". All flagged orders are done."));
     if(d.items.length){ w.append(ringRow([{pct:100*fresh.length/d.items.length, col:BAND.r, center:String(fresh.length), label:"new (last 2 days)"}, {pct:100*old/d.items.length, col:BAND.a, center:String(old), label:"still waiting"}]));
       const by=new Map(); d.items.forEach(x=>by.set(x.outlet,(by.get(x.outlet)||0)+1));
-      if(by.size>1) w.append(infoCard("By outlet", null, progRows([...by.entries()].sort((a,b)=>b[1]-a[1]).slice(0,8).map(([k,n])=>({label:k, v:n, text:plural(n,"order"), col:BAND.r}))))); } }
+      if(by.size>1) w.append(infoCard("By kitchen", null, progRows([...by.entries()].sort((a,b)=>b[1]-a[1]).slice(0,8).map(([k,n])=>({label:k, v:n, text:plural(n,"order"), col:BAND.r}))))); } }
   if(live.length){
     w.append(h("div",{class:"livebox"},
       h("p",{class:"sec-t", style:"color:#B5281F", text:"Running late now · "+live.length}),
@@ -4166,7 +4118,7 @@ function itemsTab(w,r,d){
   w.append(h("section",{class:"card"}, h("div",{class:"card-h"}, h("h2",{text:"Top items · last 7 days"})),
     r.items.length? h("p",{class:"tiny muted", style:"margin:-6px 0 8px", text:tot+" items sold across the top "+r.items.length}) : h("p",{class:"muted", text:"No item data for these days yet."}),
     ...r.items.map(x=>h("div",{class:"mini", style:"display:block"}, h("div",{class:"row", style:"justify-content:space-between"}, h("b",null, h("span",{class:"rank", text:String(r.items.indexOf(x)+1)}), x.name), h("span",{text:x.qty+" sold"})),
-      h("div",{style:"height:6px;border-radius:3px;background:#E1E9E8;margin-top:6px"}, h("div",{style:"height:6px;border-radius:3px;background:#2F6FDE;width:"+Math.round(100*x.qty/max)+"%"}))))));
+      h("div",{style:"height:6px;border-radius:3px;background:#E1E9E8;margin-top:6px"}, h("div",{style:"height:6px;border-radius:3px;background:#0F766E;width:"+Math.round(100*x.qty/max)+"%"}))))));
   w.append(h("p",{class:"tiny muted", style:"margin:14px 4px 24px", text:"Item names come from the MIS sheet and UrbanPiper orders; today's orders may not have item details until the next refresh."}));
 }
 /** Last 7 days as bars: value above each bar, weekday letter below, dashed line = the 7-day average. Tap a bar to read its day. */
@@ -4218,10 +4170,10 @@ function mbrTower(w,d,r,P,TG,part){   // part: "rings" (the two rings) or "rest"
     s.append(svgEl("text",{x:46, y:52, "text-anchor":"middle", "font-size":"20", "font-weight":"800", fill:"#111418"}, document.createTextNode(pct==null? "—" : Math.round(pct)+"%"))); return s; };
   if(part!=="rest") w.append(h("div",{class:"gauges"},
     h("button",{class:"gauge"+(mbr.hmode==="late"?" on":""), onclick:()=>{ mbr.hmode="late"; keepScroll(renderMbr); }}, ring(onTime,"#14A085"), h("span",{text:"delivered in "+d.lateMin+" min or less"})),
-    h("button",{class:"gauge"+(mbr.hmode==="orders"?" on":""), onclick:()=>{ mbr.hmode="orders"; keepScroll(renderMbr); }}, ring(notCx,"#2F6FDE"), h("span",{text:"not cancelled"}))));
+    h("button",{class:"gauge"+(mbr.hmode==="orders"?" on":""), onclick:()=>{ mbr.hmode="orders"; keepScroll(renderMbr); }}, ring(notCx,"#173F87"), h("span",{text:"not cancelled"}))));
   // Hours: bar height = orders, colour = late share. Number above each bar, hour below. Tap a bar for the details.
   const hrs=r.hours, mode=mbr.hmode, hl=x=> x.h===0? "12 AM" : x.h<12? x.h+" AM" : x.h===12? "12 PM" : (x.h-12)+" PM", hs=x=> (x.h%12||12)+(x.h<12?"a":"p");
-  const colOf=x=> mode==="late"? (x.late>=10? "#D93B30" : x.late>=5? "#E8A33D" : "#8DB8F2") : "#5B9BE8";
+  const colOf=x=> mode==="late"? (x.late>=10? "#D93B30" : x.late>=5? "#E8A33D" : "#8CCBBE") : "#4FA897";
   const sel=hrs.find(x=>x.h===mbr.hour), fk=k=>d.metrics.find(m=>m.k===k);
   let chart=null;
   if(hrs.length){ const n=hrs.length, W=320, H=130, T=16, B=18, bw=W/n, mxO=Math.max(1,...hrs.map(x=>x.orders)), ch=H-T-B, fs2= n>16? 8.5 : 10;
@@ -4240,7 +4192,7 @@ function mbrTower(w,d,r,P,TG,part){   // part: "rings" (the two rings) or "rest"
     h("div",{class:"seg2"}, h("button",{"aria-pressed":String(mode==="late"), onclick:()=>{ mbr.hmode="late"; keepScroll(renderMbr); }},"Late share %"), h("button",{"aria-pressed":String(mode==="orders"), onclick:()=>{ mbr.hmode="orders"; keepScroll(renderMbr); }},"Orders")),
     h("p",{class:"tiny muted", style:"margin:8px 0 4px", text:"Taller bar = more orders. Number above = "+(mode==="late"? "% delivered over "+d.lateMin+" min." : "orders in that hour.")+" Last 28 days."}),
     chart,
-    mode==="late"? h("div",{class:"tiny muted", style:"margin-top:6px"}, dot("#D93B30"),"10% or more late  ", dot("#E8A33D"),"5 to 10%  ", dot("#8DB8F2"),"under 5%") : null,
+    mode==="late"? h("div",{class:"tiny muted", style:"margin-top:6px"}, dot("#D93B30"),"10% or more late  ", dot("#E8A33D"),"5 to 10%  ", dot("#8CCBBE"),"under 5%") : null,
     h("div",{style:"display:flex; gap:6px; margin-top:10px"}, sel? [tile(hl(sel)+" · orders", String(sel.orders)), tile("Over "+d.lateMin+" min", Math.round(sel.late||0)+"%"), tile("KPT", sel.kpt!=null? mbrFmt(fk("kpt"),sel.kpt) : "—"), tile("To deliver", sel.o2d!=null? mbrFmt(fk("o2d"),sel.o2d) : "—")] : h("div",{class:"hdetail", style:"flex:1; margin:0"}, h("span",{class:"muted", text:"Tap a bar to see that hour's numbers."})))));
   // Delivery partners, tap to open
   if(part!=="rings" && r.partners.length){ const f=k=>d.metrics.find(m=>m.k===k), mx=Math.max(1,...r.partners.map(x=>x.orders));
@@ -4249,6 +4201,7 @@ function mbrTower(w,d,r,P,TG,part){   // part: "rings" (the two rings) or "rest"
         h("div",{class:"pt"}, h("b",{text:p.name}), h("span",{text:plural(p.orders,"order")+" · "+mbrFmt(f("late"),p.late)+" late"})), h("div",{class:"pbar"}, h("i",{style:"width:"+Math.round(100*p.orders/mx)+"%"})),
         h("div",{class:"pm more"}, ...[["To deliver",mbrFmt(f("o2d"),p.o2d)],["Ride",mbrFmt(f("ride"),p.ride)],["Cost incl. GST",mbrFmt(f("cost"),p.cost)]].map(x=>h("div",null, h("em",{text:x[0]}), h("b",{text:x[1]})))))))); }
 }
+const mbrName=m=> m.l.replace(/ \(.*\)$/,"").replace(/ → /g," to ").replace(" / order incl. GST"," per order, with GST");
 function renderMbr(){
   loadMbr(false);
   const d=mbr.data, w=h("div",{class:"wrap slide"});
@@ -4265,13 +4218,14 @@ function renderMbr(){
   const M= tdef[2]? Mall.filter(m=>tdef[2].indexOf(m.k)>=0) : Mall;
   const tstat=(m,v)=>{ const t=TG[m.k]; if(t==null||v==null||m.good!=="down") return ""; return v<=t? "t-ok" : v<=t*1.15? "t-warn" : "t-bad"; };
   if(d.outlets.length>2 || (d.simple && d.outlets.length>1)) w.append(h("div",{style:"margin-top:12px"}, kitchenPick(d.outlets, mbr.outlet, v=>{ mbr.outlet=v; mbr.data=null; loadMbr(true); renderMbr(); })));
-  w.append(h("div",{class:"chips scroll", style:"margin-top:12px", role:"tablist"}, ...tabs.map(t=>h("button",{class:"chip", role:"tab", "aria-selected":String(tab===t[0]), "aria-checked":String(tab===t[0]), onclick:()=>{ mbr.tab=t[0]; if(t[2]&&t[2].length&&t[2].indexOf(mbr.metric)<0) mbr.metric=t[2][0]; keepScroll(renderMbr); }}, t[1]))));
+  const seg=()=>w.append(h("div",{class:"seg", role:"tablist", style:"grid-template-columns:repeat("+tabs.length+",1fr)"}, ...tabs.map(t=>h("button",{role:"tab", "aria-selected":String(tab===t[0]), onclick:()=>{ mbr.tab=t[0]; if(t[2]&&t[2].length&&t[2].indexOf(mbr.metric)<0) mbr.metric=t[2][0]; keepScroll(renderMbr); }}, t[1]))));
+  seg();
   if(tab==="items"){ itemsTab(w,r,d); $("app").replaceChildren(w); return; }
-  w.append(h("div",{class:"seg", role:"tablist"}, ...[["day","Yesterday"],["week","7 days"],["month","Month"]].map(([k,l])=>
-    h("button",{role:"tab", "aria-selected":String(mbr.per===k), onclick:()=>{ mbr.per=k; keepScroll(renderMbr); }}, l))));
+  w.append(h("div",{class:"pchips", role:"group", "aria-label":"Period"}, ...[["day","Yesterday"],["week","7 days"],["month","Month"]].map(([k,l])=>
+    h("button",{class:"bchip", "aria-pressed":String(mbr.per===k), onclick:()=>{ mbr.per=k; keepScroll(renderMbr); }}, l))));
   const span= P.from===P.to? new Date(P.from+"T12:00:00").toLocaleDateString("en-IN",{weekday:"short", day:"numeric", month:"short"})
-    : new Date(P.from+"T12:00:00").toLocaleDateString("en-IN",{day:"numeric", month:"short"})+" – "+new Date(P.to+"T12:00:00").toLocaleDateString("en-IN",{day:"numeric", month:"short"});
-  w.append(h("p",{class:"tiny muted", style:"margin:10px 2px 0", text:P.label+" · "+span+" · arrows "+P.vs}));
+    : new Date(P.from+"T12:00:00").toLocaleDateString("en-IN",{day:"numeric", month:"short"})+" to "+new Date(P.to+"T12:00:00").toLocaleDateString("en-IN",{day:"numeric", month:"short"});
+  w.append(h("p",{class:"tiny muted", style:"margin:10px 2px 0", text:P.label+" · "+span+" · compared "+P.vs.replace(/^vs /,"with ")}));
   if(tab==="overview") (simple? mbrStory : (a,b,c,e,f)=>mbrTower(a,b,c,e,f,"rings"))(w,d,r,P,TG);
   // Hero: the chosen figure, big, with its last 30 days. Tap a card to open it (merged view) or to change it (Restaurant Managers' tabs).
   const lastv=a=>{ for(let i=a.length-1;i>=0;i--) if(a[i]!=null) return a[i]; return null; };
@@ -4287,18 +4241,18 @@ function renderMbr(){
   if(simple && tab!=="overview") w.append(hero(tm));
   // Figure cards: the coloured edge shows the target (green on target, amber near, red off). Merged view: three groups, tap a card to open its chart in place.
   if(merged && tab==="overview"){
-    w.append(h("p",{class:"sechint", text:"Tap a card to see its chart."}));
-    [["Kitchen and delivery",["kpt","foodWait","ride","o2d","late","cost"]],["Sales",["orders","sales","aov","disc","cancel"]]].forEach(([gl,keys])=>{   // one group, in the order an order travels: kitchen, rider wait, ride, then the totals
+    // 25 Dec 2026: one line per figure, tap a line for its last 7 days (was a card each)
+    const say=(m)=>{ const a=P.cur[m.k], b=P.prev[m.k]; if(a==null||b==null) return ["no earlier data",""]; const df=a-b, n= m.u==="%"? Math.abs(df).toFixed(1) : b? String(Math.round(Math.abs(df/b)*100)) : ""; if(!n||+n===0) return ["no change",""];
+      return [(df>0?"up ":"down ")+n+(m.u==="%"? " points" : "%"), (df<0)===(m.good==="down")? "good" : "bad"]; };
+    const chart=m=>{ const ts=r.series[m.k], per=(m.k==="orders"||m.k==="sales")? " a day" : "", dd=r.days.slice(-7), vv=ts.d.slice(-7), ix= mbr.bar[m.k]==null? 6 : mbr.bar[m.k];
+      return h("div",{class:"ki-c", id:"mbrTrend"}, h("div",{class:"mchart"}, mbrBars(ts.d, r.days, m, mbr.bar[m.k], "#0F766E", "#BFE6DD", i=>{ mbr.bar[m.k]=i; keepScroll(renderMbr); })),
+        h("p",{class:"tiny muted", style:"margin:4px 0 0", text:mbrDayLbl(dd[ix])+": "+(vv[ix]==null? "no data" : mbrFmt(m,vv[ix]))+" · 7-day average "+mbrFmt(m,lastv(ts.ma7))+per+" · 28-day average "+mbrFmt(m,lastv(ts.ma28))+per})); };
+    [["Kitchen and delivery",["kpt","foodWait","ride","o2d","late","cost"]],["Sales",["orders","sales","aov","disc","cancel"]]].forEach(([gl,keys],gi)=>{
       const gm=keys.map(k=>Mall.find(m=>m.k===k)).filter(Boolean); if(!gm.length) return;
-      w.append(h("p",{class:"sec-t", text:gl}), h("div",{class:"kgrid"}, ...gm.map(m=>{
-        const dl=mbrDelta(m, P.cur[m.k], P.prev[m.k]), st=tstat(m,P.cur[m.k]), pv=mbrParts(m,P.cur[m.k]);
-        return h("button",{class:"kpi"+(st? " st-"+st.slice(2) : "")+(mbr.open===m.k?" on":""), onclick:()=>{ mbr.open= mbr.open===m.k? "" : m.k; mbr.metric=m.k; keepScroll(renderMbr); }},
-          h("span",{class:"kl", text:m.l.replace(/ \(.*\)$/,"")}), h("span",{class:"kv"}, pv.n, pv.u? h("small",{text:pv.u}) : null), h("span",{class:"kd "+dl.c, text:dl.t}), h("span",{class:"kp", text:P.vs+": "+mbrFmt(m,P.prev[m.k])}),
-          m.k==="o2d" && P.cur.o2dP!=null? h("span",{class:"kp", text:"P80 "+mbrFmt(m,P.cur.o2dP)+" (8 in 10 orders faster)"}) : null,
-          TG[m.k]!=null? h("span",{class:"kp", text:"target "+mbrFmt(m,TG[m.k])}) : null);
-      })));
-      const om=gm.find(m=>m.k===mbr.open); if(om) w.append(hero(om));
-    });
+      w.append(h("section",{class:"card"}, h("div",{class:"card-h"}, h("h2",{text:gl}), gi? null : h("span",{class:"tiny muted", style:"margin-left:auto", text:"tap a line for its chart"})),
+        ...gm.flatMap(m=>{ const d1=say(m), st=tstat(m,P.cur[m.k]), sub=["was "+mbrFmt(m,P.prev[m.k]), TG[m.k]!=null? "target "+mbrFmt(m,TG[m.k]) : "", m.k==="o2d" && P.cur.o2dP!=null? "8 in 10 orders within "+mbrFmt(m,P.cur.o2dP) : ""].filter(Boolean).join(" · ");
+          return [h("button",{class:"ki-r", "aria-expanded":String(mbr.open===m.k), onclick:()=>{ mbr.open= mbr.open===m.k? "" : m.k; mbr.metric=m.k; keepScroll(renderMbr); }},
+            h("span",{class:"ki-l"}, h("b",{text:mbrName(m)}), h("span",{text:sub})), h("span",{class:"ki-v "+st}, h("b",{text:mbrFmt(m,P.cur[m.k])}), h("span",{class:"ki-d "+d1[1], text:d1[0]}))), mbr.open===m.k? chart(m) : null]; }))); });
   }
   if(!merged && !(tab==="overview" && simple)) w.append(h("p",{class:"sechint", text:tab==="overview"? "Tap a card to open its tab." : "Tap a card to chart it above."}));
   if(!merged && !(tab==="overview" && simple)) w.append(h("div",{class:"kgrid"}, ...M.map(m=>{
@@ -4316,9 +4270,11 @@ function renderMbr(){
     return h("section",{class:"card"}, h("div",{class:"card-h"}, h("h2",{text:title})), ...list.map(x=>h("div",{class:"prow"},
       h("div",{class:"pt"}, h("b",{text:name(x)}), h("span",{text:sub(x)})), h("div",{class:"pbar"}, h("i",{style:"width:"+Math.round(100*x.orders/mx)+"%"})),
       h("div",{class:"pm", style:figs(x).length>3? "grid-template-columns:repeat(2,1fr)" : null}, ...figs(x).map(f=>h("div",null, h("em",{text:f[0]}), h("b",{class:f[2]||"", text:f[1]}))))))); };
-  if(tab==="overview" && r.outlets && r.outlets.length>1) w.append(rows("Outlets · last 7 days", r.outlets, x=>x.name, x=>plural(x.orders,"order"),
-    x=>[["Kitchen",mbrFmt(fm("kpt"),x.kpt)],["Handover wait",mbrFmt(fm("foodWait"),x.foodWait)],["To deliver",mbrFmt(fm("o2d"),x.o2d)],["Late",mbrFmt(fm("late"),x.late), x.late>=10?"red":""]]));
-  if(tab==="overview" && r.outlets && r.outlets.length>1) w.append(h("p",{class:"tiny muted", style:"margin:-6px 4px 10px", text:"Late = an order that took more than "+d.lateMin+" minutes from the customer placing it to being delivered (cancelled orders not counted). Kitchen = order accepted to food ready. Handover wait = food ready to the rider picking it up."}));
+  if(tab==="overview" && r.outlets && r.outlets.length>1){ const mm=(k,v)=>mbrFmt(fm(k),v).replace(" min","");
+    w.append(h("section",{class:"card"}, h("div",{class:"card-h"}, h("h2",{text:"Kitchens"}), h("span",{class:"tiny muted", style:"margin-left:auto", text:"last 7 days · minutes"})),
+      h("table",{class:"ptbl ki-t"}, h("thead",null, h("tr",null, ...["Kitchen","Orders","KPT","Wait","Deliver","Late"].map(t=>h("th",{text:t})))),
+        h("tbody",null, ...r.outlets.map(x=>h("tr",null, ...[x.name, String(x.orders), mm("kpt",x.kpt), mm("foodWait",x.foodWait), mm("o2d",x.o2d)].map(t=>h("td",{text:t})), h("td",{style:x.late>=10? "color:#B42318; font-weight:700" : null, text:mbrFmt(fm("late"),x.late)}))))))); }
+  if(tab==="overview" && r.outlets && r.outlets.length>1) w.append(h("p",{class:"tiny muted", style:"margin:8px 4px 10px", text:"KPT: order accepted to food ready. Wait: food ready to the rider picking it up. Deliver: order placed to delivered. Late: delivered in more than "+d.lateMin+" minutes."}));
   if(merged && tab==="overview") mbrTower(w,d,r,P,TG,"rest");   // busy hours and delivery partners, once, after the figures
   if(tab==="delivery" && r.partners.length && !simple) w.append(rows("Delivery partners · last 28 days", r.partners, x=>x.name, x=>plural(x.orders,"order"),
     x=>[["To deliver",mbrFmt(fm("o2d"),x.o2d)],["Late",mbrFmt(fm("late"),x.late), x.late>=10?"red":""],["Cost incl. GST",mbrFmt(fm("cost"),x.cost)]]));
@@ -4326,7 +4282,7 @@ function renderMbr(){
   if(tab==="kitchen"||tab==="sales"||tab==="delivery") w.append(h("section",{class:"card"}, h("div",{class:"card-h"}, h("h2",{text:"Orders by hour"}), h("span",{class:"tiny muted", style:"margin-left:auto", text:"last 28 days"})),
     h("div",{class:"mchart"}, mbrHours(r.hours, d.lateMin)),
     h("div",{class:"mleg"}, h("span",null,h("i",{style:"background:#2F6FDE"}),"On time"), h("span",null,h("i",{style:"background:#E8A33D"}),"5%+ late"), h("span",null,h("i",{style:"background:#D93B30"}),"10%+ late"))));
-  w.append(h("p",{class:"tiny muted", style:"margin:14px 4px 24px", text:"Order data comes from the Megabite MIS Report; today's orders are updated there every hour. Times are averages; P80 means 8 in 10 orders were that fast or faster. Late = more than "+d.lateMin+" minutes from order to delivery. Green, amber and red compare a figure with its target (amber = within 15%)."}));
+  w.append(h("p",{class:"tiny muted", style:"margin:14px 4px 24px", text:"Order data comes from the Megabite MIS Report; today's orders are updated there every hour. Times are averages. Green, amber and red compare a figure with its target (amber: within 15%)."}));
   $("app").replaceChildren(w);
 }
 /* ---------- Megabite rider pool (25 Dec 2026, RiderPool.gs): one-day riders each kitchen calls in on peak days, when uEngage delivery fees go up. Kept simple on purpose (user): list + Call, add, remove with a reason. Nothing is emailed. ---------- */
@@ -4470,7 +4426,7 @@ function avrHours(hours){
 function renderAvRep(){
   loadAvr(false);
   const d=avr.data, w=h("div",{class:"wrap slide"});
-  w.append(pageHead("Availability report", "Items off over time, from the report fetched every 2 hours",
+  w.append(pageHead("Availability", "Updated every 2 hours.",
     h("button",{class:"btn small ghost", "aria-label":"Refresh", disabled:avr.loading||null, onclick:()=>{ loadAvr(true); renderAvRep(); }}, icon("refresh")), "rep"));
   if(avr.err && !d){ w.append(h("section",{class:"card"}, h("p",{class:"err", style:"margin:0", text:avr.err}))); $("app").replaceChildren(w); return; }
   if(!d){ w.append(h("p",{class:"muted", style:"margin-top:16px", text:"Loading the report…"})); $("app").replaceChildren(w); return; }
@@ -4480,7 +4436,7 @@ function renderAvRep(){
   const per=d.periods[avr.per]||d.periods.week, pc=per.cur, pp=per.prev;
   const subP=h("p",{class:"tiny muted", style:"margin:8px 2px 0", text:"Items not live on Swiggy and Zomato · report of "+(d.reportLabel||"—")+" · history since "+since});
   w.append(subP);
-  const segEl=h("div",{class:"seg", role:"tablist", style:"margin-top:12px"}, ...[["off","Items off"],["day","Yesterday"],["week","7 days"],["month","Month"]].map(([k,l])=>
+  const segEl=h("div",{class:"seg seg4 seg40", role:"tablist", style:"margin-top:12px"}, ...[["off","Items off"],["day","Yesterday"],["week","7 days"],["month","Month"]].map(([k,l])=>
     h("button",{role:"tab", "aria-selected":String(avr.per===k), onclick:()=>{ avr.per=k; keepScroll(renderAvRep); }}, l)));
   w.append(segEl);   // 17 Dec 2026: "Items off" is its own tab (the live list); the other tabs are the period comparisons
   const fd=x=>new Date(x+"T12:00:00").toLocaleDateString("en-IN",{day:"numeric",month:"short"}), span= per.from===per.to? new Date(per.from+"T12:00:00").toLocaleDateString("en-IN",{weekday:"short",day:"numeric",month:"short"}) : fd(per.from)+" – "+fd(per.to);
@@ -4492,7 +4448,7 @@ function renderAvRep(){
     return h("section",{class:"hero2"}, h("div",{class:"hl", text:m.l+" · "+per.label}), h("div",{class:"hv"}, pv.n, pv.u? h("small",{text:pv.u}) : null),
       h("div",{class:"hrow"}, h("span",{class:"chip2 "+dl.c, text:dl.t+" "+per.vs})),
       h("div",{style:"background:#fff; color:#111418; border-radius:14px; padding:8px 8px 6px; margin-top:12px"}, h("div",{class:"tiny muted", style:"margin:0 0 2px 4px", text:"Last 7 days · tap a bar · dashed line is the average"}),
-        mbrBars(s.d, d.days, m, avr.bar[m.k], "#2F6FDE", "#CFE0FA", i=>{ avr.bar[m.k]=i; keepScroll(renderAvRep); }),
+        mbrBars(s.d, d.days, m, avr.bar[m.k], "#0F766E", "#BFE6DD", i=>{ avr.bar[m.k]=i; keepScroll(renderAvRep); }),
         h("div",{class:"sd", style:"margin:2px 0 0 4px; font-size:12px; color:#5B6573", text: vv[ix]==null? mbrDayLbl(dd[ix])+" · no data" : mbrDayLbl(dd[ix])+" · "+mbrFmt(m,vv[ix])})),
       h("div",{class:"hmeta"}, h("span",null,"7-day",h("b",{text:mbrFmt(m,lastv(s.ma7))})), h("span",null,"28-day",h("b",{text:mbrFmt(m,lastv(s.ma28))})), h("span",null,"Reports",h("b",{text:String(pc.runs)})))); };
   w.append(h("div",{class:"kgrid"}, ...AVM.map(m=>{ const dl=mbrDelta(m,pc[m.k],pp[m.k]), pv=mbrParts(m,pc[m.k]);
@@ -4530,7 +4486,7 @@ function renderAvRep(){
         h("span",{style:"flex:none; font-size:13px; font-weight:700; padding:4px 10px; border-radius:999px; background:"+tint, text:short})); })]; }) : [h("p",{class:"muted", style:"margin:0", text:"Everything is live."})]),
     d.backHours && d.backHours.length? h("p",{class:"tiny muted", style:"margin:10px 0 0", text:"Items came back live most around "+d.backHours.slice().sort((a,b)=>b.n-a.n).slice(0,3).map(x=>avrHr(x.h)+" ("+x.n+")").join(", ")+"."}) : null);
   if(avr.per==="off"){ while(w.lastChild!==segEl) w.removeChild(w.lastChild); w.append(itemsSec()); }   // the Items off tab shows only the live list
-  w.append(h("p",{class:"tiny muted", style:"margin:14px 4px 24px", text:"Trends come from the availability sheet's own history (every report since "+since+"). Item-level history is saved by Ops360 from each new report. Tapping \"Live now\" in a check changes nothing in UrbanPiper."}));
+  w.append(h("p",{class:"tiny muted", style:"margin:14px 4px 24px", text:"Trends come from the availability sheet's own history (every report since "+since+"). Item-level history is saved by Ops360 from each new report."}));
   $("app").replaceChildren(w);
 }
 function renderAvail(){
@@ -4664,7 +4620,7 @@ function renderStaff(){
   if(!ro || (!ro.loading && !ro.data && !ro.err)) loadRoster();
   const d=ro&&ro.data, fe=isFrontend();
   const w=h("div",{class:"wrap slide"});
-  w.append(pageHead("Manpower", "Ideal vs actual staff at each kitchen. Update it when someone joins, leaves or goes on leave.",
+  w.append(pageHead("Manpower", "Ideal and actual staff at each kitchen.",
     h("button",{class:"btn small ghost", "aria-label":"Refresh", disabled:(ro&&ro.loading)||null, onclick:()=>{ loadRoster(); renderStaff(); }}, icon("refresh")), isFrontend()? manBack() : undefined));
   nzBell(w,"staff",renderStaff);
   if(!d){ w.append(ro&&ro.err? h("p",{class:"err", text:ro.err}) : h("p",{class:"muted", text:"Loading the roster…"})); return $("app").replaceChildren(w); }
@@ -4699,7 +4655,7 @@ function renderStaff(){
   // (The "Nothing changed · confirm all" button was removed on 3 Dec 2026: AMs update each kitchen's numbers.)
   // (The "Not updated for 3+ days" card per AM was removed on 7 Dec 2026: the "not updated" tile above does the same.)
   // (The filter chips row was removed on 7 Dec 2026: the summary tiles above filter the list; tap a selected tile again to clear.)
-  if(fe) w.append(h("p",{class:"tiny", style:"margin:8px 2px 0"}, h("a",{href:d.sheetUrl, target:"_blank", rel:"noopener", text:"Open the sheet"})));
+  if(fe) w.append(h("a",{class:"btn small ghost", style:"margin-top:10px; text-decoration:none", href:d.sheetUrl, target:"_blank", rel:"noopener", text:"Open the sheet"}));
   if(ro.msg && !ro.xf) w.append(h("p",{class:"err", text:ro.msg}));
   const flt=(RO_FILTERS.find(x=>x[0]===ro.filter)||RO_FILTERS[0])[2];
   let rows=base.filter(flt);
@@ -4724,7 +4680,7 @@ function roBar(r){
 }
 function roCard(r, d){
   const dd=(n,plus)=> n? " · "+n+(plus?"+":"")+" day"+(n===1&&!plus?"":"s") : "";
-  const gp= !r.live? ["Not live",""] : r.gap===""? ["No count","amber"] : r.gap<0? [r.gap+" short"+dd(r.shortDays,r.shortPlus),"red"] : r.gap>0? ["+"+r.gap+" extra"+dd(r.extraDays,r.extraPlus),"green"] : ["Full","green"];
+  const gp= !r.live? ["Not live",""] : r.gap===""? ["No count","amber"] : r.gap<0? [(-r.gap)+" short"+dd(r.shortDays,r.shortPlus),"red"] : r.gap>0? ["+"+r.gap+" extra"+dd(r.extraDays,r.extraPlus),"green"] : ["Full","green"];
   const open=ro.open===r.row;
   // short 2+ cycles: red frame; 1+ cycle: amber frame; extra staff: green frame
   const frame= roShort(r)&&r.shortDays>=2*RO_CYC? "border:2px solid var(--fail)" : roShort(r)&&r.shortDays>=RO_CYC? "border:2px solid #F2C46D" : roExtra(r)? "border:2px solid var(--pass)" : null;
@@ -4913,7 +4869,7 @@ function renderProfile(){
       h("div",{class:"hero-pills", style:"justify-content:center"}, h("span",{class:"hp", text:ROLE_LABEL[role()]}), S.brand? h("span",{class:"hp soft", text:S.brand==="All"? "All brands" : S.brand}) : null, h("span",{class:"hp soft", text:how}))),
     S.visit? h("button",{class:"btn go block", onclick:()=>go("visit")}, "Back to the audit at "+S.visit.kitchen.c) : null,
     isOutletRole()? h("section",{class:"card"}, h("h3",{text:"Your access"}),
-      h("p",{class:"small muted", style:"margin:6px 0 0", text: role()==="rm"? (S.brand||"")+" · "+(S.outlet||"your outlet")+". You check which items are not live, twice a day (11 AM and 6 PM)." : "Every "+(S.brand||"")+" outlet: availability checks and items not live."}))
+      h("p",{class:"small muted", style:"margin:6px 0 0", text: role()==="rm"? (S.brand||"")+" · "+(S.outlet||"your outlet")+". You see escalations, riders, items that are off, cleaning and manpower for your kitchen." : "Every "+(S.brand||"")+" kitchen: escalations, riders, items that are off and cleaning."}))
     : isPoc()? h("section",{class:"card"}, h("h3",{text:"Your access"}),
       h("p",{class:"small muted", style:"margin:6px 0 0", text: isFrontend()? "You can see every AM's audits (numbers, people and reports in Audits), the Scorecard and all tickets, and update any ticket. Your name is recorded on each update." : "You can see every ticket raised by AMs and update or resolve any of them. Your name is recorded on each update."}))
     : h("section",{class:"card"}, h("label",{class:"lab", for:"pfBrand"},"Brand"),
