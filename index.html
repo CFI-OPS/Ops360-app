@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612251312";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612251332";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -1068,7 +1068,7 @@ function cacheClear(){ try{ Object.keys(localStorage).filter(k=>k.indexOf("kv-c:
 // Forget every screen's data held in memory, so the next person to sign in on this phone never sees the last one's
 // (3 Dec 2026: Test AM saw a Frontend POC's Manpower after switching without closing the app).
 function resetState(){
-  ob=null; wk=null; wkP=null; av=null; ro=null; curIssue=null; rv=null; rs=null; curAud=null;
+  ob=null; onbI={who:"", d:null, at:0, p:null}; try{ localStorage.removeItem("ops_onb"); }catch(e){} wk=null; wkP=null; av=null; ro=null; curIssue=null; rv=null; rs=null; curAud=null;
   dash={data:null, loading:false, err:null, period:"cycle", stack:"All stacks", at:0, tab:"overview", ntf:false, chosen:false};
   ps={data:null, loading:false, err:null, month:"", at:0, am:null, cyc:null};
   iss={list:null, filter:"open", loading:false, err:null, type:"", late:false, brand:""};
@@ -1599,7 +1599,7 @@ function renderHub(){
 }
 function renderHome(){
   iss.mine=false;
-  setTimeout(nzHome, 0);   // reminders (bell + at most one card a day)
+  onbWarm(); setTimeout(nzHome, 0);   // reminders (bell + at most one card a day)
   if(isOutletRole()) return renderOutletHome();
   if(isPoc()) return renderPocHome();
   const w=h("div",{class:"wrap slide"});
@@ -2940,10 +2940,30 @@ async function submitMb(){
 
 /* ---------- onboarding form (Onboarding.gs, 22 Dec 2026): Frontend POCs fill it for a new joiner; it goes to the HR of the joiner's city ---------- */
 let ob=null;   // {init, d:{}, oth:{key:true} = "Other" picked in that drop-down, docs:{slot:[{name,mime,blob}]}, docBusy, docMsg, busy, msg, done}. In memory only: never saved on the phone.
-function onbOpen(){ if(!ob) ob={init:null, d:{}, oth:{}, docs:{}, docBusy:0, docMsg:null, busy:false, msg:null, done:null, err:null}; ob.done=null; if(!ob.busy) ob.init=null; ob.err=null; go("onb"); onbLoad(); }   // the lists are read again each time it opens
+/* The form's lists (brands, areas, managers, designations, documents) are kept, on the phone too, so the form opens at once; they are read again behind it (25 Dec 2026). Never joiner data. */
+let onbI={who:"", d:null, at:0, p:null}, onbT=0;
+const onbWho=()=> nzWho()+"|"+(S.brand||"")+"|"+(window.OPS_VERSION||"");
+function onbKept(){
+  const who=onbWho();
+  if(onbI.who!==who){ onbI={who, d:null, at:0, p:null}; try{ const x=JSON.parse(localStorage.getItem("ops_onb")||"null"); if(x && x.who===who && x.d && x.d.setup) onbI.d=x.d; }catch(e){} }
+  return onbI.d;
+}
+function onbFetch(){
+  onbKept(); const me=onbI; if(me.p) return me.p;
+  me.p=call("onboardingInit", S.auth).then(d=>{ me.d=d; me.at=Date.now(); if(me===onbI && d.setup) try{ localStorage.setItem("ops_onb", JSON.stringify({who:me.who, d})); }catch(e){} return d; }).finally(()=>{ me.p=null; });
+  return me.p;
+}
+function onbWarm(){   // from Home, after its own loads: the lists are ready before the card is tapped
+  clearTimeout(onbT); if(!can("onboarding")) return;
+  onbT=setTimeout(()=>{ if(page!=="home" || !S.auth || !can("onboarding") || !navigator.onLine) return; onbKept(); if(Date.now()-onbI.at>300000) onbFetch().catch(()=>{}); }, 2000);
+}
+function onbOpen(){ if(!ob) ob={init:null, d:{}, oth:{}, docs:{}, docBusy:0, docMsg:null, busy:false, msg:null, done:null, err:null}; ob.done=null; ob.err=null; const had=onbKept(); if(!ob.busy){ ob.init=null; if(had) onbUse(had); } go("onb"); onbLoad(); }
+function onbUse(d){ ob.init=d; if(d.setup){ if(d.stacks.length===1) ob.d.stack=d.stacks[0]; if(!ob.d.l1) ob.d.l1=d.me; [["tpCompany","companies"]].forEach(([k,l])=>{ if(d[l].length && !d[l].includes(ob.d[k])) ob.d[k]=""; }); } }
+const onbStarted=o=> o.busy || o.docBusy>0 || Object.keys(o.docs).length>0 || Object.keys(o.d).some(k=>k!=="stack" && k!=="l1" && o.d[k]) || (document.activeElement && /^ob_/.test(document.activeElement.id||""));
 function onbLoad(){
-  if(ob.init||ob.loading) return; ob.loading=true;
-  call("onboardingInit", S.auth).then(d=>{ ob.init=d; if(d.setup){ if(d.stacks.length===1) ob.d.stack=d.stacks[0]; if(!ob.d.l1) ob.d.l1=d.me; [["tpCompany","companies"]].forEach(([k,l])=>{ if(d[l].length && !d[l].includes(ob.d[k])) ob.d[k]=""; }); } }).catch(e=>{ ob.err=e.message||"Could not load"; }).finally(()=>{ ob.loading=false; if(page==="onb") keepScroll(renderOnb); });
+  const me=ob; if(me.init && Date.now()-onbI.at<60000) return;
+  onbFetch().then(d=>{ if(ob!==me || (me.init && (onbStarted(me) || JSON.stringify(me.init)===JSON.stringify(d)))) return; onbUse(d); if(page==="onb") keepScroll(renderOnb); },   // someone already filling keeps their lists; the new ones come at the next opening
+    e=>{ if(ob!==me || me.init) return; me.err=e.message||"Could not load"; if(page==="onb") keepScroll(renderOnb); });
 }
 function onbField(label, key, o){
   o=o||{};
