@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612251621";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612251634";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -672,10 +672,10 @@ button,.tile,.sum,.chip,.tab{touch-action:manipulation; -webkit-tap-highlight-co
 .mailbox .mb-act{display:flex; gap:10px; margin-top:12px} .mailbox .mb-act .btn{flex:1}
 .mailbox .mb-fine{margin:10px 0 0; font-size:12px; color:var(--muted,#667085)}
 /* ---------- New Home and Reports (25 Dec 2026): one navy header, equal cards, Reports in solid green ---------- */
-body.nhb,body.nhr{background:#F3F6F9} body.nhb .appbar{display:none}
+body.nhb,body.nhr{background:#F3F6F9} body.nhb .appbar{background:#F3F6F9; box-shadow:none} body.nhb .appbar-in{display:none}
 .nh{display:flex; flex-direction:column; gap:10px} body.nhb .nh{padding-top:0}
 .nh button{font:inherit; color:inherit; text-align:left; border:0; cursor:pointer}
-.nh-head{margin:0 -14px 4px; padding:calc(15px + env(safe-area-inset-top,0px)) 18px 18px; background:#173F87; color:#fff; border-radius:0 0 22px 22px}
+.nh-head{position:sticky; top:env(safe-area-inset-top,0px); z-index:6; margin:0 -14px 4px; padding:18px 18px 18px; background:#173F87; color:#fff; border-radius:0 0 22px 22px}
 .nh-hi{display:flex; justify-content:space-between; align-items:flex-start; gap:12px} .nh-hi>div{display:flex; flex-direction:column; gap:3px; min-width:0}
 .nh-head h1{margin:0; font-size:23px; line-height:1.2; letter-spacing:-.01em; overflow-wrap:anywhere}
 .nh-day,.nh-who{font-size:13.5px; color:#C9DAF7} .nh-day{display:flex; gap:8px; align-items:center} .nh-day b{font-weight:750; color:#fff}
