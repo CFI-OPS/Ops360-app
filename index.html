@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612261443";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612261617";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -758,6 +758,17 @@ body{background:#F3F6F9} .hero{box-shadow:none} .hero::before,.hero::after{displ
 .smp-ph.best img{border-color:var(--teal-deep)}
 .smp-best{position:absolute; top:8px; left:8px; background:var(--teal-deep); color:#fff; font-size:12px; font-weight:700; padding:3px 8px; border-radius:999px}
 .smp-ph .btn{min-height:40px}
+.rb-sum{display:flex; gap:10px; margin:0 0 12px}.rb-sum>div{flex:1; min-width:0; background:#fff; border:1px solid var(--line); border-radius:16px; padding:12px}
+.rb-sum b{display:block; font-size:20px}.rb-sum span{font-size:12.5px; color:var(--ink-2)}
+.rb-row{display:flex; gap:12px; padding:12px 0; border-top:1px solid var(--line); align-items:flex-start}.rb .card>.rb-row:first-child,.rb-mon+.rb-row{border-top:0}
+.rb-mon{margin:8px 0 0}.rb-mon:first-child{margin-top:0}
+.rb-t{flex:1; display:flex; flex-direction:column; gap:4px; font-size:14.5px; min-width:0}.rb-d{white-space:pre-wrap; overflow-wrap:anywhere}.rb-amt{font-weight:700; font-size:16px; white-space:nowrap}
+.rb-pill{display:inline-block; font-size:12px; font-weight:650; padding:3px 9px; border-radius:99px}
+.rb-wait{background:#FFF4DC; color:#8A5A00}.rb-ok{background:var(--mint); color:var(--teal-deep)}.rb-no{background:#FDE8E7; color:#B42318}.rb-paid{background:#E8EEF9; color:#1F3A8A}
+.rb-acts{display:flex; gap:8px; margin-top:8px}.rb-acts .btn{flex:1; min-height:42px; padding:8px 10px}.rb-acts .btn:only-child{flex:0 0 auto; padding:8px 22px}
+.rb-bill{width:100%; border-radius:12px; margin-top:8px; border:1px solid var(--line)}
+.rb-photo{display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; border:1.5px dashed var(--line); border-radius:14px; min-height:96px; color:var(--ink-2); background:var(--soft); font-size:14px; cursor:pointer; padding:10px}
+.rb-photo span{display:flex; align-items:center; gap:8px}.rb-photo img{max-width:100%; max-height:180px; border-radius:10px}
 </style>
 </head>
 <body>
@@ -816,6 +827,7 @@ const PHOTO_PX = 1280, PHOTO_Q = .75;   // stamped photo size and JPEG quality
 
 /* ---------- icons (inline, nothing to download) ---------- */
 const ICONS = {
+  rupee:'<path d="M7 4h10M7 9h10M9 4c4 0 6 2 6 5s-2 5-6 5H7l8 7"/>',
   logo:'<path d="M3 12h4l2.5-6 4 12 2.5-6H21"/>',   /* app logo: a pulse line */
   camera:'<path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/>',
   video:'<rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3"/>',
@@ -1124,6 +1136,8 @@ function render(){
   if(page==="mbrep") return can("mbReports") && isFrontend()? renderMbr() : (page="home", renderHome());   // Megabite Reports
   if(page==="rp") return can("mbReports")? renderRp() : (page="home", renderHome());   // Megabite rider pool (25 Dec 2026)
   if(page==="rpform") return can("mbReports")? renderRpForm() : (page="home", renderHome());
+  if(page==="rb") return rbOk()? renderRb() : (page="home", renderHome());   // Megabite reimbursements (26 Dec 2026)
+  if(page==="rbform") return rbOk()&&isOutletRole()? renderRbForm() : (page="home", renderHome());
   if(isOutletRole()){ if(page==="avail"||page==="avrep") return renderAvRep(); if(page==="profile") return renderProfile(); if(page==="issues") return renderIssues(); if(page==="issue") return renderIssue(); if(page==="raise") return renderMbRaise(); page="home"; return renderHome(); }   // Availability and Megabite tickets
   if(page==="raise" && isMbAm()) return renderMbRaise();
   if(page==="avrep"||page==="avail") return (isFrontend() && can("availability")) || isMbAm()? renderAvRep() : (page="home", renderHome());   // 17 Dec 2026: Availability is the report only (no check form, no emails), for Frontend POCs, Restaurant Managers and Megabite AMs
@@ -1723,6 +1737,7 @@ function repList(){
     add("team","mint","Rider pool", rpSay(), [], ()=>go("rp"));
   }
   if(can("availability")){ const d=avr.data; add("store","mint","Availability", !d? nhWait(avr) : d.empty||!d.now? ["No report yet",""] : d.now.off? ["Some items are off","warn"] : ["Everything is live","good"], ["avail"], ()=>go("avrep")); }
+  if(rbOk()) add("rupee","amber","Reimbursements", rbSay(), [], ()=>{ rb.msg=null; rb.rej=null; go("rb"); });
   add("check","mint","Cleaning", clnSay(), [], ()=>go("clean"));
   if(CENTRAL_ON && isFrontend() && can("centralPay")) add("trophy","violet","Central audits", ["Scores by kitchen",""], [], ()=>go("central"));
   if((role()==="am"||role()==="lead") && !sameBrand(S.brand||"","Megabite")){   // 25 Dec 2026 (user): Megabite AMs do not get Central audits or the Audit dashboard in Reports
@@ -1840,7 +1855,7 @@ function renderHome(){
 /** Reports: every report this person has, in one place. */
 function renderRep(){
   document.body.classList.add("nhr");
-  nhLoad(); if(can("availability")) loadAvr(false); if(can("mbReports")) loadRp(false);
+  nhLoad(); if(can("availability")) loadAvr(false); if(can("mbReports")) loadRp(false); if(rbOk()) loadRb(false);
   const w=h("div",{class:"wrap nh slide"}), L=repList();
   w.append(pageHead("Reports", isMbMgr()? "Everything to check for Megabite, in one place." : isFrontend()? "Every report, in one place." : "Cleaning and your audit numbers."));
   if(can("mbReports")) nzBell(w,"mbrep",renderRep);
@@ -2049,6 +2064,161 @@ async function smpPick(r, id){
   catch(e){ smp.msg=e.message; }
   smp.busy=""; keepScroll(renderSmp);
 }
+/* ---------- Reimbursements (26 Dec 2026): Megabite RMs claim money spent for the kitchen; Frontend POCs approve, reject or mark paid ---------- */
+let rb={data:null, loading:false, err:null, at:0, errAt:0, kitchen:"", show:"Waiting", form:null, saving:false, msg:null, busy:null, rej:null, bill:{}};
+const rbOk=()=> can("mbReports") && (isOutletRole() || isFrontend());
+const RB_ST={Waiting:"rb-wait", Approved:"rb-ok", Rejected:"rb-no", Paid:"rb-paid"};
+const RB_HINT={"Self delivery":"Why the order went by self delivery. For example: no rider for 25 min", "Marketing":"Where you travelled and why. For example: went for marketing to Sarjapur by bike taxi", "Others":"What was bought, why it was needed, and why it could not wait"};
+const rbRs=n=>"₹"+Math.round(n||0).toLocaleString("en-IN");
+const rbDay=s=> s? new Date(s+"T12:00:00+05:30").toLocaleDateString("en-IN",{day:"numeric", month:"short"}) : "";
+const rbSum=rows=> rows.reduce((t,r)=>t+(r.amount||0),0);
+const rbOff=()=> navigator.onLine? null : "You're offline. Try again when you have signal.";
+function loadRb(force){
+  if(!rb.data){ const c=cacheGet("rb"); if(c){ rb.data=c; rb.at=0; } }
+  if(rb.loading || !navigator.onLine) return;
+  if(!force && rb.data && Date.now()-rb.at<60000) return;
+  if(!force && rb.err && Date.now()-rb.errAt<120000) return;
+  rb.loading=true; rb.err=null;
+  call("reimbursements", S.auth).then(d=>{ rb.data=d; rb.at=Date.now(); cacheSet("rb", d); }).catch(e=>{ rb.errAt=Date.now(); rb.err=e.message; })
+    .finally(()=>{ rb.loading=false; if(page==="rb") keepScroll(renderRb); else if(page==="rep") homeSoon(); });
+}
+function rbSay(){
+  const d=rb.data; if(!d) return ["Money spent for the kitchen",""];
+  const w=d.rows.filter(r=>r.status==="Waiting");
+  return w.length? [rbRs(rbSum(w))+" waiting","warn"] : ["Nothing waiting",""];
+}
+function rbBox(big, small){ return h("div",null, h("b",{text:big}), h("span",{text:small})); }
+function renderRb(){
+  loadRb(false);
+  const d=rb.data, w=h("div",{class:"wrap slide rb"}), poc=d&&d.poc;
+  w.append(pageHead("Reimbursements", poc? "Claims from every Megabite kitchen. Approve, reject or mark paid." : "Money you spent for the kitchen. Add the bill, your POC approves it.",
+    d&&!poc? h("button",{class:"btn small go", onclick:rbOpenForm}, icon("plus"), "Add") : null, "rep"));
+  if(!d){ w.append(rb.err? h("p",{class:"err", text:rb.err}) : h("p",{class:"muted", style:"margin-top:16px", text:"Loading claims…"})); return $("app").replaceChildren(w); }
+  if(rb.err) w.append(h("p",{class:"err", text:rb.err}));
+  if(rb.msg && !rb.rej) w.append(h("p",{class:"err", text:rb.msg}));
+  const mon=new Date().toISOString().slice(0,7), monName=new Date().toLocaleDateString("en-IN",{month:"short"});
+  let rows=d.rows;
+  if(poc){
+    const ks=rows.map(r=>r.kitchen).filter((k,i,a)=>a.indexOf(k)===i).sort();
+    if(ks.length>1) w.append(h("div",{style:"margin-top:4px"}, pick("Kitchen", rb.kitchen, [["","All kitchens"]].concat(ks.map(x=>[x,x])), v=>{ rb.kitchen=v; rb.rej=null; keepScroll(renderRb); })));
+    if(rb.kitchen) rows=rows.filter(r=>r.kitchen===rb.kitchen);
+    w.append(chips("Show", ["Waiting","Approved","Paid","Rejected","All"], rb.show, v=>{ rb.show=v; rb.rej=null; keepScroll(renderRb); }));
+    const wt=rows.filter(r=>r.status==="Waiting"), ap=rows.filter(r=>r.status==="Approved");
+    w.append(h("div",{class:"rb-sum", style:"margin-top:12px"}, rbBox(rbRs(rbSum(wt)), "Waiting · "+plural(wt.length,"claim")), rbBox(rbRs(rbSum(ap)), "Approved, to be paid")));
+    if(rb.show!=="All") rows=rows.filter(r=>r.status===rb.show);
+  } else {
+    const st=s=>rows.filter(r=>r.status===s);
+    w.append(h("div",{class:"rb-sum"}, rbBox(rbRs(rbSum(st("Waiting"))), "Waiting"), rbBox(rbRs(rbSum(st("Approved"))), "Approved, to be paid"),
+      rbBox(rbRs(rbSum(st("Paid").filter(r=>r.paidAt && new Date(r.paidAt).toISOString().slice(0,7)===mon))), "Paid in "+monName)));
+  }
+  if(!poc) rows=rows.slice().sort((a,b)=>(b.date||"").localeCompare(a.date||"") || (b.at||0)-(a.at||0));
+  const card=h("section",{class:"card"});
+  if(!rows.length) card.append(h("p",{class:"small muted", style:"margin:0", text: poc? "No claims here." : "No claims yet. Tap Add when you spend money for the kitchen."}));
+  let last="";
+  rows.forEach(r=>{
+    const m=r.date? new Date(r.date+"T12:00:00+05:30").toLocaleDateString("en-IN",{month:"long", year:"numeric"}) : "";
+    if(!poc && m!==last){ card.append(h("p",{class:"tiny muted rb-mon", text:m})); last=m; }
+    card.append(rbRow(r, poc));
+  });
+  w.append(card);
+  if(poc && d.sheetUrl) w.append(h("p",{class:"tiny muted", style:"margin:12px 2px 0"}, "All claims are also in the ", h("a",{href:d.sheetUrl, target:"_blank", rel:"noopener"},"Reimbursements tab"), "."));
+  $("app").replaceChildren(w);
+}
+function rbRow(r, poc){
+  const busy=rb.busy===r.id, b=rb.bill[r.id];
+  const line=(poc? r.by+" · "+r.kitchen+" · " : "")+rbDay(r.date)+(r.orderId? " · Order "+r.orderId : "");
+  const t=h("div",{class:"rb-t"},
+    h("b",{text:r.type}),
+    h("span",{class:"tiny muted", text:line}),
+    r.details? h("span",{class:"small rb-d", text:r.details}) : null,
+    h("span",null, h("span",{class:"rb-pill "+(RB_ST[r.status]||""), text:r.status}), r.reason? h("span",{class:"tiny muted", text:"  "+r.reason}) : null));
+  const billBtn=r.bill? h("button",{class:"btn small ghost", disabled:(b&&b.loading)||null, onclick:()=>rbBill(r)}, b&&b.src? "Hide bill" : b&&b.loading? "Opening…" : "Bill") : null;
+  if(poc && r.status==="Waiting" && rb.rej && rb.rej.id===r.id){
+    const j=rb.rej;
+    t.append(h("div",null, h("p",{class:"lab", style:"margin:10px 0 6px"},"Why reject?"),
+      chips("Reason", rb.data.reasons.concat(["Other"]), j.reason, v=>{ j.reason=v; rb.msg=null; keepScroll(renderRb); }),
+      j.reason==="Other"? h("input",{class:"field", style:"margin-top:8px", "aria-label":"Reason, typed", placeholder:"Type the reason", maxlength:"200", value:j.other, oninput:e=>{ j.other=e.target.value; }}) : null,
+      rb.msg? h("p",{class:"err", style:"margin:8px 0 0", text:rb.msg}) : null,
+      h("div",{class:"rb-acts"},
+        h("button",{class:"btn small go", style:"background:var(--fail); border-color:var(--fail)", disabled:busy||null, onclick:()=>{ const why=j.reason==="Other"? j.other.trim() : j.reason; if(!why){ rb.msg=j.reason==="Other"? "Type the reason." : "Pick a reason."; return keepScroll(renderRb); } rbDecide(r,"Rejected",why); }}, busy? "Rejecting…" : "Reject"),
+        h("button",{class:"btn small ghost", onclick:()=>{ rb.rej=null; rb.msg=null; keepScroll(renderRb); }}, "Cancel"))));
+  } else if(poc && r.status==="Waiting"){
+    t.append(h("div",{class:"rb-acts"},
+      h("button",{class:"btn small go", disabled:busy||null, onclick:()=>rbDecide(r,"Approved")}, busy? "Saving…" : "Approve"),
+      h("button",{class:"btn small ghost", disabled:busy||null, onclick:()=>{ rb.rej={id:r.id, reason:"", other:""}; rb.msg=null; keepScroll(renderRb); }}, "Reject"), billBtn));
+  } else if(poc && r.status==="Approved"){
+    t.append(h("div",{class:"rb-acts"}, h("button",{class:"btn small ghost", disabled:busy||null, onclick:()=>rbDecide(r,"Paid")}, busy? "Saving…" : "Mark paid"), billBtn));
+  } else if(billBtn) t.append(h("div",{class:"rb-acts"}, billBtn));
+  if(b&&b.src) t.append(h("img",{class:"rb-bill", src:b.src, alt:"Bill for "+r.type+", "+rbRs(r.amount)}));
+  return h("div",{class:"rb-row"}, t, h("span",{class:"rb-amt", text:rbRs(r.amount)}));
+}
+async function rbBill(r){
+  const b=rb.bill[r.id]; if(b&&b.src){ delete rb.bill[r.id]; return keepScroll(renderRb); }
+  rb.bill[r.id]={loading:true}; keepScroll(renderRb);
+  try{ const p=await call("reimburseBill", S.auth, r.id); rb.bill[r.id]={src:"data:"+p.mime+";base64,"+p.b64}; }
+  catch(e){ delete rb.bill[r.id]; toast(rbOff()||e.message, true); }
+  keepScroll(renderRb);
+}
+async function rbDecide(r, what, why){
+  if(rb.busy) return;
+  rb.busy=r.id; rb.msg=null; keepScroll(renderRb);
+  try{ const d=await call("reimburseDecide", S.auth, r.id, what, why||""); rb.data=d; rb.at=Date.now(); cacheSet("rb", d); rb.rej=null; buzz(); toast(what==="Approved"? "Approved" : what==="Rejected"? "Rejected" : "Marked paid"); }
+  catch(e){ rb.msg=rbOff()||e.message; }
+  rb.busy=null; keepScroll(renderRb);
+}
+function rbOpenForm(){
+  const ks=(rb.data&&rb.data.kitchens)||[];
+  rb.form={kitchen:ks.length===1? ks[0] : "", type:"", amount:"", date:isoDay(Date.now()), orderId:"", details:"", bill:null};
+  rb.fmsg=null; go("rbform");
+}
+function renderRbForm(){
+  const f=rb.form, d=rb.data; if(!f || !d){ page="rb"; return renderRb(); }
+  const w=h("div",{class:"wrap slide rb"}), ks=d.kitchens;
+  w.append(pageHead("Add claim", "", null, "rb"));
+  const inp=h("input",{type:"file", accept:"image/*", style:"display:none", "aria-label":"Add bill photo"});
+  inp.addEventListener("change", async ()=>{ const file=inp.files[0]; inp.value=""; if(!file) return;
+    const b=await onbJpg(file); if(!b){ toast("That photo could not be opened. Take it again.", true); return; }
+    if(b.size>5*1048576){ toast("That photo is too large. Take it again.", true); return; }
+    f.bill={blob:b, url:URL.createObjectURL(b)}; rb.fmsg=null; keepScroll(renderRbForm); });
+  const back=isoDay(Date.now()-(d.backDays||60)*864e5);
+  w.append(h("section",{class:"card"},
+    !ks.length? h("p",{class:"err", style:"margin:0 0 8px", text:"No kitchen is set for you in Ops360. Ask your POC to add your kitchen."})
+      : ks.length>1? h("div",null, h("p",{class:"lab"},"Kitchen"), chips("Kitchen", ks, f.kitchen, v=>{ f.kitchen=v; keepScroll(renderRbForm); }))
+      : h("p",{style:"margin:0 0 4px"}, h("b",{text:ks[0]}), h("span",{class:"muted", text:" · Megabite"})),
+    h("p",{class:"lab"},"What for"), chips("What for", d.types, f.type, v=>{ f.type=v; rb.fmsg=null; keepScroll(renderRbForm); }),
+    f.type==="Marketing"? h("p",{class:"tiny muted", style:"margin:6px 0 0", text:"Travel only, not marketing costs."}) : null,
+    f.type==="Self delivery"? h("div",null, h("label",{class:"lab", for:"rbOid"},"Order ID"), h("input",{class:"field", id:"rbOid", value:f.orderId, placeholder:"Order number", autocomplete:"off", maxlength:"40", oninput:e=>{ f.orderId=e.target.value; }})) : null,
+    h("label",{class:"lab", for:"rbAmt"},"Amount (₹)"),
+    h("input",{class:"field", id:"rbAmt", type:"text", inputmode:"numeric", maxlength:"6", placeholder:"Whole rupees", autocomplete:"off", value:f.amount, oninput:e=>{ e.target.value=f.amount=e.target.value.replace(/[^0-9]/g,"").slice(0,6); }}),
+    h("label",{class:"lab", for:"rbDate"},"Date spent"),
+    h("input",{class:"field", id:"rbDate", type:"date", min:back, max:isoDay(Date.now()), value:f.date, oninput:e=>{ f.date=e.target.value; }}),
+    h("label",{class:"lab", for:"rbDet"},"Details"),
+    h("textarea",{class:"field", id:"rbDet", rows:"4", maxlength:"1000", placeholder:RB_HINT[f.type]||"What the money was for, and why", oninput:e=>{ f.details=e.target.value; }}, f.details),
+    h("p",{class:"lab"},"Bill photo (required)"),
+    h("label",{class:"rb-photo"+(f.bill?" has":"")}, f.bill? h("img",{src:f.bill.url, alt:"Bill photo"}) : null, h("span",null, icon("camera"), f.bill? "Change bill photo" : "Add bill photo"), inp),
+    rb.fmsg? h("p",{class:"err", style:"margin:12px 0 0", text:rb.fmsg}) : null,
+    h("button",{class:"btn go block", style:"margin-top:16px", disabled:rb.saving||!ks.length||null, onclick:rbSubmit}, rb.saving? "Sending…" : "Send claim")));
+  $("app").replaceChildren(w);
+}
+async function rbSubmit(){
+  const f=rb.form; if(rb.saving) return;
+  const miss=[];
+  if(!f.kitchen) miss.push("Pick the kitchen.");
+  if(!f.type) miss.push("Pick what the money was for.");
+  if(f.type==="Self delivery" && !f.orderId.trim()) miss.push("Add the order ID.");
+  if(!(Number(f.amount)>0)) miss.push("Add the amount.");
+  if(!f.date) miss.push("Pick the date you spent it.");
+  if(f.details.trim().length<5) miss.push("Write the details.");
+  if(!f.bill) miss.push("Add the bill photo.");
+  if(miss.length){ rb.fmsg=miss.slice(0,3).join(" "); return keepScroll(renderRbForm); }
+  rb.saving=true; rb.fmsg=null; keepScroll(renderRbForm);
+  try{
+    const d=await call("reimburseAdd", S.auth, {kitchen:f.kitchen, type:f.type, amount:f.amount, date:f.date, orderId:f.type==="Self delivery"? f.orderId.trim() : "", details:f.details.trim(), bill:{b64:await toB64(f.bill.blob)}});
+    rb.data=d; rb.at=Date.now(); cacheSet("rb", d); rb.form=null; rb.saving=false; buzz(); toast("Claim sent"); go("rb"); return;
+  }catch(e){ rb.fmsg=rbOff()||e.message; }
+  rb.saving=false; keepScroll(renderRbForm);
+}
+
 /* ---------- Nudges (5 Dec 2026): calm reminders from the server (Nudges.gs).
    Reminders show on the tile they belong to (Audit, Audits, Manpower), like new audits on the Audits tile. ---------- */
 let nz={who:"", items:null, at:0, loading:false};
@@ -2837,7 +3007,7 @@ const ISSUE_CATS = ["Maintenance & equipment","Pest control","IT / systems","Oth
 // Megabite tickets (order escalations, Megabite.gs): raised by a Restaurant Manager, closed by Frontend / Backend POCs. Same lists as the server's.
 const MB_TYPES_FALLBACK = ["Late Delivery > 30 Mins","High KPT > 15 Mins","Self Delivery","Modified - OOS Issue","Cancelled - OOS Issue","Any Other Issue"];
 /** The issue types: the server sends the sheet's own dropdown list with the Escalations data; this is used until it arrives. */
-function mbTypeList(){ return (esc.data && esc.data.types && esc.data.types.length)? esc.data.types : MB_TYPES_FALLBACK; }
+function mbTypeList(){ return ((esc.data && esc.data.types && esc.data.types.length)? esc.data.types : MB_TYPES_FALLBACK).filter(t=>!/^self delivery$/i.test(String(t).trim())); }   // 26 Dec 2026 (user): self delivery is claimed in Reimbursements, not raised as an RCA
 // The type chips on the ticket list: a Restaurant Manager sees Megabite types; POCs see the Olio++ types, plus Megabite's when there are Megabite tickets.
 function issueCats(){
   const old=[...new Set((iss.list||[]).filter(t=>t.mb).map(t=>String(t.category||"").trim()).filter(Boolean))], mbAll=[...new Set(mbTypeList().concat(old))];   // plus the older names still on existing tickets
@@ -4160,7 +4330,7 @@ function renderEsc(){
   if(!esc.touched && !esc.tab) esc.tab="review";
   w.append(h("div",{class:"seg", role:"tablist", style:"grid-template-columns:1fr 1fr"}, ...[["review","To review"+(d? " · "+d.items.length : "")],["tickets","Resolved"+(iss.list? " · "+tk.length : "")]].map(([k,l])=>
     h("button",{role:"tab", "aria-selected":String(esc.tab===k), onclick:()=>{ esc.tab=k; esc.touched=true; keepScroll(renderEsc); }}, l))));
-  if(isMbMgr()) w.append(h("button",{class:"btn go block", style:"margin-top:12px", onclick:()=>openMbRaise({back:"esc"})}, icon("plus"), "Do RCA for another issue (self delivery, modification, other)"));
+  if(isMbMgr()) w.append(h("button",{class:"btn go block", style:"margin-top:12px", onclick:()=>openMbRaise({back:"esc"})}, icon("plus"), "Do RCA for another issue (modification, other)"));
   if(esc.tab==="tickets"){   // 15 Dec 2026: an order that has been reviewed (RCA raised) is resolved; no separate open/closed
     if(iss.err) w.append(h("p",{class:"err", style:"margin-top:12px", text:iss.err}));
     else if(!iss.list) w.append(h("p",{class:"empty", text:"Loading…"}));
