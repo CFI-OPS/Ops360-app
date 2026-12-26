@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612251644";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612261105";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -633,7 +633,7 @@ button,.tile,.sum,.chip,.tab{touch-action:manipulation; -webkit-tap-highlight-co
 .scseg-bar{display:block; height:8px; border-radius:4px; background:var(--na-bg); overflow:hidden} .scseg-bar i{display:block; height:100%; border-radius:4px}
 .scseg.on{background:var(--blue-soft)} .scseg:disabled{cursor:default; opacity:.7}
 .s-g{background:#2E9D5B} .s-t{background:#9BD3AE} .s-r{background:#D9534F} .s-a{background:#E0A100} .s-n{background:var(--line)}
-.lever{display:block; background:#FFF4DE; color:#6B4E00; border-radius:var(--r); padding:12px 14px; margin-top:12px; font-size:13px; line-height:1.45} .lever b{display:block; font-size:14px; margin-bottom:2px} .lever.good{background:var(--pass-bg); color:#16723E}
+.lever{display:block; background:#FFF4DE; color:#6B4E00; border-radius:var(--r); padding:12px 14px; margin-top:12px; font-size:13px; line-height:1.45} .lever b{display:block; font-size:14px; margin-bottom:2px} .lever.good{background:var(--pass-bg); color:#16723E} .lever.none{background:var(--na-bg); color:var(--ink-2)}
 .sck{padding:10px 0 8px; border-top:1px solid var(--line)} .card-h + .sck{border-top:0}
 .sck-h{display:flex; justify-content:space-between; align-items:baseline; gap:8px; font-size:14px} .sck-h small{font-size:11px; color:var(--ink-2)} .sck-h b{font-variant-numeric:tabular-nums; white-space:nowrap}
 .sck > small{display:block; font-size:12px; margin-top:5px}
@@ -1534,10 +1534,12 @@ const SC_SOON=false;   // 9 Dec 2026: shown again (Frontend POCs only, as before
 const TILE_STATE={
   "Tickets":()=>tkState(), "Team tickets":()=>tkState(),
   "Availability":()=>avState(), "Availability check":()=>avState(),
-  "Scorecard":()=>{ const a=scMine(); return a? (soFar(a)>=0? "green" : "amber") : ""; }, "My scorecard":()=>{ const a=scMine(); return a? (soFar(a)>=0 && !/below/.test(scTileSub(""))? "green" : "amber") : ""; },
+  "Scorecard":()=>scTileState(), "My scorecard":()=>scTileState(),
   "Manpower":()=>roState(), "Manpower · my team":()=>roState(),
   "Reports":()=>esc.data? ((esc.data.items.length||(esc.data.live||[]).length)? "red" : "green") : "",
   "Audits":()=>{ const al=aud.list? audAlerts() : null; return al && al.news.length? "amber" : ""; }, "Team audits":()=>{ const al=aud.list? audAlerts() : null; return al && al.news.length? "amber" : ""; }};
+/** Scorecard tile edge: none before the month has numbers, else green when ahead with nothing below target, amber otherwise. */
+function scTileState(){ const a=scMine(); if(!a) return ""; const t=scTileSub(""); if(/^No numbers/.test(t)) return ""; return soFar(a)>=0 && !/below/.test(t)? "green" : "amber"; }
 function tkState(){ const op=iss.list? iss.list.filter(t=>t.status!=="resolved" && !t.mb) : null; if(!op) return ""; return op.some(overdue)? "red" : op.length? "" : "green"; }
 function avState(){ const d=av&&av.data; if(!d) return ""; const outs=d.outlets||[]; if(outs.some(o=>o.stillOff.length)) return "red"; return outs.some(o=>!o.sub && o.items.length)? "amber" : "green"; }
 function roState(){ const d=ro&&ro.data; if(!d) return ""; const x=roStats(d.rows); return x.long15? "red" : (x.short||x.overdue)? "amber" : "green"; }
@@ -2423,10 +2425,12 @@ function scGrid(d, list, meName, onOpen){
 function scLegend(){ return null; }   // words, not dots: no legend
 /** The KPI most AMs are below on, and its worst outlets. */
 function scWeak(d, list){
-  let best=null;
-  scKpis(d).forEach(k=>{ let n=0, loss=0; list.forEach(a=>{ const v=scSoFar(d,a).cycles[0].avg[k.id]; if(v!==""&&v!=null&&!isNaN(v)&&v<0){ n++; loss+=(d.weights[k.id]||0)*v*a.ctc; } });
+  let best=null; const withNums=new Set();   // AMs that have at least one KPI number so far
+  scKpis(d).forEach(k=>{ let n=0, loss=0; list.forEach(a=>{ const v=scSoFar(d,a).cycles[0].avg[k.id]; if(v!==""&&v!=null&&!isNaN(v)) withNums.add(a); if(v!==""&&v!=null&&!isNaN(v)&&v<0){ n++; loss+=(d.weights[k.id]||0)*v*a.ctc; } });
     if(n && (!best || n>best.n || (n===best.n && loss<best.loss))) best={k, n, loss}; });   // most AMs below; a tie goes to the one costing more
-  if(!best) return h("div",{class:"lever good"}, h("b",{text:"No KPI is below target"}), "Everyone is at or above target so far this month.");
+  // no numbers at all (e.g. the first days of a new pay month) is not "all on target" (user, 26 Dec 2026)
+  if(!withNums.size) return h("div",{class:"lever none"}, h("b",{text:"No numbers yet this month"}), "The pay month has just started. This fills in once the first days’ figures come in.");
+  if(!best) return h("div",{class:"lever good"}, h("b",{text:"No KPI is below target"}), withNums.size<list.length? "Every AM with numbers so far is at or above target ("+withNums.size+" of "+list.length+" have numbers)." : "Everyone is at or above target so far this month.");
   const worst=new Map();
   if(best.k.id!=="aud") list.forEach(a=>{ scSoFar(d,a).outlets.forEach(o=>{ const x=o.cycles[0], v=x&&x.impact[best.k.id]; if(v!==""&&v!=null&&v<0 && (!worst.has(o.kid) || v<worst.get(o.kid))) worst.set(o.kid, v); }); });
   const w=[...worst.entries()].sort((x,y)=>x[1]-y[1]).slice(0,3).map(x=>x[0]);
@@ -2466,6 +2470,7 @@ function scMine(){ const d=ps.data; if(isFrontend() || !d || d.blank || !d.ams) 
 function scTileSub(fallback){
   const a=scMine(), d=ps.data; if(!a) return fallback;
   const rs=scSoFarRs(d,a), ks=scKpis(d).filter(k=>rs[k.id]!=null && rs[k.id]<-1).sort((x,y)=>rs[x.id]-rs[y.id]);
+  if(!Object.keys(rs).length) return "No numbers yet this month";   // new pay month, nothing in yet: not "all on target" (26 Dec 2026)
   return ks.length? SC_KPI_SHORT[ks[0].id]+" below target" : "All KPIs on target";
 }
 const SHOW_PCT=false;   // % pay-change figures are hidden everywhere until the owner says so (demo, 4 Dec 2026)
