@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612261617";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612261624";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -1137,7 +1137,7 @@ function render(){
   if(page==="rp") return can("mbReports")? renderRp() : (page="home", renderHome());   // Megabite rider pool (25 Dec 2026)
   if(page==="rpform") return can("mbReports")? renderRpForm() : (page="home", renderHome());
   if(page==="rb") return rbOk()? renderRb() : (page="home", renderHome());   // Megabite reimbursements (26 Dec 2026)
-  if(page==="rbform") return rbOk()&&isOutletRole()? renderRbForm() : (page="home", renderHome());
+  if(page==="rbform") return rbOk()&&!isFrontend()? renderRbForm() : (page="home", renderHome());
   if(isOutletRole()){ if(page==="avail"||page==="avrep") return renderAvRep(); if(page==="profile") return renderProfile(); if(page==="issues") return renderIssues(); if(page==="issue") return renderIssue(); if(page==="raise") return renderMbRaise(); page="home"; return renderHome(); }   // Availability and Megabite tickets
   if(page==="raise" && isMbAm()) return renderMbRaise();
   if(page==="avrep"||page==="avail") return (isFrontend() && can("availability")) || isMbAm()? renderAvRep() : (page="home", renderHome());   // 17 Dec 2026: Availability is the report only (no check form, no emails), for Frontend POCs, Restaurant Managers and Megabite AMs
@@ -2066,7 +2066,7 @@ async function smpPick(r, id){
 }
 /* ---------- Reimbursements (26 Dec 2026): Megabite RMs claim money spent for the kitchen; Frontend POCs approve, reject or mark paid ---------- */
 let rb={data:null, loading:false, err:null, at:0, errAt:0, kitchen:"", show:"Waiting", form:null, saving:false, msg:null, busy:null, rej:null, bill:{}};
-const rbOk=()=> can("mbReports") && (isOutletRole() || isFrontend());
+const rbOk=()=> can("mbReports") && (isMbMgr() || isFrontend());   // RMs and Megabite AMs/Leads claim, Frontend POCs approve
 const RB_ST={Waiting:"rb-wait", Approved:"rb-ok", Rejected:"rb-no", Paid:"rb-paid"};
 const RB_HINT={"Self delivery":"Why the order went by self delivery. For example: no rider for 25 min", "Marketing":"Where you travelled and why. For example: went for marketing to Sarjapur by bike taxi", "Others":"What was bought, why it was needed, and why it could not wait"};
 const rbRs=n=>"₹"+Math.round(n||0).toLocaleString("en-IN");
@@ -2188,8 +2188,8 @@ function renderRbForm(){
     h("p",{class:"lab"},"What for"), chips("What for", d.types, f.type, v=>{ f.type=v; rb.fmsg=null; keepScroll(renderRbForm); }),
     f.type==="Marketing"? h("p",{class:"tiny muted", style:"margin:6px 0 0", text:"Travel only, not marketing costs."}) : null,
     f.type==="Self delivery"? h("div",null, h("label",{class:"lab", for:"rbOid"},"Order ID"), h("input",{class:"field", id:"rbOid", value:f.orderId, placeholder:"Order number", autocomplete:"off", maxlength:"40", oninput:e=>{ f.orderId=e.target.value; }})) : null,
-    h("label",{class:"lab", for:"rbAmt"},"Amount (₹)"),
-    h("input",{class:"field", id:"rbAmt", type:"text", inputmode:"numeric", maxlength:"6", placeholder:"Whole rupees", autocomplete:"off", value:f.amount, oninput:e=>{ e.target.value=f.amount=e.target.value.replace(/[^0-9]/g,"").slice(0,6); }}),
+    h("label",{class:"lab", for:"rbAmt"},"Amount (₹, at most ₹"+(d.maxAmount||500)+")"),
+    h("input",{class:"field", id:"rbAmt", type:"text", inputmode:"numeric", maxlength:"4", placeholder:"Whole rupees", autocomplete:"off", value:f.amount, oninput:e=>{ e.target.value=f.amount=e.target.value.replace(/[^0-9]/g,"").slice(0,4); }}),
     h("label",{class:"lab", for:"rbDate"},"Date spent"),
     h("input",{class:"field", id:"rbDate", type:"date", min:back, max:isoDay(Date.now()), value:f.date, oninput:e=>{ f.date=e.target.value; }}),
     h("label",{class:"lab", for:"rbDet"},"Details"),
@@ -2206,7 +2206,7 @@ async function rbSubmit(){
   if(!f.kitchen) miss.push("Pick the kitchen.");
   if(!f.type) miss.push("Pick what the money was for.");
   if(f.type==="Self delivery" && !f.orderId.trim()) miss.push("Add the order ID.");
-  if(!(Number(f.amount)>0)) miss.push("Add the amount.");
+  if(!(Number(f.amount)>0)) miss.push("Add the amount."); else if(Number(f.amount)>(rb.data.maxAmount||500)) miss.push("One claim can be at most ₹"+(rb.data.maxAmount||500)+".");
   if(!f.date) miss.push("Pick the date you spent it.");
   if(f.details.trim().length<5) miss.push("Write the details.");
   if(!f.bill) miss.push("Add the bill photo.");
