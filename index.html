@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612261212";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612261312";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -149,13 +149,14 @@ textarea.field{min-height:84px; resize:vertical}
 .qguide b{display:block; font-size:11px; letter-spacing:.04em; text-transform:uppercase; color:var(--blue-deep,#1d5fd0); margin-bottom:2px}
 .verdict{display:grid; grid-template-columns:repeat(2,1fr); gap:8px}
 .verdict.yn{grid-template-columns:repeat(2,1fr)}
+.verdict.v3{grid-template-columns:repeat(3,1fr)}
 .vbtn{display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; min-height:62px; border-radius:14px; border:1.5px solid var(--line); background:var(--soft); font-weight:700; font-size:14px; color:var(--ink-2)}
 .vbtn .ico{width:22px; height:22px}
 .vbtn:active{transform:scale(.97)}
 .vbtn[aria-pressed="true"]{color:#fff; border-color:transparent}
 .vbtn[aria-pressed="true"][data-v="pass"]{background:var(--pass)}
 .vbtn[aria-pressed="true"][data-v="fail"],.vbtn[aria-pressed="true"][data-v="yes"]{background:var(--fail)}
-.vbtn[aria-pressed="true"][data-v="na"],.vbtn[aria-pressed="true"][data-v="no"]{background:var(--na)}
+.vbtn[aria-pressed="true"][data-v="na"],.vbtn[aria-pressed="true"][data-v="skip"],.vbtn[aria-pressed="true"][data-v="no"]{background:var(--na)}
 .media-row{display:flex; gap:8px; flex-wrap:wrap; margin-top:12px; align-items:center}
 .mbtn{position:relative; display:inline-flex; align-items:center; gap:7px; min-height:46px; padding:8px 16px; border-radius:999px; background:var(--blue-soft); color:var(--blue-deep); font-weight:700; font-size:15px}
 .mbtn input{position:absolute; inset:0; opacity:0; width:100%; cursor:pointer}
@@ -731,7 +732,7 @@ body{background:#F3F6F9} .hero{box-shadow:none} .hero::before,.hero::after{displ
 .mg{display:flex; flex-direction:column; width:100%; max-width:420px; max-height:100%; min-height:0; overflow:hidden; outline:0; border-radius:18px; background:#fff; box-shadow:0 12px 32px rgba(16,24,40,.22)} .mg-t{overflow-y:auto; overscroll-behavior:contain; min-height:0; padding:20px 18px 4px}
 .mg h2{margin:0; font-size:18px; line-height:1.25} .mg h3{margin:12px 0 0; font-size:14.5px} .mg p{margin:6px 0 0; font-size:14.5px; line-height:1.45; color:var(--ink-2)} .mg h3+p{margin-top:2px}
 .mg dl{display:grid; grid-auto-flow:column; grid-auto-columns:1fr; gap:6px; margin:12px 0 0} .mg dl div{padding:8px 9px; border-radius:10px; background:#F3F6F9} .mg dt{font-size:12.5px; color:var(--ink-2)} .mg dd{margin:1px 0 0; font-size:13.5px; font-weight:700; white-space:nowrap}
-.mg-b{flex:none; padding:14px 18px 18px} .mg-b .btn{min-height:46px; font-size:15px}
+.mg-w{padding:10px 18px; border-radius:999px; background:#fff; font-size:14.5px; font-weight:650; color:var(--ink-2)} .mg-b{flex:none; padding:14px 18px 18px} .mg-b .btn{min-height:46px; font-size:15px}
 @media (max-width:340px){ .mg dl{gap:5px} .mg dl div{padding:8px 6px} .mg dd{font-size:12px; letter-spacing:-.2px} }
 </style>
 </head>
@@ -1752,9 +1753,19 @@ const MSG_OK="kv-msgok";
 const msgMe=id=>nzWho()+"|"+id;
 function msgOks(){ try{ return JSON.parse(localStorage.getItem(MSG_OK)||"{}"); }catch(e){ return {}; } }
 function msgPut(id, v){ const m=msgOks(); m[msgMe(id)]=v; try{ localStorage.setItem(MSG_OK, JSON.stringify(m)); }catch(e){} }
+/* The message being sent now (no text here). The first time each person opens the app, Home stays blurred until the server has answered (5 seconds at most),
+   so Home never shows before the message (user, 26 Dec 2026). Keep id, until, roles and stack the same as in MESSAGES (Activity.gs); null = never wait. */
+const MSG_WAIT={id:"jan-pay-2026", until:"2027-01-05", roles:["am","lead","frontend"], stack:"Olio++"}, MSG_CHK="kv-msgchk";
+let msgLate=false, msgT=null;
+function msgWait(){
+  const w=MSG_WAIT; if(!w || msgLate || !S.auth || S.auth.m || page!=="home" || !navigator.onLine || isoDay(Date.now())>w.until || !w.roles.includes(role())) return false;
+  if(S.brand && !/^all/i.test(S.brand) && !sameBrand(S.brand, w.stack)) return false;
+  let c=""; try{ c=localStorage.getItem(MSG_CHK)||""; }catch(e){ return false; }
+  return c!==msgMe(w.id) && !msgOks()[msgMe(w.id)] && !msgTaps[msgMe(w.id)];
+}
 let msgBusy=false, msgTaps={};   // msgTaps: also in memory, in case the phone's storage is full
 /** What the server says about this person: a message to show, or null (none, or already "Got it"). */
-function msgGot(r){ if(!S.auth || !r || !("msg" in r)) return; cacheSet("msg", r.msg||null); if(r.msg && (msgOks()[msgMe(r.msg.id)] || msgTaps[msgMe(r.msg.id)])) msgPut(r.msg.id, 1); msgSend(); msgSync(); }
+function msgGot(r){ if(!S.auth || !r || !("msg" in r)) return; cacheSet("msg", r.msg||null); if(MSG_WAIT) try{ localStorage.setItem(MSG_CHK, msgMe(MSG_WAIT.id)); }catch(e){} if(r.msg && (msgOks()[msgMe(r.msg.id)] || msgTaps[msgMe(r.msg.id)])) msgPut(r.msg.id, 1); msgSend(); msgSync(); }
 /** Sends "Got it" taps the server does not have yet (1 = waiting, 2 = saved). */
 function msgSend(){
   if(msgBusy || !S.auth || S.auth.m || !navigator.onLine) return;
@@ -1769,11 +1780,16 @@ function msgNow(){
   return m;
 }
 function msgSync(){
-  const old=$("mgO"), m=msgNow(); if(old && m && old.dataset.id===msgMe(m.id)) return;
+  const old=$("mgO"), m=msgNow(), wait=!m && msgWait(), key= m? msgMe(m.id) : wait? "wait" : ""; if(old && old.dataset.id===key) return;
   const back=[...document.body.children].filter(x=>!/^(SCRIPT|STYLE)$/.test(x.tagName) && x!==old && x.id!=="toasts");
   if(old) old.remove();
-  document.body.classList.toggle("mg-on", !!m); back.forEach(x=>{ x.inert=!!m; });   // nothing behind it can be tapped or reached by keyboard
-  if(!m) return;
+  document.body.classList.toggle("mg-on", !!key); back.forEach(x=>{ x.inert=!!key; });   // nothing behind it can be tapped or reached by keyboard
+  if(!key) return;
+  if(wait){
+    const b=h("div",{class:"mg-o", id:"mgO"}, h("span",{class:"mg-w", role:"status", text:"Loading…"})); b.dataset.id=key; b.addEventListener("touchstart", e=>e.stopPropagation(), {passive:true}); document.body.append(b);
+    if(!msgT) msgT=setTimeout(()=>{ msgT=null; msgLate=true; msgSync(); }, 5000);   // slow signal: let them in; the message still comes when it arrives
+    return;
+  }
   const block=b=> typeof b==="string"? [h("p",{text:b})] : b.boxes? [h("dl",null, ...b.boxes.map(x=>h("div",null, h("dt",{text:x[0]}), h("dd",{text:x[1]}))))] : [h("h3",{text:b.h}), h("p",{text:b.p})];
   const ok=h("button",{class:"btn go block", onclick:()=>{ msgTaps[msgMe(m.id)]=1; msgPut(m.id, 1); msgSync(); msgSend(); }}, "Got it");
   const o=h("div",{class:"mg-o", id:"mgO"}, h("section",{class:"mg", tabindex:"-1", role:"dialog", "aria-modal":"true", "aria-labelledby":"mgH"}, h("div",{class:"mg-t"}, h("h2",{id:"mgH", text:m.title}), ...m.body.flatMap(block)), h("div",{class:"mg-b"}, ok)));
@@ -1781,7 +1797,7 @@ function msgSync(){
   document.body.append(o); o.firstChild.focus({preventScroll:true});
 }
 function renderHome(){
-  setTimeout(msgSync, 0);
+  msgSync();   // at once, so Home is never seen for a moment first
   document.body.classList.add("nhb");
   iss.mine=false; onbWarm(); setTimeout(nzHome, 0); nhLoad();
   const w=h("div",{class:"wrap nh slide"}); w.append(nhHead());
@@ -3565,12 +3581,13 @@ function hasProof(i,a){ return (a.media||[]).some(m=>m.kind==="image" || (i.vide
 function itemMissing(i,a){
   a=a||{};
   if(!a.r || a.r==="na") return ["No answer"];   // N/A saved by an older app version must be re-answered
+  if(a.r==="skip") return i.skip? [] : ["No answer"];   // Not here (no such equipment in this kitchen): nothing more needed
   const out=[];
   if(i.type==="yesno"){ if(!(a.note||"").trim()) out.push("Add a note"); return out; }   // Yes or No: note always, photo never required
   const ph=hasProof(i,a);
   if(i.photo && !ph) out.push(i.video? "Photo or video needed" : "Photo needed");
   if(a.r==="fail" && tagging() && !brandsOf(a).length) out.push("Tag the brand(s)");
-  if(a.r==="fail"){ if(!ph && !i.photo) out.push(i.video? "Photo or video of the problem needed" : "Photo of the problem needed"); if(!(a.note||"").trim()) out.push("Note what's wrong"); }
+  if(a.r==="fail"){ if(!ph && !i.photo && !i.nophoto) out.push(i.video? "Photo or video of the problem needed" : "Photo of the problem needed"); if(!(a.note||"").trim()) out.push("Note what's wrong"); }
   return out;
 }
 const itemOk=(i,a)=>!itemMissing(i,a).length;
@@ -3654,16 +3671,17 @@ function item(i, n, total){
   const yn=i.type==="yesno";
   const ph=hasProof(i,a), ok=itemOk(i,a);
   let req=null;
-  if(!yn && i.photo) req= h("span",{class:"pill"+(!ph?" red":" green"), }, icon(i.video?"video":"camera"), ph? "Added" : i.video? "Photo or video" : "Photo required");
-  else if(!yn && a.r==="fail") req= h("span",{class:"pill"+(ph?" green":" red")}, icon("camera"), ph? "Added" : "Photo of the problem");
+  if(a.r==="skip") req=null;
+  else if(!yn && i.photo) req= h("span",{class:"pill"+(!ph?" red":" green"), }, icon(i.video?"video":"camera"), ph? "Added" : i.video? "Photo or video" : "Photo required");
+  else if(!yn && a.r==="fail" && !i.nophoto) req= h("span",{class:"pill"+(ph?" green":" red")}, icon("camera"), ph? "Added" : "Photo of the problem");
   else if(yn) req= h("span",{class:"pill"}, "Note required");
   const box=h("article",{class:"qcard"+(ok?" done":""), id:"it-"+i.id},
     h("div",{class:"qtop"}, h("span",{class:"qnum", text:(ok?"✓ ":"")+n+" of "+total}), req),
     h("p",{class:"qtext", text:i.q}));
   if(i.guide) box.append(h("div",{class:"qguide"}, h("b",{text:"Your photo must show"}), i.guide));
   const set=r=>{ const c=v.answers[i.id]||{media:[]}; const was=itemOk(i,c); c.r=c.r===r?null:r; c.at=Date.now(); v.answers[i.id]=c; buzz(); save(); refresh(i,was); };
-  const opts= yn? [["yes","Yes","alert"],["no","No","minus"]] : [["pass","Pass","check"],["fail","Fail","x"]];   // no N/A: every check is Pass or Fail
-  box.append(h("div",{class:"verdict"+(yn?" yn":""), role:"group", "aria-label":"Answer"}, ...opts.map(([k,l,ic])=>h("button",{class:"vbtn", "data-v":k, "aria-pressed":String(a.r===k), onclick:()=>set(k)}, icon(ic), l))));
+  const opts= yn? [["yes","Yes","alert"],["no","No","minus"]] : [["pass","Pass","check"],["fail","Fail","x"]].concat(i.skip? [["skip","Not here","minus"]] : []);   // no N/A; only questions marked "Not here" (e.g. no fryer) get a third button, not scored
+  box.append(h("div",{class:"verdict"+(yn?" yn":"")+(opts.length===3?" v3":""), role:"group", "aria-label":"Answer"}, ...opts.map(([k,l,ic])=>h("button",{class:"vbtn", "data-v":k, "aria-pressed":String(a.r===k), onclick:()=>set(k)}, icon(ic), l))));
   if(a.r==="fail" && tagging()){
     const kb=kitchenBrands(), c=v.answers[i.id];
     box.append(h("div",{class:"bnote", text:"Which brand(s) is this about? Each tagged brand takes the whole fail."}),
@@ -3782,7 +3800,7 @@ function renderAudits(){ page="dashboard"; dashTab("audits"); return renderDashb
 function openAudit(v, back){ curAud={summary:v, detail:null, err:null}; audBack=back||(isFrontend()||isLead()?"dashboard":"history"); go("auditv");
   call("visitDetail", S.auth, v.id).then(d=>{ if(curAud && curAud.summary.id===v.id){ curAud.detail=d; if(page==="auditv") renderAuditView(); } })
     .catch(e=>{ if(curAud){ curAud.err= navigator.onLine? e.message : "You're offline. Open it again when you have signal."; if(page==="auditv") renderAuditView(); } }); }
-const RES = {pass:["Pass","green"], fail:["Fail","red"], na:["N/A",""], yes:["Yes","red"], no:["No",""]};
+const RES = {pass:["Pass","green"], fail:["Fail","red"], na:["N/A",""], skip:["Not here",""], yes:["Yes","red"], no:["No",""]};
 function renderAuditView(){
   if(!curAud) return go(audBack);
   const s=curAud.detail||curAud.summary, d=curAud.detail;
