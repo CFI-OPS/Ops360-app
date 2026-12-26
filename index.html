@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612261333";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612261416";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -1933,7 +1933,7 @@ function renderClean(){
   const d=cln.data, w=h("div",{class:"wrap nh slide"});
   w.append(pageHead("Cleaning","Photos each brand sends after cleaning its station.",
     h("button",{class:"btn small ghost", "aria-label":"Refresh", disabled:cln.loading||null, onclick:()=>{ loadClean(true); keepScroll(renderClean); }}, icon("refresh")), "rep"));
-  if(smpOk()) w.append(h("button",{class:"card smp-entry", onclick:()=>{ smp.open=""; smp.msg=null; loadSmp(true); go("cleansmp"); }}, h("span",{class:"smp-entry-i"}, icon("camera")), h("span",{class:"smp-entry-t"}, h("b",{text:"Sample photos"}), h("span",{class:"tiny muted", text:isFrontend()? "See the photos RMs added and pick the best" : "Add photos for each question"})), icon("chev")));
+  if(smpOk()) w.append(h("button",{class:"card smp-entry", onclick:()=>{ smp.open=""; smp.msg=null; loadSmp(true); go("cleansmp"); }}, h("span",{class:"smp-entry-i"}, icon("camera")), h("span",{class:"smp-entry-t"}, h("b",{text:"Sample photos"}), h("span",{class:"tiny muted", text:isFrontend()? "See the photos RMs sent and the progress" : "Add photos for each question"})), icon("chev")));
   const end=()=>{ w.append(...clnHow()); $("app").replaceChildren(w); };
   if(!d){ const x=nhWait(cln)[0]; w.append(h("p",{class:"empty", text: x==="Couldn't load"? "Couldn't load. Tap refresh to try again." : x==="No signal"? "You're offline. This shows when you have signal." : "Loading…"})); return end(); }
   if(!d.rows.length){ w.append(h("p",{class:"empty", text:"The photo check has not started at your kitchens yet."})); return end(); }
@@ -1971,10 +1971,10 @@ function renderSmp(){
   document.body.classList.add("nhr");
   loadSmp(false);
   const d=smp.data, w=h("div",{class:"wrap slide"});
-  w.append(pageHead("Sample photos", d&&d.canPick? "See how many photos the RMs have sent and who sent them. Pick the best one: staff see it on the QR page." : "Take a few good photos for each question. The best one is shown to staff as the example.", null, "clean"));
+  w.append(pageHead("Sample photos", d&&d.watch? "See how many photos the RMs have sent and who sent them."+(d.canPick? " Pick the best one: staff see it on the QR page." : "") : "Take a few good photos for each question. The best one is shown to staff as the example.", null, "clean"));
   if(!d){ w.append(h("p",{class:"empty", text: smp.err? smp.err : "Loading…"})); $("app").replaceChildren(w); return; }
-  if(!d.kitchens.length){ w.append(h("p",{class:"empty", text:"The cleaning photo check has not started at your kitchen yet."})); $("app").replaceChildren(w); return; }
-  if(d.kitchens.length>1) w.append(pick("Your kitchen", smp.kitchen, [["","Pick a kitchen"]].concat(d.kitchens.map(k=>[k,k])), v=>{ smp.kitchen=v; keepScroll(renderSmp); }));
+  if(!d.watch && !d.kitchens.length){ w.append(h("p",{class:"empty", text:"No kitchen is set for you in Ops360. Ask your POC to add your kitchen."})); $("app").replaceChildren(w); return; }
+  if(!d.watch && d.kitchens.length>1) w.append(pick("Your kitchen", smp.kitchen, [["","Pick a kitchen"]].concat(d.kitchens.map(k=>[k,k])), v=>{ smp.kitchen=v; keepScroll(renderSmp); }));
   w.append(smpProgress(d));
   w.append(chips("Clean", d.cleans, smp.clean, v=>{ smp.clean=v; smp.open=""; keepScroll(renderSmp); }));
   const rows=d.rows.filter(r=>r.clean===smp.clean).sort((a,b)=>a.n-b.n);
@@ -1989,7 +1989,7 @@ function renderSmp(){
 }
 function smpRow(r){
   const k=smpKey(r), open=smp.open===k, n=r.photos.length;
-  const names=[...new Set(r.photos.map(p=>p.by).filter(Boolean))], say=(r.best? "Example picked" : n? plural(n,"photo") : "No photos yet")+(smp.data.canPick && names.length? " · "+names.join(", ") : "");
+  const names=[...new Set(r.photos.map(p=>p.by).filter(Boolean))], say=(r.best? "Example picked" : n? plural(n,"photo") : "No photos yet")+(smp.data.watch && names.length? " · "+names.join(", ") : "");
   const row=h("div",{class:"smp-row"+(open?" open":"")},
     h("button",{class:"smp-q", "aria-expanded":String(open), onclick:()=>{ smp.open=open? "" : k; smp.msg=null; keepScroll(renderSmp); }},
       h("span",{class:"smp-n", text:String(r.n)}),
@@ -2008,9 +2008,9 @@ function smpRow(r){
         smp.data.canPick? h("button",{class:"btn small "+(best?"ghost":"go"), disabled:!!smp.busy||null, onclick:()=>smpPick(r, best? "" : p.id)}, best? "Unpick" : "Pick as best") : null));
     });
     body.append(grid);
-  } else body.append(h("p",{class:"small muted", text: smp.data.canPick? "No photos yet. The RMs add them from their kitchen." : "No photos yet. Add 2 or 3 so the best one can be picked."}));
+  } else body.append(h("p",{class:"small muted", text: smp.data.watch? "No photos yet. The RMs add them from their kitchen." : "No photos yet. Add 2 or 3 so the best one can be picked."}));
   if(smp.msg) body.append(h("p",{class:"err", text:smp.msg}));
-  if(smp.data.canPick){ row.append(body); return row; }   // 26 Dec 2026 (user): the Frontend POC watches and picks; RMs upload
+  if(smp.data.watch){ row.append(body); return row; }   // 26 Dec 2026 (user): the Frontend POC watches and picks; RMs upload
   const inp=h("input",{type:"file", accept:"image/*", multiple:true, style:"display:none", onchange:e=>smpAdd(r, [...e.target.files])});
   body.append(inp, h("button",{class:"btn go block", style:"margin-top:12px", disabled:!!smp.busy||null, onclick:()=>{
     if(smp.data.kitchens.length>1 && !smp.kitchen){ smp.msg="Pick your kitchen at the top first."; keepScroll(renderSmp); return; }
