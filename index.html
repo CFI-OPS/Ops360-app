@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612261749";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612261812";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -1145,7 +1145,7 @@ function render(){
   if(isBackend() && ["audits","auditv","scorecard","dashboard"].includes(page)) page="home"; // Backend POCs work on tickets only
   if(role()==="am" && page==="audits") page="history";
   if(page==="dashboard") return isFrontend() || isLead()? renderDashboard() : renderHome();   // AM Lead: their team only
-  if(scSoon() && ["payscore","payam","mysc","topperf"].includes(page)) page="home";   // Scorecard hidden for now
+  if((scSoon() || scNa()) && ["payscore","payam","mysc","topperf"].includes(page)) page="home";   // Scorecard hidden for now
   if(page==="hub") return isLead()? renderHub() : renderHome();
   if(page==="central" && !CENTRAL_ON) page="home";
   if(page==="central") return (role()==="am"||role()==="lead")? renderMyCentral() : isFrontend()&&can("centralPay")? renderPocCentral() : renderHome();   // central audits of the AM's kitchens (16 Dec 2026)   // AM Lead: Home tile -> yours and your team's
@@ -1578,6 +1578,8 @@ function homeHero(pills){
 /* 16 Dec 2026: the Scorecard is real for Olio++ only; every other brand (and its AMs and Leads) sees "Coming soon". A Frontend POC on All brands keeps the real one. */
 function scLive(){ const b=S&&S.brand; return !b || /^all/i.test(b) || sameBrand(b,"Olio++"); }
 function scSoon(){ return SC_SOON || !scLive(); }
+// Role NA in AM Pay (user, 26 Dec 2026): the Scorecard does not apply to this person, so it is hidden, not "Coming soon".
+function scNa(){ return can("scNa"); }
 const SC_SOON=false;   // 9 Dec 2026: shown again (Frontend POCs only, as before) to check the real Nov/Dec numbers. Set true to hide it ("Coming soon") for everyone.
 /* Home tiles say how things are in words and show it with a colour edge (red = act now, amber = look at it, green = fine). No figures. */
 const TILE_STATE={
@@ -1674,7 +1676,7 @@ const nhWait=s=> !navigator.onLine? ["No signal",""] : s && s.err && !s.loading?
 function nhLoad(){   // first what most cards need; the rest a moment later, so a weak connection isn't asked for everything at once
   loadIssues(false);
   if(isFrontend() || isLead()) loadAudits(false);
-  if(role()==="am"||role()==="lead"){ if(!cpm.err || Date.now()-(cpm.errAt||0)>120000) loadMyCentral(false); if(!nhMb() && !scSoon() && navigator.onLine && !ps.loading && (!ps.err || Date.now()-(ps.errAt||0)>120000) && (!ps.at || Date.now()-ps.at>600000)) loadPay(true); }
+  if(role()==="am"||role()==="lead"){ if(!cpm.err || Date.now()-(cpm.errAt||0)>120000) loadMyCentral(false); if(!nhMb() && !scSoon() && !scNa() && navigator.onLine && !ps.loading && (!ps.err || Date.now()-(ps.errAt||0)>120000) && (!ps.at || Date.now()-ps.at>600000)) loadPay(true); }
   if(isBackend()) return;
   const later=()=>{ if((page!=="home"&&page!=="rep") || !S.auth) return;
     if(can("roster") && (!ro || (!ro.loading && !ro.data && !ro.err))) loadRoster();
@@ -1706,7 +1708,7 @@ function nhManCard(){
   return {ic:"team", tint:"violet", t:isLead()&&can("roster")? "Manpower · My Team" : "Manpower", say:nhWorst(src), nz:["staff"], go:()=>go(pg)};
 }
 function nhScoreCard(){
-  if(nhMb() || isOutletRole() || isBackend()) return null;
+  if(nhMb() || isOutletRole() || isBackend() || scNa()) return null;
   const c={ic:"trophy", tint:"amber", t:"Scorecard", nz:["scorecard"]};
   if(scSoon() || (isFrontend() && !can("scorecard"))) return Object.assign(c, {say:["Coming soon","soon"], nz:[], go:()=>toast("Scorecard is coming soon. You'll see your scores here.")});
   if(isFrontend()) return Object.assign(c, {say:["Every AM's result",""], go:()=>go("payscore")});
@@ -3456,7 +3458,6 @@ async function submitMb(){
 let ob=null;   // {init, d:{}, oth:{key:true} = "Other" picked in that drop-down, docs:{slot:[{name,mime,blob}]}, docBusy, docMsg, busy, msg, done}. In memory only: never saved on the phone.
 /* The form's lists (brands, areas, managers, designations, documents) are kept, on the phone too, so the form opens at once; they are read again behind it (25 Dec 2026). Never joiner data. */
 let onbI={who:"", d:null, at:0, p:null}, onbT=0;
-const onbElig=["Not eligible","Eligible"];   // same words as Onboarding.gs
 const onbWho=()=> nzWho()+"|"+(S.brand||"")+"|"+(window.OPS_VERSION||"");
 function onbKept(){
   const who=onbWho();
@@ -3565,7 +3566,7 @@ function renderOnb(){
   if(ob.done){
     const x=ob.done;
     w.append(h("section",{class:"card"}, h("h3",{text:"Sent to HR"}), h("p",{style:"margin:6px 0"}, h("b",{text:x.name}), h("span",{class:"muted", text:" · "+x.city})),
-      h("p",{class:"small", style:"margin:0 0 8px", text:"Emailed to "+x.hr+(x.docs? " with "+plural(x.docs,"document") : "")+(x.copied? ", with a copy to you" : "")+". "+(x.kept? "Only the name, joining date, place and role are kept in our joiner list." : "The email is the record.")})));
+      h("p",{class:"small", style:"margin:0 0 8px", text:"Emailed to "+x.hr+(x.docs? " with "+plural(x.docs,"document") : "")+(x.copied? ", with a copy to you" : "")+". "+(x.kept? "Only the basic joining details are kept in our joiner list, no ID, bank or family details." : "The email is the record.")})));
     w.append(h("button",{class:"btn go block", onclick:()=>{ ob.done=null; renderOnb(); window.scrollTo(0,0); }}, "Add another joiner"));
     $("app").replaceChildren(w); return;
   }
@@ -3578,7 +3579,7 @@ function renderOnb(){
       h("p",{class:"lab", text:"NAPS, DVoc or BVoc"}), chips("NAPS, DVoc or BVoc", I.programmes, d.tpType, v=>{ d.tpType=v; rerender(); })] : []),
     onbPick("Designation","designation",I.designations,{other:1,ph:"Designation"}),
     h("p",{class:"lab", text:"Is this role above Restaurant Manager?"}), chips("Above Restaurant Manager", ["No","Yes"], d.aboveRm, v=>{ d.aboveRm=v; rerender(); }), onbField("Salary per month (₹)","salary",{num:1,max:7,ph:"Numbers only"}),
-    ...[["Stay allowance","stay"],["Food allowance","food"]].flatMap(([t,k])=>[h("p",{class:"lab", text:t}), chips(t, onbElig, d[k], v=>{ d[k]=v; if(v!==onbElig[1]) d[k+"Amt"]=""; rerender(); }), ...(d[k]===onbElig[1]? [onbField(t+" per month (₹)",k+"Amt",{opt:1,num:1,max:6,ph:"Numbers only"})] : [])]),
+    ...[["Accommodation","stay"],["Food","food"]].flatMap(([t,k])=>[h("p",{class:"lab", text:t}), chips(t, ["No","Yes"], d[k], v=>{ d[k]=v; rerender(); })]),
     onbPick("L1 manager","l1",I.managers,{other:1,ph:"Name"}), onbField("Date of joining","doj",{type:"date"}));
   const sel=h("select",{class:"field", id:"ob_city", "aria-label":"City", onchange:e=>{ d.city=e.target.value; onbAreaReset(); rerender(); }}, h("option",{value:""},"Choose the city"), ...I.cities.map(c=>h("option",Object.assign({value:c}, c===d.city? {selected:true}:{}), c)));
   c1.append(h("label",{class:"lab", for:"ob_city", text:"City"}), sel, onbPick("Location / area","area",((I.areas||{})[d.stack]||{})[d.city]||[],{opt:1,other:1,ph:"e.g. Sarjapur"}));
@@ -3604,12 +3605,12 @@ function renderOnb(){
   if(d.marital==="Married") fam.append(onbField("Spouse name","spouseName",{opt:1}), onbField("Spouse date of birth","spouseDob",{opt:1,type:"date"}), onbField("Child 1 name","c1Name",{opt:1}), onbField("Child 1 date of birth","c1Dob",{opt:1,type:"date"}), onbField("Child 2 name","c2Name",{opt:1}), onbField("Child 2 date of birth","c2Dob",{opt:1,type:"date"}));
   w.append(fam, onbDocsCard());
   if(ob.msg) w.append(h("p",{class:"err", text:ob.msg}));
-  w.append(h("section",{class:"card", id:"onbNote"}, h("h3",{text:"Tell the joiner"}), h("p",{class:"small", style:"margin:6px 0 0", text:"We keep a record of their name, joining date, brand, kitchen, role, category, manager and whether they joined or left, to manage hiring. ID, bank and family details and documents go only to HR by email. To see, correct or delete their record, they can contact HR."})));
+  w.append(h("section",{class:"card", id:"onbNote"}, h("h3",{text:"Tell the joiner"}), h("p",{class:"small", style:"margin:6px 0 0", text:"We keep a record of their name, joining date, brand, kitchen, role, category, manager, accommodation and food, to manage hiring. ID, bank and family details and documents go only to HR by email. To see, correct or delete their record, they can contact HR."})));
   w.append(h("button",{class:"btn go block", style:"margin-top:4px", disabled:ob.busy||null, onclick:onbSubmit}, ob.busy? "Sending…" : "Send to HR"));
   $("app").replaceChildren(w);
 }
 async function onbSubmit(){
-  const d=ob.d, need=[["stack","the brand"],["category","the category"],...(d.category==="Third party"? [["tpCompany","the third party company"],["tpType","NAPS, DVoc or BVoc"]] : []),["designation","the designation"],["aboveRm","whether the role is above Restaurant Manager"],["salary","the salary"],["stay","the stay allowance"],["food","the food allowance"],["l1","the L1 manager"],["doj","the joining date"],["city","the city"],["name","the name"],["email","the email"],["mobile","the mobile"],["emerg","the emergency number"],["dob","the date of birth"],["joining","first time or rejoining"],["ref","the reference"],...(d.ref===ob.init.reference[1]? [["refName","the referrer's name"],["refCode","the referrer's employee code"]] : []),["aadhaar","the Aadhaar number"],["pan","the PAN"],["bank","the bank name"],["acct","the account number"],["ifsc","the IFSC"],["nominee","the nominee"],["nomRel","the nominee relation"],["curAddr","the current address"],["perAddr","the permanent address"],["perPin","the pincode"],["marital","the marital status"]];
+  const d=ob.d, need=[["stack","the brand"],["category","the category"],...(d.category==="Third party"? [["tpCompany","the third party company"],["tpType","NAPS, DVoc or BVoc"]] : []),["designation","the designation"],["aboveRm","whether the role is above Restaurant Manager"],["salary","the salary"],["stay","Yes or No for accommodation"],["food","Yes or No for food"],["l1","the L1 manager"],["doj","the joining date"],["city","the city"],["name","the name"],["email","the email"],["mobile","the mobile"],["emerg","the emergency number"],["dob","the date of birth"],["joining","first time or rejoining"],["ref","the reference"],...(d.ref===ob.init.reference[1]? [["refName","the referrer's name"],["refCode","the referrer's employee code"]] : []),["aadhaar","the Aadhaar number"],["pan","the PAN"],["bank","the bank name"],["acct","the account number"],["ifsc","the IFSC"],["nominee","the nominee"],["nomRel","the nominee relation"],["curAddr","the current address"],["perAddr","the permanent address"],["perPin","the pincode"],["marital","the marital status"]];
   const miss=need.filter(([k])=>!String(d[k]||"").trim()).map(x=>x[1]);
   if(miss.length){ ob.msg="Add "+miss.slice(0,4).join(", ")+(miss.length>4? " and "+(miss.length-4)+" more" : "")+"."; return keepScroll(renderOnb); }
   const lack=onbSlots().filter(s=>onbNeeds(s) && !(ob.docs[s.key]||[]).length).map(s=>s.label);
