@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612261105";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612261212";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -725,6 +725,14 @@ body{background:#F3F6F9} .hero{box-shadow:none} .hero::before,.hero::after{displ
 .ki-d{font-size:12.5px; font-weight:650; color:var(--ink-2); white-space:nowrap} .ki-d.good{color:#16723E} .ki-d.bad{color:#B42318}
 .card .ki-t{display:table; width:100%} .kgrid.k3>:last-child{grid-column:1/-1}
 .ki-c{padding:4px 0 12px} .ki-t{font-size:13px} .ki-t th,.ki-t td{padding-left:3px; padding-right:3px} .ki-t td:first-child{overflow-wrap:anywhere; font-weight:650}
+/* Message over a blurred Home (26 Dec 2026): only "Got it" closes it */
+.mg-o{position:fixed; inset:0; z-index:60; display:grid; place-items:center; padding:calc(16px + env(safe-area-inset-top,0px)) 16px calc(16px + env(safe-area-inset-bottom,0px)); background:rgba(17,24,39,.42); -webkit-backdrop-filter:blur(7px); backdrop-filter:blur(7px)} body.mg-on{overflow:hidden}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){ .mg-o{background:rgba(17,24,39,.88)} }
+.mg{display:flex; flex-direction:column; width:100%; max-width:420px; max-height:100%; min-height:0; overflow:hidden; outline:0; border-radius:18px; background:#fff; box-shadow:0 12px 32px rgba(16,24,40,.22)} .mg-t{overflow-y:auto; overscroll-behavior:contain; min-height:0; padding:20px 18px 4px}
+.mg h2{margin:0; font-size:18px; line-height:1.25} .mg h3{margin:12px 0 0; font-size:14.5px} .mg p{margin:6px 0 0; font-size:14.5px; line-height:1.45; color:var(--ink-2)} .mg h3+p{margin-top:2px}
+.mg dl{display:grid; grid-auto-flow:column; grid-auto-columns:1fr; gap:6px; margin:12px 0 0} .mg dl div{padding:8px 9px; border-radius:10px; background:#F3F6F9} .mg dt{font-size:12.5px; color:var(--ink-2)} .mg dd{margin:1px 0 0; font-size:13.5px; font-weight:700; white-space:nowrap}
+.mg-b{flex:none; padding:14px 18px 18px} .mg-b .btn{min-height:46px; font-size:15px}
+@media (max-width:340px){ .mg dl{gap:5px} .mg dl div{padding:8px 6px} .mg dd{font-size:12px; letter-spacing:-.2px} }
 </style>
 </head>
 <body>
@@ -855,7 +863,7 @@ async function callApi(fn, args){
   let r;
   // A plain-text body keeps this a "simple" request, which browsers allow from another website without extra checks.
   const ctl=new AbortController(), tm=setTimeout(()=>ctl.abort(), /^(uploadMedia|uploadVideo|submitVisit|onboardingSubmit)/.test(fn)? 120000 : 35000);
-  try{ r=await fetch(API_URL, {method:"POST", body:JSON.stringify({fn, args}), redirect:"follow", signal:ctl.signal}); }
+  try{ r=await fetch(API_URL, {method:"POST", body:JSON.stringify({fn, args, pg:page}), redirect:"follow", signal:ctl.signal}); }
   catch(e){ clearTimeout(tm); throw new Error(navigator.onLine? (e&&e.name==="AbortError"? "Ops360's server is slow right now. Try again." : "Couldn't reach Ops360's server. Try again.") : "You're offline."); }
   clearTimeout(tm);
   if(!r.ok) throw new Error("Ops360's server had a problem ("+r.status+"). Try again.");
@@ -1026,6 +1034,7 @@ setTimeout(async function(){
     if(r.role==="frontend" && r.stack) S.brand=r.stack;   // the brand this Frontend POC covers
     if(r.role==="lead") S.team=r.team||[];   // picks up Lead column changes
     if(r.access){ S.access=r.access; if(!S.visit) applyQuestions(); }   // the questions follow the auditor kind
+    msgGot(r);
     // The visit on this phone is no longer open on the server: it was submitted (maybe without its answers
     // reaching the sheet) or cancelled. Send the answers once more; the server only fills in what's missing.
     if(S.visit && !(r.active && S.visit.id===r.active.visitId)) await resendIfNeeded(S.visit);
@@ -1075,7 +1084,7 @@ function nav(){
   $("tabbarIn").replaceChildren(...tabs);
 }
 function render(){
-  document.body.classList.remove("nhb","nhr");
+  document.body.classList.remove("nhb","nhr"); if($("mgO")) msgSync();
   nav(); tick(); masterBar();
   const bar=document.querySelector(".appbar"); if(bar) document.documentElement.style.setProperty("--barH", bar.offsetHeight+"px");
   keepAwake(!!(S.visit&&S.auth));
@@ -1434,7 +1443,7 @@ async function finishLogin(auth, r, brand){
       if(r.active && !(S.visit && S.visit.id===r.active.visitId)){ S.visit={id:r.active.visitId, kitchen:{c:r.active.kitchen, city:r.active.city}, checkInAt:r.active.checkInAt, answers:{}, issues:[], notes:"", recovered:true, step:0, auditAs:r.active.auditAs||"", fix:r.active.fix||null}; applyQuestions(); }
       if(!r.active) S.visit=null;
     }
-    lg=null; st=null; save(); buzz(); page= S.visit? "visit" : "home"; render(); window.scrollTo(0,0);
+    lg=null; st=null; save(); buzz(); page= S.visit? "visit" : "home"; msgGot(r); render(); window.scrollTo(0,0);
   }
 }
 /* ---------- home: what do you want to do? ---------- */
@@ -1737,7 +1746,42 @@ function nhTicketList(){
   return box(...op.map(t=>row(String(t.description||t.category||"Ticket").split("\n")[0], t.kitchen,
     overdue(t)? ["Overdue","bad"] : t.due && isoDay(t.due)===day? ["Due today","warn"] : t.due? ["Due "+clnDay(isoDay(t.due)),""] : null, ()=>{ curIssue=t; rv=null; go("issue"); })));
 }
+/* ---------- Message pushed to many people (26 Dec 2026, MESSAGES in Activity.gs): over a blurred Home until "Got it" is tapped. ----------
+   Kept on the phone, so it also shows without signal. A tap without signal is remembered here and sent later. */
+const MSG_OK="kv-msgok";
+const msgMe=id=>nzWho()+"|"+id;
+function msgOks(){ try{ return JSON.parse(localStorage.getItem(MSG_OK)||"{}"); }catch(e){ return {}; } }
+function msgPut(id, v){ const m=msgOks(); m[msgMe(id)]=v; try{ localStorage.setItem(MSG_OK, JSON.stringify(m)); }catch(e){} }
+let msgBusy=false, msgTaps={};   // msgTaps: also in memory, in case the phone's storage is full
+/** What the server says about this person: a message to show, or null (none, or already "Got it"). */
+function msgGot(r){ if(!S.auth || !r || !("msg" in r)) return; cacheSet("msg", r.msg||null); if(r.msg && (msgOks()[msgMe(r.msg.id)] || msgTaps[msgMe(r.msg.id)])) msgPut(r.msg.id, 1); msgSend(); msgSync(); }
+/** Sends "Got it" taps the server does not have yet (1 = waiting, 2 = saved). */
+function msgSend(){
+  if(msgBusy || !S.auth || S.auth.m || !navigator.onLine) return;
+  const m=msgOks(), k=Object.keys(m).find(x=>m[x]===1 && x.indexOf(msgMe(""))===0); if(!k) return;
+  const id=k.slice(msgMe("").length), who=nzWho(); msgBusy=true;
+  call("messageMark", S.auth, id).then(()=>{ if(nzWho()===who) msgPut(id, 2); }).catch(()=>{}).finally(()=>{ msgBusy=false; });
+}
+addEventListener("online", msgSend);
+function msgNow(){
+  if(!S.auth || S.auth.m || page!=="home") return null;   // a Master using someone's account never sees or answers it
+  const m=cacheGet("msg"); if(!m || !m.id || !m.body || isoDay(Date.now())>m.until || msgOks()[msgMe(m.id)] || msgTaps[msgMe(m.id)]) return null;
+  return m;
+}
+function msgSync(){
+  const old=$("mgO"), m=msgNow(); if(old && m && old.dataset.id===msgMe(m.id)) return;
+  const back=[...document.body.children].filter(x=>!/^(SCRIPT|STYLE)$/.test(x.tagName) && x!==old && x.id!=="toasts");
+  if(old) old.remove();
+  document.body.classList.toggle("mg-on", !!m); back.forEach(x=>{ x.inert=!!m; });   // nothing behind it can be tapped or reached by keyboard
+  if(!m) return;
+  const block=b=> typeof b==="string"? [h("p",{text:b})] : b.boxes? [h("dl",null, ...b.boxes.map(x=>h("div",null, h("dt",{text:x[0]}), h("dd",{text:x[1]}))))] : [h("h3",{text:b.h}), h("p",{text:b.p})];
+  const ok=h("button",{class:"btn go block", onclick:()=>{ msgTaps[msgMe(m.id)]=1; msgPut(m.id, 1); msgSync(); msgSend(); }}, "Got it");
+  const o=h("div",{class:"mg-o", id:"mgO"}, h("section",{class:"mg", tabindex:"-1", role:"dialog", "aria-modal":"true", "aria-labelledby":"mgH"}, h("div",{class:"mg-t"}, h("h2",{id:"mgH", text:m.title}), ...m.body.flatMap(block)), h("div",{class:"mg-b"}, ok)));
+  o.dataset.id=msgMe(m.id); o.addEventListener("touchstart", e=>e.stopPropagation(), {passive:true});   // no pull-to-refresh behind it
+  document.body.append(o); o.firstChild.focus({preventScroll:true});
+}
 function renderHome(){
+  setTimeout(msgSync, 0);
   document.body.classList.add("nhb");
   iss.mine=false; onbWarm(); setTimeout(nzHome, 0); nhLoad();
   const w=h("div",{class:"wrap nh slide"}); w.append(nhHead());
@@ -1903,7 +1947,7 @@ function loadNudges(){
   if(nz.who!==nzWho()){ nz={who:nzWho(), items:null, at:0, loading:false}; const c=cacheGet("nz"); if(c&&c.items) nz.items=c.items; }   // last reminders from this phone at once; at:0 = refresh now
   if(nz.loading || !navigator.onLine || (nz.items && Date.now()-nz.at<600000) || (nz.errAt && Date.now()-nz.errAt<120000)) return;
   nz.loading=true; const who=nz.who;
-  call("nudges", S.auth).then(r=>{ if(nz.who!==who) return; nz.items=(r&&r.items)||[]; nz.at=Date.now(); cacheSet("nz", {items:nz.items}); if((page==="home"||page==="rep")) homeSoon(); })
+  call("nudges", S.auth).then(r=>{ if(nz.who!==who) return; msgGot(r); nz.items=(r&&r.items)||[]; nz.at=Date.now(); cacheSet("nz", {items:nz.items}); if((page==="home"||page==="rep")) homeSoon(); })
     .catch(()=>{ nz.errAt=Date.now(); }).finally(()=>{ nz.loading=false; });
 }
 // A reminder shows on the tile it belongs to, like new audits on the Audits tile: a count badge on the icon and the
