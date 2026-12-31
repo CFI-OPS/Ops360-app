@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612311321";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612311337";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -4327,6 +4327,42 @@ function escCard(o, canAct, reasons){
       h("div",{class:"row", style:"margin-top:10px"}, h("button",{class:"btn ghost", onclick:()=>{ esc.skip=null; keepScroll(renderEsc); }}, "Cancel"),
         h("button",{class:"btn go", style:"flex:1", disabled:sk.working||null, onclick:()=>doSkip(o)}, sk.working? "Saving…" : "Skip this order"))) : null);
 }
+/* ---------- Escalations > Complaints (31 Dec 2026): uEngage complaints with an order id and 1-2 star ratings, from the MIS sheet. Resolved ones go to the "Complaints" tab of the Megabite sheet. ---------- */
+function renderComp(w,d){
+  const list=d.complaints||[], fresh=list.filter(x=>x.isNew), old=list.filter(x=>!x.isNew);
+  w.append(list.length? storyLine([plural(list.length,"complaint")+" to resolve","bad"], ". "+[list.filter(x=>x.cat).length? list.filter(x=>x.cat).length+" from support" : "", list.filter(x=>x.stars).length? list.filter(x=>x.stars).length+" low ratings" : ""].filter(Boolean).join(", ")+".") : storyLine(["No complaints to resolve","good"], "."));
+  w.append(h("p",{class:"tiny muted", style:"margin:10px 2px", text:"Customer complaints sent to support with an order number, and orders rated 1 or 2 stars. Pick what was done to resolve each one."}));
+  if(!list.length){ w.append(h("div",{class:"empty"}, h("p",{text:"Nothing to resolve. Nice."}))); return; }
+  if(fresh.length) w.append(h("p",{class:"sec-t", text:"New · "+fresh.length}), ...fresh.map(o=>compCard(o,d)));
+  if(old.length) w.append(h("p",{class:"sec-t", text:"Still waiting · "+old.length}), ...old.map(o=>compCard(o,d)));
+}
+function compCard(o,d){
+  const dt=new Date(o.placed), r=esc.res&&esc.res.id===o.id? esc.res : null;
+  const card=h("section",{class:"card"},
+    h("div",{class:"icard-top"}, h("b",{text:"Order "+o.id}), h("span",{class:"pill "+(o.isNew?"blue":"amber"), text:o.isNew? "New" : "Waiting"})),
+    h("p",{class:"small muted", style:"margin:2px 0 8px", text:o.outlet+" · "+dt.toLocaleDateString("en-IN",{weekday:"short", day:"numeric", month:"short"})+", "+clock12(pad(dt.getHours())+":"+pad(dt.getMinutes()))+" · ₹"+o.total}),
+    h("div",{class:"icard-meta"}, o.cat? h("span",{class:"pill red", text:o.cat}) : null, o.cat? h("span",{class:"pill", text:o.closed? "Support closed it" : "Open with support"}) : null,
+      o.stars? h("span",{class:"pill red", text:"Rated "+plural(o.stars,"star")}) : null, o.late? h("span",{class:"pill amber", text:"Also late, "+o.o2d+" min"}) : null),
+    o.items? h("p",{class:"small", style:"margin:8px 0 0", text:o.items}) : null);
+  if(!d.canAct) return card;
+  if(!r){ card.append(h("button",{class:"btn go block", style:"margin-top:12px", onclick:()=>{ esc.res={id:o.id, pick:"", note:"", working:false, msg:null}; keepScroll(renderEsc); }}, "Resolve")); return card; }
+  card.append(h("div",{style:"margin-top:12px"}, h("p",{class:"lab", text:"What was done?"}),
+    h("div",{style:"display:flex; flex-wrap:wrap; gap:8px"}, ...(d.resolutions||[]).map(x=>h("button",{class:"btn small "+(r.pick===x?"go":"ghost"), "aria-pressed":String(r.pick===x), style:"min-height:40px", onclick:()=>{ r.pick=x; r.msg=null; keepScroll(renderEsc); }}, x))),
+    h("label",{class:"lab", for:"cpNote", style:"margin-top:10px"}, r.pick==="Other"? "Write what was done" : "Note (optional)"),
+    h("textarea",{class:"field", id:"cpNote", maxlength:"300", placeholder:"For example: refund of ₹120 on uEngage", oninput:e=>{ r.note=e.target.value; }}, r.note),
+    r.msg? h("p",{class:"err", style:"margin:8px 0 0", text:r.msg}) : null,
+    h("div",{class:"row", style:"margin-top:10px"}, h("button",{class:"btn ghost", onclick:()=>{ esc.res=null; keepScroll(renderEsc); }}, "Cancel"),
+      h("button",{class:"btn go", style:"flex:1", disabled:r.working||null, onclick:()=>doResolve(o)}, r.working? "Saving…" : "Save"))));
+  return card;
+}
+async function doResolve(o){
+  const r=esc.res; if(!r||r.id!==o.id) return;
+  if(!r.pick){ r.msg="Pick what was done."; return keepScroll(renderEsc); }
+  if(r.pick==="Other" && !r.note.trim()){ r.msg="Write what was done."; return keepScroll(renderEsc); }
+  r.working=true; r.msg=null; keepScroll(renderEsc);
+  try{ await call("resolveComplaint", S.auth, o.id, r.pick, r.note.trim()); esc.data.complaints=(esc.data.complaints||[]).filter(x=>x.id!==o.id); esc.res=null; buzz(); toast("Resolved"); keepScroll(renderEsc); }
+  catch(e){ r.working=false; r.msg=navigator.onLine? e.message : "You're offline. Try again when you have signal."; keepScroll(renderEsc); }
+}
 function renderEsc(){
   loadEsc(false); loadIssues(false);
   const d=esc.data, w=h("div",{class:"wrap slide"});
@@ -4336,7 +4372,7 @@ function renderEsc(){
   nzBell(w,"esc",renderEsc);
   const tk=(iss.list||[]).filter(t=>t.mb), openTk=tk.filter(t=>t.status!=="resolved");
   if(!esc.touched && !esc.tab) esc.tab="review";
-  w.append(h("div",{class:"seg", role:"tablist", style:"grid-template-columns:1fr 1fr"}, ...[["review","To review"+(d? " · "+d.items.length : "")],["tickets","Resolved"+(iss.list? " · "+tk.length : "")]].map(([k,l])=>
+  w.append(h("div",{class:"seg", role:"tablist", style:"grid-template-columns:1fr 1fr 1fr"}, ...[["review","To review"+(d? " · "+d.items.length : "")],["comp","Complaints"+(d&&d.complaints? " · "+d.complaints.length : "")],["tickets","Resolved"+(iss.list? " · "+tk.length : "")]].map(([k,l])=>
     h("button",{role:"tab", "aria-selected":String(esc.tab===k), onclick:()=>{ esc.tab=k; esc.touched=true; keepScroll(renderEsc); }}, l))));
   if(isMbMgr()) w.append(h("button",{class:"btn go block", style:"margin-top:12px", onclick:()=>openMbRaise({back:"esc"})}, icon("plus"), "Do RCA for another issue (modification, other)"));
   if(esc.tab==="tickets"){   // 15 Dec 2026: an order that has been reviewed (RCA raised) is resolved; no separate open/closed
@@ -4350,9 +4386,10 @@ function renderEsc(){
   }
   if(esc.err && !d){ w.append(h("p",{class:"err", style:"margin-top:12px", text:esc.err})); $("app").replaceChildren(w); return; }
   if(!d){ w.append(h("p",{class:"empty", text:"Loading…"})); $("app").replaceChildren(w); return; }
+  if(esc.tab==="comp"){ renderComp(w,d); $("app").replaceChildren(w); return; }   /* 31 Dec 2026: complaints have their own tab */
   const fresh=d.items.filter(x=>x.isNew), old=d.items.length-fresh.length, live=d.live||[];
-  { const cx=d.items.filter(x=>x.flags.some(f=>f.k==="cancel")).length, lt=d.items.filter(x=>x.flags.some(f=>f.k==="o2d")).length, cp=d.items.filter(x=>x.flags.some(f=>f.k==="complaint"||f.k==="rating")).length;
-    w.append(d.items.length? storyLine([plural(d.items.length,"order")+" to review","bad"], ". "+[lt? lt+" delivered late" : "", cx? cx+" cancelled" : "", cp? cp+" with a complaint or low rating" : ""].filter(Boolean).join(", ")+".") : storyLine(["Nothing to review","good"], ". All flagged orders are done."));
+  { const cx=d.items.filter(x=>x.flags.some(f=>f.k==="cancel")).length, lt=d.items.filter(x=>x.flags.some(f=>f.k==="o2d")).length;
+    w.append(d.items.length? storyLine([plural(d.items.length,"order")+" to review","bad"], ". "+[lt? lt+" delivered late" : "", cx? cx+" cancelled" : ""].filter(Boolean).join(", ")+".") : storyLine(["Nothing to review","good"], ". All flagged orders are done."));
     if(d.items.length){ w.append(ringRow([{pct:100*fresh.length/d.items.length, col:BAND.r, center:String(fresh.length), label:"new (last 2 days)"}, {pct:100*old/d.items.length, col:BAND.a, center:String(old), label:"still waiting"}]));
       const by=new Map(); d.items.forEach(x=>by.set(x.outlet,(by.get(x.outlet)||0)+1));
       if(by.size>1) w.append(infoCard("By kitchen", null, progRows([...by.entries()].sort((a,b)=>b[1]-a[1]).slice(0,8).map(([k,n])=>({label:k, v:n, text:plural(n,"order"), col:BAND.r}))))); } }
@@ -4362,7 +4399,7 @@ function renderEsc(){
       h("p",{class:"tiny muted", style:"margin:0 2px 8px", text:"Placed over "+d.thr.o2d+" min ago and not delivered yet. Open one to see which step is stuck."}),
       ...live.map(o=>escCard(o,false,d.reasons))));
   }
-  w.append(h("p",{class:"tiny muted", style:"margin:10px 2px", text:"Delivered in over "+d.thr.o2d+" min, cancelled, or with a complaint or a 1-2 star rating. Today, yesterday and the day before are new; older ones wait up to "+d.keepDays+" days."+(d.asOf? " Updated "+new Date(d.asOf).toLocaleTimeString("en-IN",{hour:"numeric",minute:"2-digit"})+"; refreshes on its own." : "")}));
+  w.append(h("p",{class:"tiny muted", style:"margin:10px 2px", text:"Delivered in over "+d.thr.o2d+" min, or cancelled. Complaints are in their own tab. Today, yesterday and the day before are new; older ones wait up to "+d.keepDays+" days."+(d.asOf? " Updated "+new Date(d.asOf).toLocaleTimeString("en-IN",{hour:"numeric",minute:"2-digit"})+"; refreshes on its own." : "")}));
   if(!d.items.length && !live.length) w.append(h("div",{class:"empty"}, h("p",{text:"Nothing to review. Nice."})));
   else {
     if(fresh.length) w.append(h("p",{class:"sec-t", text:"New · "+fresh.length}), ...fresh.map(o=>escCard(o,d.canAct,d.reasons)));
