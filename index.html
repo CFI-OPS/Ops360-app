@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612261812";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612311244";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -4186,7 +4186,7 @@ function loadEsc(force){
     .finally(()=>{ esc.loading=false; if(page==="mbrep") keepScroll(renderMbr); else if(page==="esc") keepScroll(renderEsc); else if((page==="home"||page==="rep") && S.auth) homeSoon(); });
 }
 function escReasons(o){
-  return o.flags.map(f=> f.k==="live"? "not delivered yet" : f.k==="cancel"? "cancelled" : f.k==="o2d"? "delivered in "+f.v+" min (over "+f.t+")" : f.k==="kpt"? "kitchen time "+f.v+" min (over "+f.t+")" : "handover "+f.v+" min (over "+f.t+")").join(", ");
+  return o.flags.map(f=> f.k==="live"? "not delivered yet" : f.k==="cancel"? "cancelled" : f.k==="complaint"? "customer complaint: "+f.v : f.k==="rating"? "rated "+plural(f.v,"star") : f.k==="o2d"? "delivered in "+f.v+" min (over "+f.t+")" : f.k==="kpt"? "kitchen time "+f.v+" min (over "+f.t+")" : "handover "+f.v+" min (over "+f.t+")").join(", ");
 }
 /* ---------- Megabite manpower (15 Dec 2026, MbManpower.gs): Ideal and Actual per kitchen and brand, two ways with the Megabite sheet's tab ---------- */
 let mm={data:null, loading:false, err:null, at:0, kitchen:"", open:null, form:null, saving:null, msg:null};
@@ -4309,7 +4309,7 @@ function escCard(o, canAct, reasons){
   return h("section",{class:"card"},
     h("div",{class:"icard-top"}, h("b",{text:"Order "+o.id}), h("span",{class:"pill "+(lv?"red":o.isNew?"blue":"amber"), text:lv? "Running late" : o.isNew? "New" : "Waiting"})),
     h("p",{class:"small muted", style:"margin:2px 0 8px", text:o.outlet+" · "+dt.toLocaleDateString("en-IN",{weekday:"short", day:"numeric", month:"short"})+", "+clock12(pad(dt.getHours())+":"+pad(dt.getMinutes()))+" · ₹"+o.total}),
-    h("div",{class:"icard-meta"}, ...o.flags.map(f=>h("span",{class:"pill red", text: f.k==="live"? el+" min and counting" : f.k==="cancel"? "Cancelled" : "Delivery "+f.v+" min"})),
+    h("div",{class:"icard-meta"}, ...o.flags.map(f=>h("span",{class:"pill "+(f.k==="complaint"&&f.closed? "amber" : "red"), text: f.k==="live"? el+" min and counting" : f.k==="cancel"? "Cancelled" : f.k==="complaint"? "Complaint: "+f.v+(f.closed? " (closed by support)" : "") : f.k==="rating"? "Rated "+plural(f.v,"star") : "Delivery "+f.v+" min"})),   /* 31 Dec 2026: complaints and 1-2 star ratings too */
       o.kpt!=null? h("span",{class:"pill", text:"KPT "+o.kpt+" min"}) : null, o.wait!=null? h("span",{class:"pill", text:"Wait "+o.wait+" min"}) : null),
     o.items? h("p",{class:"small", style:"margin:8px 0 0", text:o.items}) : null,
     h("button",{class:"btn ghost small", style:"margin-top:10px", "aria-expanded":String(open), onclick:()=>{ esc.open= open? "" : o.id; keepScroll(renderEsc); }}, open? "Hide timeline" : "See where the time went"),
@@ -4347,8 +4347,8 @@ function renderEsc(){
   if(esc.err && !d){ w.append(h("p",{class:"err", style:"margin-top:12px", text:esc.err})); $("app").replaceChildren(w); return; }
   if(!d){ w.append(h("p",{class:"empty", text:"Loading…"})); $("app").replaceChildren(w); return; }
   const fresh=d.items.filter(x=>x.isNew), old=d.items.length-fresh.length, live=d.live||[];
-  { const cx=d.items.filter(x=>x.flags.some(f=>f.k==="cancel")).length, lt=d.items.filter(x=>x.flags.some(f=>f.k==="o2d")).length;
-    w.append(d.items.length? storyLine([plural(d.items.length,"order")+" to review","bad"], ". "+(lt? lt+" delivered late" : "")+(lt&&cx? ", " : "")+(cx? cx+" cancelled" : "")+".") : storyLine(["Nothing to review","good"], ". All flagged orders are done."));
+  { const cx=d.items.filter(x=>x.flags.some(f=>f.k==="cancel")).length, lt=d.items.filter(x=>x.flags.some(f=>f.k==="o2d")).length, cp=d.items.filter(x=>x.flags.some(f=>f.k==="complaint"||f.k==="rating")).length;
+    w.append(d.items.length? storyLine([plural(d.items.length,"order")+" to review","bad"], ". "+[lt? lt+" delivered late" : "", cx? cx+" cancelled" : "", cp? cp+" with a complaint or low rating" : ""].filter(Boolean).join(", ")+".") : storyLine(["Nothing to review","good"], ". All flagged orders are done."));
     if(d.items.length){ w.append(ringRow([{pct:100*fresh.length/d.items.length, col:BAND.r, center:String(fresh.length), label:"new (last 2 days)"}, {pct:100*old/d.items.length, col:BAND.a, center:String(old), label:"still waiting"}]));
       const by=new Map(); d.items.forEach(x=>by.set(x.outlet,(by.get(x.outlet)||0)+1));
       if(by.size>1) w.append(infoCard("By kitchen", null, progRows([...by.entries()].sort((a,b)=>b[1]-a[1]).slice(0,8).map(([k,n])=>({label:k, v:n, text:plural(n,"order"), col:BAND.r}))))); } }
@@ -4358,7 +4358,7 @@ function renderEsc(){
       h("p",{class:"tiny muted", style:"margin:0 2px 8px", text:"Placed over "+d.thr.o2d+" min ago and not delivered yet. Open one to see which step is stuck."}),
       ...live.map(o=>escCard(o,false,d.reasons))));
   }
-  w.append(h("p",{class:"tiny muted", style:"margin:10px 2px", text:"Delivered in over "+d.thr.o2d+" min, or cancelled. Today, yesterday and the day before are new; older ones wait up to "+d.keepDays+" days."+(d.asOf? " Updated "+new Date(d.asOf).toLocaleTimeString("en-IN",{hour:"numeric",minute:"2-digit"})+"; refreshes on its own." : "")}));
+  w.append(h("p",{class:"tiny muted", style:"margin:10px 2px", text:"Delivered in over "+d.thr.o2d+" min, cancelled, or with a complaint or a 1-2 star rating. Today, yesterday and the day before are new; older ones wait up to "+d.keepDays+" days."+(d.asOf? " Updated "+new Date(d.asOf).toLocaleTimeString("en-IN",{hour:"numeric",minute:"2-digit"})+"; refreshes on its own." : "")}));
   if(!d.items.length && !live.length) w.append(h("div",{class:"empty"}, h("p",{text:"Nothing to review. Nice."})));
   else {
     if(fresh.length) w.append(h("p",{class:"sec-t", text:"New · "+fresh.length}), ...fresh.map(o=>escCard(o,d.canAct,d.reasons)));
