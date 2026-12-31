@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ops360">
-<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612311244";
+<script>window.OPS_API="https://script.google.com/macros/s/AKfycbwSydvW3Ex2ya-_0-2pcDgFUWdEWJoN3RNcX9ceDegaJsJ_Mq2DBS-lL4G8-ZNGrlGQ/exec";window.OPS_VERSION="202612311321";
 if("serviceWorker" in navigator) addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 <meta name="theme-color" content="#E2F4F1">
 <style>
@@ -3501,6 +3501,9 @@ function onbPick(label, key, list, o){
   return h("div",{style:"margin-top:12px"}, h("label",{class:"lab", for:id, text:label+(o.opt?" (optional)":"")}), sel,
     oth? h("input",{class:"field", id:id+"_o", type:"text", style:"margin-top:8px", "aria-label":label+", typed", placeholder:o.ph||"Type it here", autocomplete:"off", value:cur, oninput:e=>{ ob.d[key]=e.target.value; }}) : null);
 }
+// Who else got the HR mail (sheet tab "L1 and CL", 31 Dec 2026)
+function onbCcText(r,l1){ if(r.l1Cc==null) return null; const no=[...(r.l1Cc?[]:[l1+" (L1 manager)"]),...(r.clCc?[]:["the city lead"])], yes=[...(r.l1Cc?[l1+" (L1 manager)"]:[]),...(r.clCc?["the city lead"]:[])];
+  return (yes.length? "Copied: "+yes.join(" and ")+". " : "")+(no.length? "Not copied: "+no.join(" and ")+", no email is set in the onboarding sheet." : ""); }
 function onbAreaReset(){ if(!ob.oth.area) ob.d.area=""; }   // the areas depend on the brand and the city
 /* Documents: photos are shrunk on the phone, then go as attachments on the HR email. Nothing is uploaded before "Send to HR". */
 const onbMb=b=> b<1048576? Math.max(1,Math.round(b/1024))+" KB" : (b/1048576).toFixed(1)+" MB";
@@ -3566,7 +3569,8 @@ function renderOnb(){
   if(ob.done){
     const x=ob.done;
     w.append(h("section",{class:"card"}, h("h3",{text:"Sent to HR"}), h("p",{style:"margin:6px 0"}, h("b",{text:x.name}), h("span",{class:"muted", text:" · "+x.city})),
-      h("p",{class:"small", style:"margin:0 0 8px", text:"Emailed to "+x.hr+(x.docs? " with "+plural(x.docs,"document") : "")+(x.copied? ", with a copy to you" : "")+". "+(x.kept? "Only the basic joining details are kept in our joiner list, no ID, bank or family details." : "The email is the record.")})));
+      h("p",{class:"small", style:"margin:0 0 8px", text:"Emailed to "+x.hr+(x.docs? " with "+plural(x.docs,"document") : "")+(x.copied? ", with a copy to you" : "")+". "+(x.kept? "Only the basic joining details are kept in our joiner list, no ID, bank or family details." : "The email is the record.")}),
+      x.cc==null? null : h("p",{class:"small", id:"onbCc", style:"margin:0 0 8px", text:x.cc})));
     w.append(h("button",{class:"btn go block", onclick:()=>{ ob.done=null; renderOnb(); window.scrollTo(0,0); }}, "Add another joiner"));
     $("app").replaceChildren(w); return;
   }
@@ -3605,7 +3609,7 @@ function renderOnb(){
   if(d.marital==="Married") fam.append(onbField("Spouse name","spouseName",{opt:1}), onbField("Spouse date of birth","spouseDob",{opt:1,type:"date"}), onbField("Child 1 name","c1Name",{opt:1}), onbField("Child 1 date of birth","c1Dob",{opt:1,type:"date"}), onbField("Child 2 name","c2Name",{opt:1}), onbField("Child 2 date of birth","c2Dob",{opt:1,type:"date"}));
   w.append(fam, onbDocsCard());
   if(ob.msg) w.append(h("p",{class:"err", text:ob.msg}));
-  w.append(h("section",{class:"card", id:"onbNote"}, h("h3",{text:"Tell the joiner"}), h("p",{class:"small", style:"margin:6px 0 0", text:"We keep a record of their name, joining date, brand, kitchen, role, category, manager, accommodation and food, to manage hiring. ID, bank and family details and documents go only to HR by email. To see, correct or delete their record, they can contact HR."})));
+  w.append(h("section",{class:"card", id:"onbNote"}, h("h3",{text:"Tell the joiner"}), h("p",{class:"small", style:"margin:6px 0 0", text:"We keep a record of their name, joining date, brand, kitchen, role, category, manager, accommodation, food and who referred them, to manage hiring. ID, bank and family details and documents go by email only to HR and the managers copied on that email. To see, correct or delete their record, they can contact HR."})));
   w.append(h("button",{class:"btn go block", style:"margin-top:4px", disabled:ob.busy||null, onclick:onbSubmit}, ob.busy? "Sending…" : "Send to HR"));
   $("app").replaceChildren(w);
 }
@@ -3620,7 +3624,7 @@ async function onbSubmit(){
   try{
     const docs=[]; for(const f of onbAllDocs()) docs.push({key:f.key, mime:f.mime, b64:await toB64(f.blob)});
     const r=await call("onboardingSubmit", S.auth, Object.assign({}, d, {docs})); if(!ob) return;
-    ob.busy=false; ob.done={hr:r.hr, name:d.name, city:d.city, docs:docs.length, copied:r.copied, kept:r.kept}; ob.d={stack:d.stack, l1:d.l1}; ob.oth={}; ob.docs={}; ob.docMsg=null;   // nothing of this joiner stays on the phone
+    ob.busy=false; ob.done={hr:r.hr, name:d.name, city:d.city, docs:docs.length, copied:r.copied, kept:r.kept, cc:onbCcText(r,d.l1)}; ob.d={stack:d.stack, l1:d.l1}; ob.oth={}; ob.docs={}; ob.docMsg=null;   // nothing of this joiner stays on the phone
     if(page!=="onb") return toast("Sent to HR"); buzz(); toast("Sent to HR"); renderOnb(); window.scrollTo(0,0); }
   catch(e){ if(!ob) return; ob.busy=false; ob.msg=navigator.onLine? e.message : "You're offline. Your details are kept here; send again when you have signal."; if(page==="onb") keepScroll(renderOnb); else toast("Onboarding was not sent. Open it to see why.", true); }
 }
